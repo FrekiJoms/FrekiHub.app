@@ -193,10 +193,11 @@ These numeric `data.get` fields are available in completion and require numeric 
 | --- | --- |
 | `session.credited_seconds` | Credited time from completed eligible sessions under the current policy |
 | `session.overtime_seconds` | Overtime from completed eligible sessions under the current policy |
+| `session.overtime_date_count` | Number of saved whole-day and timed overtime date rules |
 | `session.overtime_batch_count` | Number of saved overtime batches |
 | `session.overtime_received_count` | Number of batches marked Received, including batches awaiting an income entry |
 
-`data.get("settings.workHoursPolicy")` reads the saved policy JSON string when a policy has been saved. For example, `target == app { if (data.get("session.overtime_received_count") > 0) { app.toast("Review overtime batches"); } }`. Existing target, action and schedule limits apply.
+`data.get("settings.workHoursPolicy")` reads the saved policy JSON string, including any `overtimeDates`. Dated overtime uses recorded sessions and the saved local window. It is included in `session.overtime_seconds` under the current rules. Existing target, action and schedule limits apply. For example, `target == app { if (data.get("session.overtime_date_count") > 0) { app.toast("Review overtime dates"); } }`.
 
 ## Runtime diagnostics — 2026-10-06
 

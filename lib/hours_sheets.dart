@@ -82,41 +82,41 @@ class _HoursTotals extends StatelessWidget {
   );
 }
 
-class _HoursOverview extends ConsumerWidget {
-  const _HoursOverview(this.initial);
+class _OvertimeBatchesSheet extends ConsumerWidget {
+  const _OvertimeBatchesSheet(this.initial);
   final AppData initial;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(dataProvider).value ?? initial;
     return PanelContent(
-      header: const PanelHeading(title: 'Work hours'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _HoursRow(
-            'Working hours policy',
-            '${data.workPolicy.standard ~/ 60}h ${data.workPolicy.standard % 60}m/day',
-            onTap: () => panel(context, _HoursPolicySheet(data)),
-          ),
-          const Divider(height: 1),
-          if (data.work.batches.isEmpty)
-            const Padding(
+      header: const PanelHeading(title: 'Overtime batches'),
+      scrollable: data.work.batches.isNotEmpty,
+      child: data.work.batches.isEmpty
+          ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text('Select overtime sessions to create a batch.'),
-            ),
-          for (final batch in data.work.batches)
-            _HoursRow(
-              displayDate(
-                data,
-                DateTime.fromMillisecondsSinceEpoch(batch.created),
+              child: Text(
+                'Select sessions and tap Review hours to create a batch.',
               ),
-              '${_workDuration(data.batchLedger(batch).combined(data.work.members(batch.id, data.sessions)).overtime)} OT · '
-              '${OvertimeStatus.values.byName(batch.status).label}',
-              onTap: () => panel(context, _OvertimeBatchSheet(data, batch.id)),
+            )
+          : ListView.separated(
+              primary: true,
+              itemCount: data.work.batches.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final batch = data.work.batches[index];
+                return _HoursRow(
+                  displayDate(
+                    data,
+                    DateTime.fromMillisecondsSinceEpoch(batch.created),
+                  ),
+                  '${_workDuration(data.batchLedger(batch).combined(data.work.members(batch.id, data.sessions)).overtime)} OT · '
+                  '${OvertimeStatus.values.byName(batch.status).label}',
+                  onTap: () =>
+                      panel(context, _OvertimeBatchSheet(data, batch.id)),
+                );
+              },
             ),
-        ],
-      ),
     );
   }
 }
@@ -537,9 +537,7 @@ class _HoursPolicySheetState extends ConsumerState<_HoursPolicySheet> {
         threshold: _minutes(threshold, 0, 1440, fallback: 0),
         rounding: rounding,
       );
-      await ref
-          .read(databaseProvider)
-          .pref(WorkPolicy.preference, next.encode());
+      await ref.read(databaseProvider).saveWorkPolicy(next);
       if (!mounted) return;
       dataToast(context, 'Working hours policy', DataAction.updated);
       Navigator.pop(context);

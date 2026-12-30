@@ -575,9 +575,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               ),
                             ),
                             _HoursLink(
-                              'Hours',
+                              'Overtime',
                               LucideIcons.clock,
-                              () => panel(c, _HoursOverview(widget.data)),
+                              () => _openOvertime(c, widget.data),
                             ),
                             if (hasRules)
                               Tooltip(

@@ -71,6 +71,45 @@ void _validateWorkMinutes(int? breakMinutes, int adjustment) {
 }
 
 extension WorkHoursStorage on AppDatabase {
+  Future<WorkPolicy> _savedWorkPolicy() async {
+    final saved = await (select(
+      preferences,
+    )..where((p) => p.key.equals(WorkPolicy.preference))).getSingleOrNull();
+    return WorkPolicy.decode(saved?.value);
+  }
+
+  Future<void> saveWorkPolicy(WorkPolicy policy) => transaction(() async {
+    final current = await _savedWorkPolicy();
+    await pref(
+      WorkPolicy.preference,
+      policy.encode(dates: current.overtimeDates),
+    );
+  });
+
+  Future<void> saveOvertimeDate(OvertimeDate date, {String? previousDay}) =>
+      transaction(() async {
+        final policy = await _savedWorkPolicy();
+        final dates = {...policy.overtimeDates};
+        if (previousDay != null && dates.remove(previousDay) == null) {
+          throw StateError('This overtime date no longer exists.');
+        }
+        if (dates.containsKey(date.day)) {
+          throw StateError(
+            'This date already has an overtime rule. Open it to edit.',
+          );
+        }
+        dates[date.day] = date;
+        await pref(WorkPolicy.preference, policy.encode(dates: dates));
+      });
+
+  Future<bool> removeOvertimeDate(String day) => transaction(() async {
+    final policy = await _savedWorkPolicy();
+    final dates = {...policy.overtimeDates};
+    if (dates.remove(day) == null) return false;
+    await pref(WorkPolicy.preference, policy.encode(dates: dates));
+    return true;
+  });
+
   Future<WorkHoursBook> readWorkHours() async => WorkHoursBook(
     sessions: {
       for (final s in await select(sessionHours).get()) s.sessionId: s,

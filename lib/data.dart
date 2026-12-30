@@ -895,6 +895,19 @@ class AppData {
     return (batch == null ? workLedger : batchLedger(batch)).bySession[id];
   }
 
+  int overtimeForDate(String day) {
+    var total = 0;
+    final daily = workLedger._sessionOvertimeByDay[day];
+    if (daily == null) return total;
+    for (final entry in daily.entries) {
+      final batch = batchesById[work.sessions[entry.key]?.batchId];
+      total += batch == null
+          ? entry.value
+          : batchLedger(batch)._sessionOvertimeByDay[day]?[entry.key] ?? 0;
+    }
+    return total;
+  }
+
   String get currency => prefs['currency'] ?? 'PHP';
   List<String> get categories => list('categories', [
     'Food',

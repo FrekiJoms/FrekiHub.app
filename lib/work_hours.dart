@@ -14,6 +14,62 @@ enum WorkEligibility { workAndOjt, workOnly, all, off }
 
 enum OvertimeBasis { both, cutoff, daily }
 
+class OvertimeDate {
+  OvertimeDate(this.day, {this.startMinute, this.endMinute}) {
+    final date = DateTime.tryParse(day);
+    final start = startMinute, end = endMinute;
+    if (date == null ||
+        !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) ||
+        dayKey(date) != day) {
+      throw const FormatException('Choose a valid overtime date.');
+    }
+    if ((start != null || end != null) &&
+        (start == null ||
+            end == null ||
+            start < 0 ||
+            end > 1440 ||
+            start >= end)) {
+      throw const FormatException(
+        'End time must be after start on the same date.',
+      );
+    }
+  }
+
+  final String day;
+  final int? startMinute, endMinute;
+  bool get allDay => startMinute == null;
+
+  Map<String, Object?> toJson() => {
+    'day': day,
+    if (!allDay) 'start': startMinute,
+    if (!allDay) 'end': endMinute,
+  };
+
+  static Map<String, OvertimeDate> _decode(Object? source) {
+    if (source == null) return const {};
+    if (source is! List) throw const FormatException('Invalid overtime dates.');
+    final dates = <String, OvertimeDate>{};
+    for (final raw in source) {
+      if (raw is! Map ||
+          raw['day'] is! String ||
+          raw['start'] != null && raw['start'] is! int ||
+          raw['end'] != null && raw['end'] is! int) {
+        throw const FormatException('Invalid overtime date.');
+      }
+      final date = OvertimeDate(
+        raw['day'] as String,
+        startMinute: raw['start'] as int?,
+        endMinute: raw['end'] as int?,
+      );
+      if (dates.containsKey(date.day)) {
+        throw const FormatException('Overtime dates must be unique.');
+      }
+      dates[date.day] = date;
+    }
+    return Map.unmodifiable(dates);
+  }
+}
+
 class WorkPolicy {
   const WorkPolicy({
     this.standard = 480,
@@ -24,12 +80,14 @@ class WorkPolicy {
     this.grace = 0,
     this.threshold = 0,
     this.rounding = 1,
+    this.overtimeDates = const {},
   });
 
   static const preference = 'workHoursPolicy';
   final int standard, cutoff, breakMinutes, grace, threshold, rounding;
   final WorkEligibility eligibility;
   final OvertimeBasis basis;
+  final Map<String, OvertimeDate> overtimeDates;
 
   bool includes(String kind) => switch (eligibility) {
     WorkEligibility.workAndOjt => kind == 'OJT' || kind == 'Work',
@@ -38,16 +96,23 @@ class WorkPolicy {
     WorkEligibility.off => false,
   };
 
-  String encode() => jsonEncode({
-    'standard': standard,
-    'cutoff': cutoff,
-    'break': breakMinutes,
-    'eligibility': eligibility.name,
-    'basis': basis.name,
-    'grace': grace,
-    'threshold': threshold,
-    'rounding': rounding,
-  });
+  String encode({Map<String, OvertimeDate>? dates}) {
+    final saved = dates ?? overtimeDates;
+    return jsonEncode({
+      'standard': standard,
+      'cutoff': cutoff,
+      'break': breakMinutes,
+      'eligibility': eligibility.name,
+      'basis': basis.name,
+      'grace': grace,
+      'threshold': threshold,
+      'rounding': rounding,
+      if (saved.isNotEmpty)
+        'overtimeDates': [
+          for (final day in saved.keys.toList()..sort()) saved[day]!.toJson(),
+        ],
+    });
+  }
 
   static WorkPolicy decode(String? source) {
     if (source == null) return const WorkPolicy();
@@ -74,6 +139,7 @@ class WorkPolicy {
       rounding: minutes('rounding', 1, 60),
       eligibility: choice(WorkEligibility.values, 'eligibility'),
       basis: choice(OvertimeBasis.values, 'basis'),
+      overtimeDates: OvertimeDate._decode(raw['overtimeDates']),
     );
   }
 }
@@ -99,9 +165,10 @@ class WorkTotals {
 }
 
 class WorkLedger {
-  WorkLedger._(this.bySession, this.byDay);
+  WorkLedger._(this.bySession, this.byDay, this._sessionOvertimeByDay);
 
   final Map<String, WorkTotals> bySession, byDay;
+  final Map<String, Map<String, int>> _sessionOvertimeByDay;
   static const _minute = Duration.millisecondsPerMinute;
 
   static bool complete(Session s) =>
@@ -155,27 +222,40 @@ class WorkLedger {
       final slices = <_WorkSlice>[];
       while (start < s.ended!) {
         final local = DateTime.fromMillisecondsSinceEpoch(start);
-        final midnight = calendarOffset(local, 1).millisecondsSinceEpoch;
+        final day = dayKey(local);
+        int at(int minute) => DateTime(
+          local.year,
+          local.month,
+          local.day,
+          minute ~/ 60,
+          minute % 60,
+        ).millisecondsSinceEpoch;
+        final midnight = at(1440);
         final cut = policy.cutoff + policy.grace;
-        final cutoff = cut >= 1440
-            ? midnight
-            : DateTime(
-                local.year,
-                local.month,
-                local.day,
-                cut ~/ 60,
-                cut % 60,
-              ).millisecondsSinceEpoch;
+        final cutoff = cut >= 1440 ? midnight : at(cut);
         final before = start < cutoff;
-        final end = min(s.ended!, before ? min(cutoff, midnight) : midnight);
+        var end = min(s.ended!, before ? min(cutoff, midnight) : midnight);
+        final rule = policy.overtimeDates[day];
+        var dateOvertime = rule?.allDay ?? false;
+        if (rule != null && !rule.allDay) {
+          final from = at(rule.startMinute!);
+          final until = at(rule.endMinute!);
+          if (start < from) {
+            end = min(end, from);
+          } else if (start < until) {
+            dateOvertime = true;
+            end = min(end, until);
+          }
+        }
         final slice = _WorkSlice(
           s.id,
           end - start,
           policy.includes(s.kind),
           before,
+          dateOvertime,
         );
         slices.add(slice);
-        (days[dayKey(local)] ??= []).add(slice);
+        (days[day] ??= []).add(slice);
         start = end;
       }
       final setting = settings[s.id];
@@ -220,10 +300,12 @@ class WorkLedger {
     }
 
     final daily = <String, WorkTotals>{};
+    final sessionOvertimeByDay = <String, Map<String, int>>{};
     for (final entry in days.entries) {
       final slices = entry.value;
       final eligible = slices.where((slice) => slice.eligible).toList();
       final limit = min(1440, policy.standard + policy.grace) * _minute;
+      final hasDateRule = policy.overtimeDates.containsKey(entry.key);
       var passed = 0;
       var overtime = 0;
       for (final slice in eligible) {
@@ -236,10 +318,12 @@ class WorkLedger {
             policy.basis != OvertimeBasis.daily && !slice.beforeCutoff
             ? slice.net
             : 0;
-        slice.overtime = max(dailyOver, cutoffOver);
+        slice.overtime = hasDateRule
+            ? (slice.dateOvertime ? slice.net : 0)
+            : max(dailyOver, cutoffOver);
         overtime += slice.overtime;
       }
-      if (overtime < policy.threshold * _minute) {
+      if (!hasDateRule && overtime < policy.threshold * _minute) {
         for (final slice in eligible) {
           slice.overtime = 0;
         }
@@ -260,6 +344,7 @@ class WorkLedger {
             .toInt();
       }
 
+      final dailySessions = <String, int>{};
       var netSoFar = 0, otSoFar = 0, allocatedRegular = 0, allocatedOt = 0;
       for (final slice in slices) {
         var regular = slice.net;
@@ -285,12 +370,22 @@ class WorkLedger {
           overtime: ot,
         );
         totals[slice.id] = totals[slice.id]! + value;
+        dailySessions.update(
+          slice.id,
+          (previous) => previous + ot,
+          ifAbsent: () => ot,
+        );
         if (slice.eligible) {
           daily[entry.key] = (daily[entry.key] ?? const WorkTotals()) + value;
         }
       }
+      sessionOvertimeByDay[entry.key] = dailySessions;
     }
-    return WorkLedger._(Map.unmodifiable(totals), Map.unmodifiable(daily));
+    return WorkLedger._(
+      Map.unmodifiable(totals),
+      Map.unmodifiable(daily),
+      sessionOvertimeByDay,
+    );
   }
 
   static void _deduct(
@@ -309,10 +404,15 @@ class WorkLedger {
 }
 
 class _WorkSlice {
-  _WorkSlice(this.id, this.gross, this.eligible, this.beforeCutoff)
-    : net = gross;
+  _WorkSlice(
+    this.id,
+    this.gross,
+    this.eligible,
+    this.beforeCutoff,
+    this.dateOvertime,
+  ) : net = gross;
   final String id;
   final int gross;
-  final bool eligible, beforeCutoff;
+  final bool eligible, beforeCutoff, dateOvertime;
   int net, breakTaken = 0, overtime = 0;
 }

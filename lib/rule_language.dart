@@ -76,6 +76,7 @@ abstract final class RuleCatalog {
     'session.today_seconds': 'Recorded time today',
     'session.credited_seconds': 'Credited work time across completed sessions',
     'session.overtime_seconds': 'Overtime across completed sessions',
+    'session.overtime_date_count': 'Saved overtime date rules',
     'session.overtime_batch_count': 'Saved overtime batches',
     'session.overtime_received_count': 'Overtime batches marked Received',
     'session.note': 'Running session note',
@@ -198,6 +199,7 @@ abstract final class RuleCatalog {
       'session.note': current?.note ?? '',
       'session.credited_seconds': work.credited ~/ 1000,
       'session.overtime_seconds': work.overtime ~/ 1000,
+      'session.overtime_date_count': data.workPolicy.overtimeDates.length,
       'session.overtime_batch_count': data.work.batches.length,
       'session.overtime_received_count': data.work.batches
           .where((b) => b.status == OvertimeStatus.received.name)

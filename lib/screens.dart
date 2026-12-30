@@ -42,6 +42,7 @@ part 'today.dart';
 part 'calendar.dart';
 part 'map.dart';
 part 'history.dart';
+part 'overtime.dart';
 part 'hours_sheets.dart';
 part 'budget.dart';
 part 'wallets.dart';
