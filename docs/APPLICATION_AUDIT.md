@@ -1,5 +1,13 @@
 # FrekiHub application audit
 
+## Long-press all-day OT shortcut & row badges — 2026-12-31
+
+Source-confirmed addition across `lib/work_hours_store.dart`, `lib/history.dart`, `lib/hours_sheets.dart`, `test/history_test.dart`, and `test/work_hours_test.dart`:
+- Added transactional `AppDatabase.setAllDayOvertimeDates(days, enabled: ...)` (`lib/work_hours_store.dart`) to add/upgrade timed windows to all-day rules or clear multiple dates in one SQLite transaction while preserving other policy fields and frozen batch rules.
+- Added a one-tap **Mark all-day OT** / **Clear all-day OT** pill (`SkeletonValue`-guarded, keeping selection active for immediate **Review hours** or undo) in the Sessions contextual selection bar (`lib/history.dart`), inline **All-day OT** / **OT window** badges on flat session rows, and an `All-day OT` fallback line in Table view when overtime is still `0m`.
+- Added a live **All-day OT date** `SwitchListTile` in `_SessionHoursSheet` (`lib/hours_sheets.dart`) for unbatched sessions so overtime totals update immediately inside the open sheet.
+- Note: `Frekihub - Frxnance.app` excludes Sessions/Overtime, so no companion sync is required.
+
 ## Overtime fixes #1–#8, Finance transfer bugs & cross-page UI de-cramping — 2026-12-30
 
 Source-confirmed fixes and layout polish across all six page surfaces (`lib/work_hours.dart`, `lib/hours_sheets.dart`, `lib/overtime.dart`, `lib/wallet_views.dart`, `lib/budget.dart`, `lib/design.dart`, `lib/today.dart`, `lib/screens.dart`, `lib/history.dart`, `lib/map.dart`, `lib/calendar.dart`, `lib/settings.dart`) plus companion sync in `..\Frekihub - Frxnance.app`:

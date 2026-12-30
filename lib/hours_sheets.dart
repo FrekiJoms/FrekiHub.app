@@ -767,7 +767,24 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
     text: (saved?.adjustmentMinutes ?? 0).toString(),
   );
   late var status = OvertimeStatus.values.byName(saved?.status ?? 'pending');
-  bool busy = false;
+  bool busy = false, togglingDayOt = false;
+
+  Future<void> _toggleAllDayOt(String day, bool enable) async {
+    if (busy || togglingDayOt) return;
+    setState(() => togglingDayOt = true);
+    await guarded(context, () async {
+      final changed = await ref.read(databaseProvider).setAllDayOvertimeDates({
+        day,
+      }, enabled: enable);
+      if (!mounted || changed == 0) return;
+      dataToast(
+        context,
+        'All-day overtime',
+        enable ? DataAction.saved : DataAction.deleted,
+      );
+    });
+    if (mounted) setState(() => togglingDayOt = false);
+  }
 
   @override
   void dispose() {
@@ -808,6 +825,7 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
       return const PanelContent(child: Text('Session hours unavailable.'));
     }
     final batch = data.batchesById[data.work.sessions[s.id]?.batchId];
+    final isAllDayOt = data.workPolicy.overtimeDates[s.day]?.allDay == true;
     final policy = batch == null
         ? data.workPolicy
         : WorkPolicy.decode(batch.policy);
@@ -822,6 +840,19 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
             'Overtime eligibility',
             policy.includes(s.kind) ? 'Eligible' : 'Ineligible',
           ),
+          if (batch == null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('All-day OT date'),
+              subtitle: Text(
+                'Mark ${displayDate(data, calendarDate(s.day))} as a whole-day overtime date',
+              ),
+              value: isAllDayOt,
+              onChanged: busy || togglingDayOt
+                  ? null
+                  : (v) => _toggleAllDayOt(s.day, v),
+            ),
           if (totals.overtime > 0 ||
               saved?.status != null && saved!.status != 'pending')
             selectField(

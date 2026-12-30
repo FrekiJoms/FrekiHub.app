@@ -111,6 +111,32 @@ extension WorkHoursStorage on AppDatabase {
     return true;
   });
 
+  Future<int> setAllDayOvertimeDates(
+    Iterable<String> days, {
+    required bool enabled,
+  }) => transaction(() async {
+    final policy = await _savedWorkPolicy();
+    final dates = {...policy.overtimeDates};
+    var changed = 0;
+    for (final raw in days) {
+      final day = raw.trim();
+      if (day.isEmpty) continue;
+      if (enabled) {
+        final existing = dates[day];
+        if (existing == null || !existing.allDay) {
+          dates[day] = OvertimeDate(day);
+          changed++;
+        }
+      } else if (dates.remove(day) != null) {
+        changed++;
+      }
+    }
+    if (changed > 0) {
+      await pref(WorkPolicy.preference, policy.encode(dates: dates));
+    }
+    return changed;
+  });
+
   Future<WorkHoursBook> readWorkHours() async => WorkHoursBook(
     sessions: {
       for (final s in await select(sessionHours).get()) s.sessionId: s,

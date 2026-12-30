@@ -972,4 +972,112 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'setAllDayOvertimeDates upgrades timed windows, preserves batches, and toggles live in Session hours',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final timed = shift('timed-s', 9 * 60, 11 * 60, day: 14);
+      final batched = shift('batch-s', 16 * 60, 18 * 60, day: 15);
+      await tester.runAsync(() async {
+        await db.into(db.sessions).insert(timed);
+        await db.into(db.sessions).insert(batched);
+        await db.saveOvertimeDate(
+          OvertimeDate(timed.day, startMinute: 10 * 60, endMinute: 12 * 60),
+        );
+        await db.createOvertimeBatch({batched.id}, name: 'Frozen');
+      });
+
+      // Upgrading a timed window to all-day changes unbatched OT without touching frozen batch policy.
+      final upgraded = await tester.runAsync(
+        () => db.setAllDayOvertimeDates({timed.day}, enabled: true),
+      );
+      expect(upgraded, 1);
+      final afterUpgrade = (await tester.runAsync(db.readAll))!;
+      expect(afterUpgrade.workPolicy.overtimeDates[timed.day]?.allDay, isTrue);
+      expect(afterUpgrade.hoursFor(timed.id)?.overtime, 1 * hour);
+      final batchBefore = afterUpgrade.work.batches.single;
+      final batchTotalBefore = afterUpgrade.batchLedger(batchBefore).combined([
+        batched,
+      ]).overtime;
+
+      // Clearing multiple dates atomically removes rules while keeping frozen batch totals intact.
+      final cleared = await tester.runAsync(
+        () =>
+            db.setAllDayOvertimeDates({timed.day, batched.day}, enabled: false),
+      );
+      expect(cleared, 1);
+      final afterClear = (await tester.runAsync(db.readAll))!;
+      expect(afterClear.workPolicy.overtimeDates, isEmpty);
+      expect(
+        afterClear.batchLedger(afterClear.work.batches.single).combined([
+          batched,
+        ]).overtime,
+        batchTotalBefore,
+      );
+
+      // Live toggle inside Session hours updates overtime immediately.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Consumer(
+              builder: (context, ref, _) => Scaffold(
+                body: ref
+                    .watch(dataProvider)
+                    .when(
+                      data: (data) => HistoryScreen(data: data),
+                      loading: () => const SizedBox(),
+                      error: (e, _) => Text('$e'),
+                    ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work').first);
+      await tester.pumpAndSettle();
+      // Open the unbatched timed session via SessionForm -> Work hours.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('09:00'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work hours'));
+      await tester.pumpAndSettle();
+      expect(find.text('All-day OT date'), findsOneWidget);
+      final sw = find.byType(Switch);
+      expect(tester.widget<Switch>(sw).value, isFalse);
+      await tester.tap(sw);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(sw).value, isTrue);
+      expect(find.text('1h'), findsAtLeastNWidgets(2));
+      expect(
+        (await tester.runAsync(db.readAll))!
+            .workPolicy
+            .overtimeDates[timed.day]
+            ?.allDay,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    },
+  );
 }

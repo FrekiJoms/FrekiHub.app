@@ -245,4 +245,127 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'Long-pressing a session lets you mark and clear all-day OT across single or multiple dates',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final day1 = DateTime(2026, 10, 5, 9, 0);
+      final day2 = DateTime(2026, 10, 6, 9, 0);
+      await tester.runAsync(() async {
+        await db
+            .into(db.sessions)
+            .insert(
+              Session(
+                id: 'ot-1',
+                day: dayKey(day1),
+                kind: 'Work',
+                started: day1.millisecondsSinceEpoch,
+                ended: day1
+                    .add(const Duration(hours: 2))
+                    .millisecondsSinceEpoch,
+                note: 'Morning shift',
+              ),
+            );
+        await db
+            .into(db.sessions)
+            .insert(
+              Session(
+                id: 'ot-2',
+                day: dayKey(day2),
+                kind: 'Work',
+                started: day2.millisecondsSinceEpoch,
+                ended: day2
+                    .add(const Duration(hours: 3))
+                    .millisecondsSinceEpoch,
+                note: 'Second shift',
+              ),
+            );
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Consumer(
+              builder: (context, ref, _) => Scaffold(
+                body: ref
+                    .watch(dataProvider)
+                    .when(
+                      data: (data) => HistoryScreen(data: data),
+                      loading: () => const SizedBox(),
+                      error: (e, _) => Text('$e'),
+                    ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Long-press first session and mark its date as all-day OT.
+      await tester.longPress(find.text('Morning shift'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark all-day OT'), findsOneWidget);
+      await tester.tap(find.text('Mark all-day OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All-day overtime saved'), findsOneWidget);
+      expect(find.text('All-day OT'), findsOneWidget);
+      expect(find.textContaining('1h overtime'), findsOneWidget);
+      expect(find.text('Clear all-day OT'), findsOneWidget);
+      expect(
+        (await tester.runAsync(db.readAll))!
+            .workPolicy
+            .overtimeDates[dayKey(day1)]
+            ?.allDay,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Selecting both sessions (1 marked, 1 unmarked) shows Mark all-day OT again.
+      await tester.tap(find.text('Select visible'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark all-day OT'), findsOneWidget);
+      await tester.tap(find.text('Mark all-day OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final markedData = (await tester.runAsync(db.readAll))!;
+      expect(markedData.workPolicy.overtimeDates[dayKey(day1)]?.allDay, isTrue);
+      expect(markedData.workPolicy.overtimeDates[dayKey(day2)]?.allDay, isTrue);
+      expect(find.text('All-day OT'), findsNWidgets(2));
+      expect(find.text('Clear all-day OT'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Clearing removes both all-day OT rules and row badges.
+      await tester.tap(find.text('Clear all-day OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final clearedData = (await tester.runAsync(db.readAll))!;
+      expect(clearedData.workPolicy.overtimeDates, isEmpty);
+      expect(find.text('All-day OT'), findsNothing);
+      expect(find.text('Mark all-day OT'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
 }

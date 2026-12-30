@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.6.6', versionCode: 11);
+          const AppVersionInfo(versionName: '1.6.7', versionCode: 12);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -627,7 +627,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.6'} · Local storage · No account',
+                'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.7'} · Local storage · No account',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.7,

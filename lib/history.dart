@@ -13,7 +13,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   final search = TextEditingController();
   final selected = <String>{};
   int sortColumn = 0;
-  bool ascending = false, selection = false, tableView = false;
+  bool ascending = false,
+      selection = false,
+      tableView = false,
+      _togglingOt = false;
   final recordScroll = ScrollController();
   String month = 'All months',
       kind = 'All types',
@@ -482,6 +485,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       selected.clear();
       selected.add(id);
     });
+  }
+
+  Future<void> _toggleSelectedAllDayOt(
+    Set<String> days, {
+    required bool enable,
+  }) async {
+    if (_togglingOt || days.isEmpty) return;
+    setState(() => _togglingOt = true);
+    await guarded(context, () async {
+      final changed = await ref
+          .read(databaseProvider)
+          .setAllDayOvertimeDates(days, enabled: enable);
+      if (!mounted || changed == 0) return;
+      dataToast(
+        context,
+        days.length == 1
+            ? 'All-day overtime'
+            : '${days.length} all-day overtime dates',
+        enable ? DataAction.saved : DataAction.deleted,
+      );
+    });
+    if (mounted) setState(() => _togglingOt = false);
   }
 
   @override
@@ -1052,6 +1077,111 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                             ),
                                           ),
                                           if (selected.isNotEmpty)
+                                            () {
+                                              final selectedDays = {
+                                                for (final s
+                                                    in widget.data.sessions)
+                                                  if (selected.contains(s.id))
+                                                    s.day,
+                                              };
+                                              final allMarkedAllDay =
+                                                  selectedDays.isNotEmpty &&
+                                                  selectedDays.every(
+                                                    (d) =>
+                                                        widget
+                                                            .data
+                                                            .workPolicy
+                                                            .overtimeDates[d]
+                                                            ?.allDay ==
+                                                        true,
+                                                  );
+                                              return SkeletonValue(
+                                                loading: _togglingOt,
+                                                semanticsLabel: allMarkedAllDay
+                                                    ? 'Clearing all-day overtime'
+                                                    : 'Marking all-day overtime',
+                                                child: Material(
+                                                  color: allMarkedAllDay
+                                                      ? colors.primary
+                                                            .withValues(
+                                                              alpha: dark
+                                                                  ? .20
+                                                                  : .12,
+                                                            )
+                                                      : colors.primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(99),
+                                                  child: InkWell(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          99,
+                                                        ),
+                                                    onTap: _togglingOt
+                                                        ? null
+                                                        : withFeedback(
+                                                            () => _toggleSelectedAllDayOt(
+                                                              selectedDays,
+                                                              enable:
+                                                                  !allMarkedAllDay,
+                                                            ),
+                                                          ),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 5,
+                                                          ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Icon(
+                                                            allMarkedAllDay
+                                                                ? LucideIcons
+                                                                      .calendarX2
+                                                                : LucideIcons
+                                                                      .calendarCheck2,
+                                                            size: 13,
+                                                            color:
+                                                                allMarkedAllDay
+                                                                ? colors.primary
+                                                                : colors
+                                                                      .onPrimary,
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 5,
+                                                          ),
+                                                          Flexible(
+                                                            child: Text(
+                                                              allMarkedAllDay
+                                                                  ? 'Clear all-day OT'
+                                                                  : 'Mark all-day OT',
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: 12,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color:
+                                                                    allMarkedAllDay
+                                                                    ? colors
+                                                                          .primary
+                                                                    : colors
+                                                                          .onPrimary,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }(),
+                                          if (selected.isNotEmpty)
                                             _HoursLink(
                                               'Review hours',
                                               LucideIcons.clock,
@@ -1424,7 +1554,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         [
                           elapsed(durationOf(s)),
                           if ((widget.data.hoursFor(s.id)?.overtime ?? 0) > 0)
-                            '${_workDuration(widget.data.hoursFor(s.id)!.overtime)} OT',
+                            '${_workDuration(widget.data.hoursFor(s.id)!.overtime)} OT'
+                          else if (widget
+                                  .data
+                                  .workPolicy
+                                  .overtimeDates[s.day]
+                                  ?.allDay ==
+                              true)
+                            'All-day OT',
                         ].join('\n'),
                         s.note.isEmpty ? '—' : s.note,
                       ];
@@ -1841,6 +1978,7 @@ class _FlatSessionRow extends StatelessWidget {
     final conditionName = session.note.startsWith('Automatic · ')
         ? session.note.substring('Automatic · '.length)
         : null;
+    final overtimeDate = data.workPolicy.overtimeDates[session.day];
 
     return Semantics(
       selected: selecting ? selected : null,
@@ -1953,6 +2091,42 @@ class _FlatSessionRow extends StatelessWidget {
                               color: running ? accent : colors.onSurfaceVariant,
                             ),
                           ),
+                          if (overtimeDate != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.primary.withValues(
+                                  alpha: dark ? .18 : .10,
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    overtimeDate.allDay
+                                        ? LucideIcons.calendarDays
+                                        : LucideIcons.clock,
+                                    size: 11,
+                                    color: colors.primary,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    overtimeDate.allDay
+                                        ? 'All-day OT'
+                                        : 'OT window',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           if (workHours != null &&
                               (workHours.credited !=
                                       session.ended! - session.started ||

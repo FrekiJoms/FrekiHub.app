@@ -22,7 +22,7 @@ This is the requested singular `AGENT.md` onboarding guide. **`AGENTS.md` is the
 - System reminders are local Android notifications, not server push. Exact-alarm access, notification permission, location permission, system location, Play services and OEM restrictions are separate concerns.
 - Structured source compiles into bounded JSON, never JavaScript execution. Source/configuration, live snapshot and native outbox are separate.
 - Map reads recorded coordinates; it does not start tracking, infer missing positions or provide road routing.
-- No APK build/install unless explicitly requested or a device is connected for testing. Do not extend iOS work unless requested.
+- Always commit, push, and publish a new GitHub Release via `.\publish_release.ps1` after completing and verifying app code/UI/feature/bugfix changes (pass `-SkipInstall` when no Android device is connected; doc-only or instruction-only edits skip the APK release). Do not extend iOS work unless requested.
 
 ## Route a task
 
@@ -43,4 +43,4 @@ Dart paths above are under `lib/`; native paths are under `android/app/src/main/
 
 ## Finish a task
 
-Use the relevant existing tests listed in [Development](docs/DEVELOPMENT.md). Verify meaningful changes; avoid implementation-mirroring tests and unnecessary repeated runs. Update the feature documentation, syntax reference if applicable, and audit status when resolving a finding. Report what was checked and what still needs a device. Commit and push completed work to the existing private repository, as authorized by the user. Never store secrets, personal records, APKs or temporary verification outputs in documentation commits.
+Use the relevant existing tests listed in [Development](docs/DEVELOPMENT.md). Verify meaningful changes; avoid implementation-mirroring tests and unnecessary repeated runs. Update the feature documentation, syntax reference if applicable, and audit status when resolving a finding. Report what was checked and what still needs a device. Per the standing release policy in [AGENTS.md](AGENTS.md), always align the fallback version in `lib/settings.dart`, commit and push completed app work to the existing private repository, and publish a new GitHub Release via `.\publish_release.ps1` (`-SkipInstall` when no phone is connected). Never store secrets, personal records, APKs or temporary verification outputs in Git commits.
