@@ -120,6 +120,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Text(
                 'CLOCK FORMAT',
                 style: TextStyle(
+                  fontFamily: 'Geist Mono',
                   fontSize: 10,
                   letterSpacing: 1.5,
                   fontWeight: FontWeight.w600,
@@ -128,10 +129,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.outlineVariant),
                 ),
                 child: Row(
                   children: [
@@ -166,17 +168,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               color: clockFormat == f
                                   ? colors.surface
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: clockFormat == f
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: .06,
-                                        ),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
+                              borderRadius: BorderRadius.circular(9),
+                              border: clockFormat == f
+                                  ? Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: .42,
                                       ),
-                                    ]
+                                    )
                                   : null,
                             ),
                             child: Text(
@@ -186,8 +184,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 fontWeight: clockFormat == f
-                                    ? FontWeight.w600
+                                    ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: clockFormat == f
                                     ? colors.onSurface
@@ -204,6 +205,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Text(
                 'DATE FORMAT',
                 style: TextStyle(
+                  fontFamily: 'Geist Mono',
                   fontSize: 10,
                   letterSpacing: 1.5,
                   fontWeight: FontWeight.w600,
@@ -223,7 +225,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   color: dateFormat == f
                       ? colors.primaryContainer
                       : colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: dateFormat == f
+                          ? colors.primary.withValues(alpha: .45)
+                          : colors.outlineVariant,
+                    ),
+                  ),
                   clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     dense: true,
@@ -238,7 +247,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: dateFormat == f
-                            ? FontWeight.w600
+                            ? FontWeight.w700
                             : FontWeight.w500,
                         color: dateFormat == f
                             ? colors.onPrimaryContainer
@@ -251,7 +260,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         fontFamily: 'Geist Mono',
                         fontSize: 11,
                         color: dateFormat == f
-                            ? colors.onPrimaryContainer.withValues(alpha: .75)
+                            ? colors.onPrimaryContainer.withValues(alpha: .78)
                             : colors.onSurfaceVariant,
                       ),
                     ),
@@ -374,7 +383,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               const SizedBox(height: 14),
               Material(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -540,7 +552,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     final breakdown = byKind.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final hairline = colors.outlineVariant.withValues(alpha: dark ? .35 : .55);
+    final hairline = colors.outlineVariant.withValues(alpha: dark ? .82 : .92);
     final bottomSafe = math.max(
       MediaQuery.paddingOf(c).bottom,
       MediaQuery.viewPaddingOf(c).bottom,
@@ -560,7 +572,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               key: const PageStorageKey('SESSIONS'),
               controller: recordScroll,
               slivers: [
-                // 1. Compact Header (~110px)
+                // 1. Compact Header (~104px)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 0),
                   sliver: SliverToBoxAdapter(
@@ -578,8 +590,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   'TIME & FOCUS LEDGER',
                                   maxLines: 1,
                                   style: TextStyle(
-                                    fontSize: 10.5,
-                                    letterSpacing: 1.5,
+                                    fontFamily: 'Geist Mono',
+                                    fontSize: 10,
+                                    letterSpacing: 1.6,
                                     fontWeight: FontWeight.w600,
                                     color: colors.onSurfaceVariant,
                                   ),
@@ -599,46 +612,59 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 child: PageTitle('SESSIONS'),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             _HoursLink(
                               'Overtime',
                               LucideIcons.clock,
                               () => _openOvertime(c, widget.data),
+                              pill: true,
                             ),
-                            if (hasRules)
+                            if (hasRules) ...[
+                              const SizedBox(width: 6),
                               Tooltip(
                                 message: 'Automation rules saved · Review in Syntax builder',
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: withFeedback(
-                                    () => openSyntaxBuilder(c),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 6,
+                                child: Material(
+                                  color: colors.surfaceContainerLow,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    side: BorderSide(
+                                      color: colors.outlineVariant,
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          LucideIcons.workflow,
-                                          size: 14,
-                                          color: colors.primary,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          'Rules',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                  ),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: withFeedback(
+                                      () => openSyntaxBuilder(c),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 6,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            LucideIcons.workflow,
+                                            size: 13.5,
                                             color: colors.primary,
                                           ),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'Rules',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: colors.primary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -647,9 +673,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
 
-                // 2. Inline Summary (~120px, no card container)
+                // 2. Inline Summary (~116px, no card container)
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 12),
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 10),
                   sliver: SliverToBoxAdapter(
                     child: _InlineSessionSummary(
                       filtered: hasActiveQuery,
@@ -672,7 +698,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
 
-                // 3. Search Bar (~52px, integrated filter access)
+                // 3. Search Bar (~48px, integrated filter access)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 10),
                   sliver: SliverToBoxAdapter(
@@ -684,14 +710,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         hintText: 'Search sessions...',
                         hintStyle: TextStyle(
                           fontSize: 14,
-                          color: colors.onSurfaceVariant.withValues(alpha: .75),
+                          color: colors.onSurfaceVariant.withValues(alpha: .78),
                         ),
                         isDense: true,
                         filled: true,
-                        fillColor: colors.surfaceContainerLow,
+                        fillColor: colors.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 13,
+                          vertical: 12,
                         ),
                         prefixIconConstraints: const BoxConstraints(
                           minWidth: 40,
@@ -699,7 +725,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         ),
                         prefixIcon: Icon(
                           LucideIcons.search,
-                          size: 17,
+                          size: 16,
                           color: colors.onSurfaceVariant,
                         ),
                         suffixIconConstraints: const BoxConstraints(
@@ -722,7 +748,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   search.clear();
                                   setState(() {});
                                 }),
-                                icon: const Icon(LucideIcons.x, size: 16),
+                                icon: const Icon(LucideIcons.x, size: 15),
                               ),
                             IconButton(
                               tooltip: activeFilters == 0
@@ -736,46 +762,68 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               onPressed: withFeedback(
                                 () => openFiltersSheet(months, types),
                               ),
-                              icon: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Icon(
-                                    LucideIcons.slidersHorizontal,
-                                    size: 17,
-                                    color: activeFilters > 0
-                                        ? colors.primary
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                  if (activeFilters > 0)
-                                    Positioned(
-                                      right: -4,
-                                      top: -4,
-                                      child: Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          color: colors.primary,
-                                          shape: BoxShape.circle,
+                              icon: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: activeFilters > 0
+                                    ? BoxDecoration(
+                                        color: colors.primary.withValues(
+                                          alpha: dark ? .16 : .10,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: colors.primary.withValues(
+                                            alpha: dark ? .40 : .28,
+                                          ),
+                                        ),
+                                      )
+                                    : null,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.slidersHorizontal,
+                                      size: 16,
+                                      color: activeFilters > 0
+                                          ? colors.primary
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                    if (activeFilters > 0)
+                                      Positioned(
+                                        right: -4,
+                                        top: -4,
+                                        child: Container(
+                                          width: 6.5,
+                                          height: 6.5,
+                                          decoration: BoxDecoration(
+                                            color: colors.primary,
+                                            shape: BoxShape.circle,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: hairline),
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: colors.outlineVariant),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: hairline),
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: activeFilters > 0
+                                ? colors.primary.withValues(
+                                    alpha: dark ? .45 : .35,
+                                  )
+                                : colors.outlineVariant,
+                          ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: colors.primary.withValues(alpha: .55),
+                            color: colors.primary,
                             width: 1.5,
                           ),
                         ),
@@ -784,7 +832,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
 
-                // 4. Compact Toolbar (~38-42px) + Contextual Selection Bar
+                // 4. Compact Toolbar (~42px) + Contextual Selection Bar
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 4),
                   sliver: SliverToBoxAdapter(
@@ -807,8 +855,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontFamily: 'Geist Mono',
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                           fontSize: 11,
-                                          letterSpacing: 0.8,
+                                          letterSpacing: 0.9,
                                           fontWeight: FontWeight.w600,
                                           color: colors.onSurfaceVariant,
                                         ),
@@ -816,20 +867,37 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     ),
                                     if (hasActiveQuery) ...[
                                       const SizedBox(width: 8),
-                                      InkWell(
-                                        borderRadius: BorderRadius.circular(6),
-                                        onTap: withFeedback(resetFilters),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 4,
+                                      Material(
+                                        color: colors.primary.withValues(
+                                          alpha: dark ? .14 : .09,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
                                           ),
-                                          child: Text(
-                                            'Reset',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: colors.primary,
+                                          side: BorderSide(
+                                            color: colors.primary.withValues(
+                                              alpha: dark ? .35 : .24,
+                                            ),
+                                          ),
+                                        ),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          onTap: withFeedback(resetFilters),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 3,
+                                            ),
+                                            child: Text(
+                                              'Reset',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                color: colors.primary,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -842,54 +910,63 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 builder: (anchor) => Semantics(
                                   button: true,
                                   label: 'Sort by ${headers[sortColumn]}',
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: withFeedback(() async {
-                                      final value = await showChoiceMenu<int>(
-                                        anchor,
-                                        choices: {
-                                          for (
-                                            var i = 0;
-                                            i < headers.length;
-                                            i++
-                                          )
-                                            i: headers[i],
-                                        },
-                                        selected: sortColumn,
-                                      );
-                                      if (value != null && mounted) {
-                                        setState(() => sortColumn = value);
-                                      }
-                                    }),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 10,
+                                  child: Material(
+                                    color: colors.surfaceContainerLow,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(
+                                        color: colors.outlineVariant,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            headers[sortColumn],
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: colors.onSurface,
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: withFeedback(() async {
+                                        final value = await showChoiceMenu<int>(
+                                          anchor,
+                                          choices: {
+                                            for (
+                                              var i = 0;
+                                              i < headers.length;
+                                              i++
+                                            )
+                                              i: headers[i],
+                                          },
+                                          selected: sortColumn,
+                                        );
+                                        if (value != null && mounted) {
+                                          setState(() => sortColumn = value);
+                                        }
+                                      }),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 8,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              headers[sortColumn],
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: colors.onSurface,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            LucideIcons.chevronDown,
-                                            size: 13,
-                                            color: colors.onSurfaceVariant,
-                                          ),
-                                        ],
+                                            const SizedBox(width: 4),
+                                            Icon(
+                                              LucideIcons.chevronDown,
+                                              size: 13,
+                                              color: colors.onSurfaceVariant,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 6),
                               Tooltip(
                                 message: ascending
                                     ? 'Ascending; switch to descending'
@@ -899,93 +976,115 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   label: ascending
                                       ? 'Ascending; switch to descending'
                                       : 'Descending; switch to ascending',
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: withFeedback(
-                                      () => setState(
-                                        () => ascending = !ascending,
+                                  child: Material(
+                                    color: colors.surfaceContainerLow,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(
+                                        color: colors.outlineVariant,
                                       ),
                                     ),
-                                    child: SizedBox(
-                                      width: 40,
-                                      height: 40,
-                                      child: Icon(
-                                        ascending
-                                            ? LucideIcons.arrowUp
-                                            : LucideIcons.arrowDown,
-                                        size: 16,
-                                        color: colors.onSurface,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: withFeedback(
+                                        () => setState(
+                                          () => ascending = !ascending,
+                                        ),
+                                      ),
+                                      child: SizedBox(
+                                        width: 34,
+                                        height: 34,
+                                        child: Icon(
+                                          ascending
+                                              ? LucideIcons.arrowUp
+                                              : LucideIcons.arrowDown,
+                                          size: 15,
+                                          color: colors.onSurface,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 6),
                               Builder(
                                 builder: (anchor) => Tooltip(
                                   message: 'View and selection options',
                                   child: Semantics(
                                     button: true,
                                     label: 'View and selection options',
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: withFeedback(() async {
-                                        final choices =
-                                            <_HistoryMenuAction?, String>{
-                                              _HistoryMenuAction.filters:
-                                                  activeFilters == 0
-                                                  ? 'Filters'
-                                                  : 'Filters · $activeFilters',
-                                              _HistoryMenuAction.formats:
-                                                  'Date & time',
-                                              if (narrow)
-                                                _HistoryMenuAction.toggleView:
-                                                    tableView
-                                                    ? 'List view'
-                                                    : 'Table view',
-                                              if (list.isNotEmpty || selection)
-                                                _HistoryMenuAction
-                                                    .toggleSelection: selection
-                                                    ? 'Done selecting'
-                                                    : 'Select sessions',
-                                            };
-                                        final action =
-                                            await showChoiceMenu<
-                                              _HistoryMenuAction?
-                                            >(
-                                              anchor,
-                                              choices: choices,
-                                              selected: null,
-                                            );
-                                        if (!mounted || action == null) return;
-                                        switch (action) {
-                                          case _HistoryMenuAction.filters:
-                                            await openFiltersSheet(
-                                              months,
-                                              types,
-                                            );
-                                          case _HistoryMenuAction.formats:
-                                            await formats();
-                                          case _HistoryMenuAction.toggleView:
-                                            ActionFeedback.tap();
-                                            setState(
-                                              () => tableView = !tableView,
-                                            );
-                                          case _HistoryMenuAction
-                                              .toggleSelection:
-                                            setState(() {
-                                              selection = !selection;
-                                              selected.clear();
-                                            });
-                                        }
-                                      }),
-                                      child: SizedBox(
-                                        width: 40,
-                                        height: 40,
-                                        child: Icon(
-                                          LucideIcons.ellipsis,
-                                          size: 17,
-                                          color: colors.onSurfaceVariant,
+                                    child: Material(
+                                      color: colors.surfaceContainerLow,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                        side: BorderSide(
+                                          color: colors.outlineVariant,
+                                        ),
+                                      ),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: withFeedback(() async {
+                                          final choices =
+                                              <_HistoryMenuAction?, String>{
+                                                _HistoryMenuAction.filters:
+                                                    activeFilters == 0
+                                                    ? 'Filters'
+                                                    : 'Filters · $activeFilters',
+                                                _HistoryMenuAction.formats:
+                                                    'Date & time',
+                                                if (narrow)
+                                                  _HistoryMenuAction.toggleView:
+                                                      tableView
+                                                      ? 'List view'
+                                                      : 'Table view',
+                                                if (list.isNotEmpty ||
+                                                    selection)
+                                                  _HistoryMenuAction
+                                                          .toggleSelection:
+                                                      selection
+                                                      ? 'Done selecting'
+                                                      : 'Select sessions',
+                                              };
+                                          final action =
+                                              await showChoiceMenu<
+                                                _HistoryMenuAction?
+                                              >(
+                                                anchor,
+                                                choices: choices,
+                                                selected: null,
+                                              );
+                                          if (!mounted || action == null) {
+                                            return;
+                                          }
+                                          switch (action) {
+                                            case _HistoryMenuAction.filters:
+                                              await openFiltersSheet(
+                                                months,
+                                                types,
+                                              );
+                                            case _HistoryMenuAction.formats:
+                                              await formats();
+                                            case _HistoryMenuAction.toggleView:
+                                              ActionFeedback.tap();
+                                              setState(
+                                                () => tableView = !tableView,
+                                              );
+                                            case _HistoryMenuAction
+                                                .toggleSelection:
+                                              setState(() {
+                                                selection = !selection;
+                                                selected.clear();
+                                              });
+                                          }
+                                        }),
+                                        child: SizedBox(
+                                          width: 34,
+                                          height: 34,
+                                          child: Icon(
+                                            LucideIcons.ellipsis,
+                                            size: 16,
+                                            color: colors.onSurfaceVariant,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1000,25 +1099,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           child: selection
                               ? Container(
                                   margin: const EdgeInsets.only(
-                                    top: 4,
-                                    bottom: 4,
+                                    top: 6,
+                                    bottom: 6,
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
-                                    vertical: 8,
+                                    vertical: 9,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: colors.primary.withValues(
-                                      alpha: dark ? .12 : .06,
-                                    ),
-                                    border: Border(
-                                      top: BorderSide(color: hairline),
-                                      bottom: BorderSide(color: hairline),
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: dark ? .45 : .35,
+                                      ),
                                     ),
                                   ),
                                   child: Wrap(
                                     spacing: 8,
-                                    runSpacing: 6,
+                                    runSpacing: 7,
                                     alignment: WrapAlignment.spaceBetween,
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
@@ -1027,20 +1126,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         selected.isEmpty
                                             ? 'Tap sessions to select'
                                             : '${selected.length} selected',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
+                                        style: TextStyle(
+                                          fontFamily: selected.isEmpty
+                                              ? 'Geist'
+                                              : 'Geist Mono',
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.onSurface,
                                         ),
                                       ),
                                       Wrap(
-                                        spacing: 8,
+                                        spacing: 6,
                                         runSpacing: 6,
                                         crossAxisAlignment:
                                             WrapCrossAlignment.center,
                                         children: [
                                           InkWell(
                                             borderRadius: BorderRadius.circular(
-                                              6,
+                                              8,
                                             ),
                                             onTap: list.isEmpty
                                                 ? null
@@ -1060,7 +1166,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                     horizontal: 6,
-                                                    vertical: 4,
+                                                    vertical: 5,
                                                   ),
                                               child: Text(
                                                 selected.length ==
@@ -1070,7 +1176,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                     : 'Select visible',
                                                 style: TextStyle(
                                                   fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontWeight: FontWeight.w700,
                                                   color: colors.primary,
                                                 ),
                                               ),
@@ -1105,16 +1211,31 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                       ? colors.primary
                                                             .withValues(
                                                               alpha: dark
-                                                                  ? .20
-                                                                  : .12,
+                                                                  ? .16
+                                                                  : .10,
                                                             )
                                                       : colors.primary,
-                                                  borderRadius:
-                                                      BorderRadius.circular(99),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          10,
+                                                        ),
+                                                    side: BorderSide(
+                                                      color: colors.primary
+                                                          .withValues(
+                                                            alpha:
+                                                                allMarkedAllDay
+                                                                ? (dark
+                                                                      ? .42
+                                                                      : .32)
+                                                                : 1,
+                                                          ),
+                                                    ),
+                                                  ),
                                                   child: InkWell(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          99,
+                                                          10,
                                                         ),
                                                     onTap: _togglingOt
                                                         ? null
@@ -1128,8 +1249,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                     child: Padding(
                                                       padding:
                                                           const EdgeInsets.symmetric(
-                                                            horizontal: 10,
-                                                            vertical: 5,
+                                                            horizontal: 9,
+                                                            vertical: 6,
                                                           ),
                                                       child: Row(
                                                         mainAxisSize:
@@ -1164,7 +1285,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                                 fontSize: 12,
                                                                 fontWeight:
                                                                     FontWeight
-                                                                        .w600,
+                                                                        .w700,
                                                                 color:
                                                                     allMarkedAllDay
                                                                     ? colors
@@ -1202,21 +1323,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                   });
                                                 }
                                               },
+                                              pill: true,
+                                              flexibleLabel: true,
                                             ),
                                           if (selected.isNotEmpty)
                                             Material(
                                               color: colors.error,
                                               borderRadius:
-                                                  BorderRadius.circular(99),
+                                                  BorderRadius.circular(10),
                                               child: InkWell(
                                                 borderRadius:
-                                                    BorderRadius.circular(99),
+                                                    BorderRadius.circular(10),
                                                 onTap: withFeedback(bulkDelete),
                                                 child: Padding(
                                                   padding:
                                                       const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 5,
+                                                        horizontal: 9,
+                                                        vertical: 6,
                                                       ),
                                                   child: Row(
                                                     mainAxisSize:
@@ -1228,13 +1351,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                         color: colors.onError,
                                                       ),
                                                       const SizedBox(width: 5),
-                                                      Text(
-                                                        'Delete ${selected.length}',
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                          color: colors.onError,
+                                                      Flexible(
+                                                        child: Text(
+                                                          'Delete ${selected.length}',
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color:
+                                                                colors.onError,
+                                                          ),
                                                         ),
                                                       ),
                                                     ],
@@ -1242,28 +1371,37 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                 ),
                                               ),
                                             ),
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              6,
+                                          Material(
+                                            color: colors.surfaceContainerLow,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              side: BorderSide(
+                                                color: colors.outlineVariant,
+                                              ),
                                             ),
-                                            onTap: withFeedback(() {
-                                              setState(() {
-                                                selection = false;
-                                                selected.clear();
-                                              });
-                                            }),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 4,
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              onTap: withFeedback(() {
+                                                setState(() {
+                                                  selection = false;
+                                                  selected.clear();
+                                                });
+                                              }),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 6,
+                                                    ),
+                                                child: Text(
+                                                  'Done',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: colors.onSurface,
                                                   ),
-                                              child: Text(
-                                                'Done',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: colors.onSurface,
                                                 ),
                                               ),
                                             ),
@@ -1395,7 +1533,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final maxTableHeight = math.max(240.0, MediaQuery.sizeOf(c).height * .52);
     return Surface(
       padding: EdgeInsets.zero,
-      borderRadius: const BorderRadius.all(Radius.circular(18)),
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
       child: SizedBox(
         height: math.min(maxTableHeight, list.length * 56.0 + 48.0),
         child: SingleChildScrollView(
@@ -1410,9 +1548,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerLow,
                     border: Border(
-                      bottom: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: .45),
-                      ),
+                      bottom: BorderSide(color: colors.outlineVariant),
                     ),
                   ),
                   child: Row(
@@ -1542,9 +1678,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       final isSelected = selected.contains(s.id);
                       final running = s.ended == null;
                       final accent = running
-                          ? (dark
-                                ? const Color(0xFF55C486)
-                                : const Color(0xFF1E8E5A))
+                          ? colors.primary
                           : sessionTypeColor(s.kind, dark);
                       final values = [
                         sessionDate(widget.data, s),
@@ -1665,6 +1799,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         fontFamily: i == 5
                                             ? 'Geist'
                                             : 'Geist Mono',
+                                        fontFeatures: i == 5
+                                            ? null
+                                            : const [
+                                                FontFeature.tabularFigures(),
+                                              ],
                                         fontSize: 12,
                                         fontWeight: i == 4
                                             ? FontWeight.w600
@@ -1720,7 +1859,7 @@ class _InlineSessionSummary extends StatelessWidget {
     final colors = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
     final avg = count == 0 ? 0 : totalSeconds ~/ count;
-    final liveColor = dark ? const Color(0xFF6CE59E) : const Color(0xFF1E8E5A);
+    final liveColor = colors.primary;
     return Semantics(
       container: true,
       label:
@@ -1739,10 +1878,11 @@ class _InlineSessionSummary extends StatelessWidget {
                     sessionDurationLabel(totalSeconds),
                     style: TextStyle(
                       fontFamily: 'Geist Mono',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       fontSize: 32,
                       height: 1.05,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -1.2,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1.3,
                       color: colors.onSurface,
                     ),
                   ),
@@ -1756,21 +1896,42 @@ class _InlineSessionSummary extends StatelessWidget {
                   children: [
                     if (hasLive) ...[
                       Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: liveColor,
-                          shape: BoxShape.circle,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
                         ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'LIVE',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          letterSpacing: 1.0,
-                          fontWeight: FontWeight.w700,
-                          color: liveColor,
+                        decoration: BoxDecoration(
+                          color: liveColor.withValues(alpha: dark ? .16 : .10),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: liveColor.withValues(
+                              alpha: dark ? .38 : .26,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 5.5,
+                              height: 5.5,
+                              decoration: BoxDecoration(
+                                color: liveColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'LIVE',
+                              style: TextStyle(
+                                fontFamily: 'Geist Mono',
+                                fontSize: 10,
+                                letterSpacing: 1.0,
+                                fontWeight: FontWeight.w700,
+                                color: liveColor,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1792,8 +1953,9 @@ class _InlineSessionSummary extends StatelessWidget {
             const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
-              child: SizedBox(
-                height: 3,
+              child: Container(
+                height: 4,
+                color: colors.surfaceContainerHigh,
                 child: Row(
                   children: [
                     for (var i = 0; i < breakdown.length; i++) ...[
@@ -1811,54 +1973,74 @@ class _InlineSessionSummary extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Wrap(
-              spacing: 12,
+              spacing: 10,
               runSpacing: 4,
               children: [
                 for (final entry in breakdown)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: onSelectKind == null
-                        ? null
-                        : () => onSelectKind!(entry.key),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 2,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: sessionTypeColor(entry.key, dark),
-                              shape: BoxShape.circle,
+                  () {
+                    final active = activeKind == entry.key;
+                    final chipAccent = sessionTypeColor(entry.key, dark);
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onSelectKind == null
+                          ? null
+                          : () => onSelectKind!(entry.key),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: active ? 6 : 2,
+                          vertical: 2,
+                        ),
+                        decoration: active
+                            ? BoxDecoration(
+                                color: chipAccent.withValues(
+                                  alpha: dark ? .16 : .10,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: chipAccent.withValues(
+                                    alpha: dark ? .40 : .30,
+                                  ),
+                                ),
+                              )
+                            : null,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: chipAccent,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            '${entry.key} ${sessionDurationLabel(entry.value)}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: activeKind == entry.key
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: activeKind == entry.key
-                                  ? colors.onSurface
-                                  : colors.onSurfaceVariant,
+                            const SizedBox(width: 5),
+                            Text(
+                              '${entry.key} ${sessionDurationLabel(entry.value)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                fontWeight: active
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: active
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  }(),
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           Container(height: 1, color: hairline),
-          const SizedBox(height: 10),
+          const SizedBox(height: 9),
           Row(
             children: [
               Expanded(
@@ -1900,7 +2082,7 @@ class _InlineSessionSummary extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1926,8 +2108,9 @@ class _InlineStat extends StatelessWidget {
             text: value,
             style: TextStyle(
               fontFamily: mono ? 'Geist Mono' : 'Geist',
+              fontFeatures: const [FontFeature.tabularFigures()],
               fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: colors.onSurface,
             ),
           ),
@@ -1973,7 +2156,7 @@ class _FlatSessionRow extends StatelessWidget {
     final running = session.ended == null;
     final workHours = data.hoursFor(session.id);
     final accent = running
-        ? (dark ? const Color(0xFF55C486) : const Color(0xFF1E8E5A))
+        ? colors.primary
         : sessionTypeColor(session.kind, dark);
     final conditionName = session.note.startsWith('Automatic · ')
         ? session.note.substring('Automatic · '.length)
@@ -1984,7 +2167,7 @@ class _FlatSessionRow extends StatelessWidget {
       selected: selecting ? selected : null,
       child: Material(
         color: selecting && selected
-            ? colors.primary.withValues(alpha: dark ? .12 : .06)
+            ? colors.primary.withValues(alpha: dark ? .12 : .07)
             : Colors.transparent,
         child: InkWell(
           onTap: withFeedback(onTap),
@@ -2035,9 +2218,9 @@ class _FlatSessionRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 16,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: -.2,
+                                letterSpacing: -.25,
                                 color: colors.onSurface,
                               ),
                             ),
@@ -2047,17 +2230,20 @@ class _FlatSessionRow extends StatelessWidget {
                             elapsed(durationOf(session)),
                             style: TextStyle(
                               fontFamily: 'Geist Mono',
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
                               color: running ? accent : colors.onSurface,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 4),
                       Wrap(
                         spacing: 6,
-                        runSpacing: 2,
+                        runSpacing: 3,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
@@ -2087,7 +2273,10 @@ class _FlatSessionRow extends StatelessWidget {
                             '${clockTime(data, session.started)} – ${running ? 'Running' : clockTime(data, session.ended!)}',
                             style: TextStyle(
                               fontFamily: 'Geist Mono',
-                              fontSize: 12.5,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              fontSize: 12,
                               color: running ? accent : colors.onSurfaceVariant,
                             ),
                           ),
@@ -2099,9 +2288,14 @@ class _FlatSessionRow extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: colors.primary.withValues(
-                                  alpha: dark ? .18 : .10,
+                                  alpha: dark ? .16 : .10,
                                 ),
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: colors.primary.withValues(
+                                    alpha: dark ? .38 : .26,
+                                  ),
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -2119,7 +2313,7 @@ class _FlatSessionRow extends StatelessWidget {
                                         ? 'All-day OT'
                                         : 'OT window',
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
                                       color: colors.primary,
                                     ),
@@ -2137,6 +2331,9 @@ class _FlatSessionRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                                 color: workHours.overtime > 0
                                     ? colors.primary
                                     : colors.onSurfaceVariant,
@@ -2162,35 +2359,49 @@ class _FlatSessionRow extends StatelessWidget {
                         ),
                       if (conditionName != null)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: withFeedback(
-                              () => openSyntaxBuilder(
-                                c,
-                                conditionName: conditionName,
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Material(
+                            color: accent.withValues(alpha: dark ? .14 : .09),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(7),
+                              side: BorderSide(
+                                color: accent.withValues(
+                                  alpha: dark ? .30 : .22,
+                                ),
                               ),
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.workflow,
-                                    size: 12,
-                                    color: accent,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Condition set',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(7),
+                              onTap: withFeedback(
+                                () => openSyntaxBuilder(
+                                  c,
+                                  conditionName: conditionName,
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.workflow,
+                                      size: 11.5,
                                       color: accent,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Condition set',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: accent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

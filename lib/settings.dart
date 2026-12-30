@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.6.8', versionCode: 13);
+          const AppVersionInfo(versionName: '1.6.9', versionCode: 14);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -325,23 +325,81 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext c) {
     final d = widget.data;
     final theme = d.prefs['theme'] ?? 'system';
+    final colors = Theme.of(c).colorScheme;
+    final dark = Theme.of(c).brightness == Brightness.dark;
     final divider = Divider(
       height: 1,
-      indent: 40,
-      color: Theme.of(c).colorScheme.outlineVariant.withValues(alpha: .45),
+      thickness: 1,
+      indent: 50,
+      color: colors.outlineVariant.withValues(alpha: dark ? .85 : .95),
     );
+    final fullDivider = Divider(
+      height: 1,
+      thickness: 1,
+      color: colors.outlineVariant.withValues(alpha: dark ? .85 : .95),
+    );
+
     Widget groupLabel(String text) => Padding(
-      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 8),
+      padding: const EdgeInsets.only(left: 4, top: 2, bottom: 8),
       child: Text(
         text,
         style: TextStyle(
           fontSize: 10.5,
-          letterSpacing: 1.5,
+          letterSpacing: 1.4,
           fontWeight: FontWeight.w700,
-          color: Theme.of(c).colorScheme.onSurfaceVariant,
+          color: colors.onSurfaceVariant,
         ),
       ),
     );
+
+    Widget iconBadge(IconData icon, {bool accent = false}) => Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: accent ? colors.primaryContainer : colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: accent
+              ? colors.primary.withValues(alpha: dark ? .40 : .28)
+              : colors.outlineVariant,
+        ),
+      ),
+      child: Icon(
+        icon,
+        size: 17,
+        color: accent ? colors.primary : colors.onSurfaceVariant,
+      ),
+    );
+
+    Widget valuePill(String text, {bool accent = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: accent ? colors.primaryContainer : colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: accent
+              ? colors.primary.withValues(alpha: dark ? .40 : .28)
+              : colors.outlineVariant,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: 'Geist Mono',
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: accent ? colors.primary : colors.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    final chevron = Icon(
+      LucideIcons.chevronRight,
+      size: 17,
+      color: colors.onSurfaceVariant,
+    );
+
     return PageBody(
       title: 'SETTINGS',
       subtitle: 'Preferences & storage',
@@ -351,24 +409,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             groupLabel('WORKSPACE'),
             Surface(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              borderRadius: BorderRadius.circular(16),
               child: Column(
                 children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.activity, size: 20),
+                    leading: iconBadge(LucideIcons.activity, accent: true),
                     title: const Text('Activity logs'),
                     subtitle: const Text('Time, location and recorded actions'),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: chevron,
                     onTap: withFeedback(() => panel(c, const LogsSheet())),
                   ),
                   divider,
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.workflow, size: 20),
+                    leading: iconBadge(LucideIcons.workflow, accent: true),
                     title: const Text('Syntax builder'),
                     subtitle: const Text('Conditions, rules & automation'),
-                    trailing: const Icon(LucideIcons.arrowUpRight, size: 18),
+                    trailing: Icon(
+                      LucideIcons.arrowUpRight,
+                      size: 17,
+                      color: colors.primary,
+                    ),
                     onTap: withFeedback(() => openSyntaxBuilder(c)),
                   ),
                 ],
@@ -381,17 +444,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: [
             groupLabel('NOTIFICATIONS & OVERLAYS'),
             Surface(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              borderRadius: BorderRadius.circular(16),
               child: Column(
                 children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.bell, size: 20),
+                    leading: iconBadge(LucideIcons.bell),
                     title: const Text('Saved-transaction notifications'),
                     subtitle: const Text(
                       'Confirm amounts and merchants after saving',
                     ),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: chevron,
                     onTap: withFeedback(
                       () => guarded(c, () async {
                         final allowed = await PermissionHints.request<bool>(
@@ -419,23 +483,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   divider,
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.volume2, size: 20),
+                    leading: iconBadge(LucideIcons.volume2),
                     title: const Text('Notification sounds'),
                     subtitle: const Text(
                       'Choose a tone or Silent for each notification type',
                     ),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: chevron,
                     onTap: withFeedback(notificationSounds),
                   ),
                   divider,
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.layers, size: 20),
+                    leading: iconBadge(LucideIcons.layers),
                     title: const Text('Confirm over other apps'),
                     subtitle: const Text(
                       'Review your session before clocking out from Dynamic Island',
                     ),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: chevron,
                     onTap: withFeedback(overlayPermission),
                   ),
                 ],
@@ -443,69 +507,77 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        Surface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SectionHeading('Appearance'),
-              const SizedBox(height: 20),
-              Listener(
-                onPointerDown: (event) => themeOrigin = event.position,
-                child: GlassSegmentedControl(
-                  useOwnLayer: true,
-                  segments: const [
-                    GlassSegment(label: 'Light'),
-                    GlassSegment(label: 'Dark'),
-                    GlassSegment(label: 'System'),
-                  ],
-                  selectedIndex: ['light', 'dark', 'system'].indexOf(theme),
-                  onSegmentSelected: (i) =>
-                      changeTheme(['light', 'dark', 'system'][i]),
-                ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('APPEARANCE'),
+            Surface(
+              padding: const EdgeInsets.all(16),
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Listener(
+                    onPointerDown: (event) => themeOrigin = event.position,
+                    child: _SettingsThemeControl(
+                      selected: theme,
+                      onChanged: changeTheme,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  selectField(
+                    'Display currency',
+                    d.currency,
+                    currencyDigits.keys.toList(),
+                    (v) async {
+                      await guarded(c, () async {
+                        await ref.read(databaseProvider).pref('currency', v);
+                        if (c.mounted) {
+                          toast(
+                            c,
+                            'Showing $v records. Existing amounts retain their currency.',
+                            icon: DataAction.updated.icon,
+                          );
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Finance totals and charts use this currency. Calendar records keep their original currency.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              selectField(
-                'Display currency',
-                d.currency,
-                currencyDigits.keys.toList(),
-                (v) async {
-                  await guarded(c, () async {
-                    await ref.read(databaseProvider).pref('currency', v);
-                    if (c.mounted) {
-                      toast(
-                        c,
-                        'Showing $v records. Existing amounts retain their currency.',
-                        icon: DataAction.updated.icon,
-                      );
-                    }
-                  });
-                },
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Finance totals and charts use this currency. Calendar records keep their original currency.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(c).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             groupLabel('DATA & FEEDBACK'),
             Surface(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              borderRadius: BorderRadius.circular(16),
               child: Column(
                 children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.tags, size: 20),
+                    leading: iconBadge(LucideIcons.tags),
                     title: const Text('Categories'),
                     subtitle: Text('${d.categories.length} categories'),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        valuePill('${d.categories.length}'),
+                        const SizedBox(width: 6),
+                        chevron,
+                      ],
+                    ),
                     onTap: withFeedback(
                       () => manage('categories', d.categories),
                     ),
@@ -513,16 +585,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   divider,
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(LucideIcons.creditCard, size: 20),
+                    leading: iconBadge(LucideIcons.creditCard),
                     title: const Text('Payment methods'),
                     subtitle: Text('${d.methods.length} ways to pay'),
-                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        valuePill('${d.methods.length}'),
+                        const SizedBox(width: 6),
+                        chevron,
+                      ],
+                    ),
                     onTap: withFeedback(() => manage('methods', d.methods)),
                   ),
                   divider,
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    secondary: const Icon(LucideIcons.volume2, size: 20),
+                    secondary: iconBadge(LucideIcons.volume2),
                     title: const Text('Sound effects'),
                     subtitle: const Text(
                       'Soft clicks, transitions, and timer cues',
@@ -548,96 +627,255 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
         ),
-        Surface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SectionHeading('Backup & storage'),
-              const SizedBox(height: 12),
-              const Text(
-                'Save a backup somewhere safe. Removing the app removes the data stored on this phone.',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('BACKUP & STORAGE'),
+            Surface(
+              padding: const EdgeInsets.all(16),
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Save a backup somewhere safe. Removing the app removes the data stored on this phone.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    onPressed: withFeedback(busy ? null : backup),
+                    icon: const Icon(LucideIcons.download, size: 18),
+                    label: SkeletonValue(
+                      loading: busy && busyAction == 'backup',
+                      semanticsLabel: 'Exporting backup',
+                      child: const Text('Export everything'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: withFeedback(busy ? null : restore),
+                    icon: const Icon(LucideIcons.upload, size: 18),
+                    label: SkeletonValue(
+                      loading: busy && busyAction == 'restore',
+                      semanticsLabel: 'Restoring backup',
+                      child: const Text('Restore a backup'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: withFeedback(busy ? null : clearCache),
+                    icon: const Icon(LucideIcons.sparkles, size: 18),
+                    label: SkeletonValue(
+                      loading: busy && busyAction == 'cache',
+                      semanticsLabel: 'Clearing cache',
+                      child: const Text('Clear cache'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  fullDivider,
+                  const SizedBox(height: 6),
+                  TextButton.icon(
+                    onPressed: withFeedback(busy ? null : clear),
+                    icon: Icon(
+                      LucideIcons.trash2,
+                      size: 16,
+                      color: colors.error,
+                    ),
+                    label: Text(
+                      'Clear all data',
+                      style: TextStyle(color: colors.error),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: withFeedback(busy ? null : backup),
-                icon: const Icon(LucideIcons.download, size: 18),
-                label: SkeletonValue(
-                  loading: busy && busyAction == 'backup',
-                  semanticsLabel: 'Exporting backup',
-                  child: const Text('Export everything'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: withFeedback(busy ? null : restore),
-                icon: const Icon(LucideIcons.upload, size: 18),
-                label: SkeletonValue(
-                  loading: busy && busyAction == 'restore',
-                  semanticsLabel: 'Restoring backup',
-                  child: const Text('Restore a backup'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: withFeedback(busy ? null : clearCache),
-                icon: const Icon(LucideIcons.sparkles, size: 18),
-                label: SkeletonValue(
-                  loading: busy && busyAction == 'cache',
-                  semanticsLabel: 'Clearing cache',
-                  child: const Text('Clear cache'),
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: withFeedback(busy ? null : clear),
-                child: Text(
-                  'Clear all data',
-                  style: TextStyle(color: Theme.of(c).colorScheme.error),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(LucideIcons.refreshCw, size: 20),
-            title: SkeletonValue(
-              loading: busy && busyAction == 'update',
-              semanticsLabel: 'Checking for updates',
-              child: const Text('Check for updates'),
             ),
-            subtitle: Text(
-              appVersion != null
-                  ? 'Current version ${appVersion!.label}'
-                  : 'Check for a newer APK release',
-            ),
-            trailing: const Icon(LucideIcons.chevronRight, size: 18),
-            onTap: withFeedback(busy ? null : _checkUpdates),
-          ),
+          ],
         ),
-        Surface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'FrekiHub',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('ABOUT & UPDATES'),
+            Surface(
+              padding: EdgeInsets.zero,
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            iconBadge(LucideIcons.compass, accent: true),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                'FrekiHub',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ),
+                            valuePill(
+                              'v${appVersion?.versionName ?? '1.6.9'}',
+                              accent: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.9'} · Local storage · No account',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.6,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  fullDivider,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: iconBadge(LucideIcons.refreshCw, accent: true),
+                      title: SkeletonValue(
+                        loading: busy && busyAction == 'update',
+                        semanticsLabel: 'Checking for updates',
+                        child: const Text('Check for updates'),
+                      ),
+                      subtitle: Text(
+                        appVersion != null
+                            ? 'Current version ${appVersion!.label}'
+                            : 'Check for a newer APK release',
+                      ),
+                      trailing: chevron,
+                      onTap: withFeedback(busy ? null : _checkUpdates),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.8'} · Local storage · No account',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.7,
-                  color: Theme.of(c).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
+    );
+  }
+}
+
+class _SettingsThemeControl extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onChanged;
+  const _SettingsThemeControl({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  static const _modes = [
+    (id: 'light', label: 'Light', icon: LucideIcons.sun),
+    (id: 'dark', label: 'Dark', icon: LucideIcons.moon),
+    (id: 'system', label: 'System', icon: LucideIcons.monitor),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final index = math.max(0, _modes.indexWhere((m) => m.id == selected));
+    final alignment = Alignment(-1 + (2 * index) / (_modes.length - 1), 0);
+    final dur = Motion.duration(context, 210);
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: SizedBox(
+        height: 36,
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              alignment: alignment,
+              duration: dur,
+              curve: Motion.curve,
+              child: FractionallySizedBox(
+                widthFactor: 1 / _modes.length,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    color: colors.primary,
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: List.generate(_modes.length, (i) {
+                final item = _modes[i];
+                final active = i == index;
+                return Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: active,
+                    label: item.label,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () => onChanged(item.id),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item.icon,
+                                  size: 13.5,
+                                  color: active
+                                      ? colors.onPrimary
+                                      : colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: active
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: active
+                                        ? colors.onPrimary
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

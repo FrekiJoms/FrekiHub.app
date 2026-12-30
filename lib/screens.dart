@@ -37,7 +37,6 @@ import 'theme_reveal.dart';
 import 'rule_language.dart';
 import 'map_records.dart';
 
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 part 'today.dart';
 part 'calendar.dart';
 part 'map.dart';
@@ -283,9 +282,7 @@ Widget sessionTile(
   final colors = theme.colorScheme;
   final dark = theme.brightness == Brightness.dark;
   final running = s.ended == null;
-  final accent = running
-      ? (dark ? const Color(0xFF55C486) : const Color(0xFF1E8E5A))
-      : sessionTypeColor(s.kind, dark);
+  final accent = running ? colors.primary : sessionTypeColor(s.kind, dark);
   final conditionName = s.note.startsWith('Automatic · ')
       ? s.note.substring('Automatic · '.length)
       : null;
@@ -294,22 +291,22 @@ Widget sessionTile(
     duration: Motion.duration(c, 160),
     curve: Motion.curve,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(16),
       border: selecting && selected
           ? Border.all(color: colors.primary, width: 1.5)
           : null,
     ),
     child: Surface(
       padding: EdgeInsets.zero,
-      borderRadius: const BorderRadius.all(Radius.circular(22)),
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
       child: Material(
         color: selecting && selected
-            ? colors.primary.withValues(alpha: .06)
+            ? colors.primary.withValues(alpha: dark ? .12 : .06)
             : Colors.transparent,
         child: ListTile(
           horizontalTitleGap: 12,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 15,
+            horizontal: 14,
             vertical: 7,
           ),
           onTap: withFeedback(
@@ -345,9 +342,11 @@ Widget sessionTile(
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: accent.withValues(alpha: .18)),
+                    color: accent.withValues(alpha: dark ? .14 : .10),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: accent.withValues(alpha: dark ? .28 : .22),
+                    ),
                   ),
                   child: Icon(
                     sessionTypeIcon(s.kind, running: running),
@@ -374,8 +373,9 @@ Widget sessionTile(
                 elapsed(durationOf(s)),
                 style: TextStyle(
                   fontFamily: 'Geist Mono',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                   color: running ? accent : colors.onSurface,
                 ),
               ),
@@ -384,7 +384,7 @@ Widget sessionTile(
                 Icon(
                   LucideIcons.chevronRight,
                   size: 14,
-                  color: colors.onSurfaceVariant.withValues(alpha: .45),
+                  color: colors.onSurfaceVariant.withValues(alpha: .55),
                 ),
               ],
             ],
@@ -405,8 +405,11 @@ Widget sessionTile(
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(99),
+                      color: accent.withValues(alpha: dark ? .14 : .10),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: accent.withValues(alpha: dark ? .28 : .22),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -425,8 +428,8 @@ Widget sessionTile(
                         Text(
                           s.kind,
                           style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
                             color: accent,
                           ),
                         ),
@@ -437,6 +440,7 @@ Widget sessionTile(
                     '${clockTime(data, s.started)} – ${running ? 'Running' : clockTime(data, s.ended!)}',
                     style: TextStyle(
                       fontFamily: 'Geist Mono',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       fontSize: 12,
                       color: running ? accent : colors.onSurfaceVariant,
                     ),
@@ -453,7 +457,7 @@ Widget sessionTile(
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.35,
-                      color: colors.onSurface.withValues(alpha: .82),
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -461,17 +465,22 @@ Widget sessionTile(
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Material(
-                    color: accent.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(99),
+                    color: accent.withValues(alpha: dark ? .14 : .09),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(
+                        color: accent.withValues(alpha: dark ? .28 : .22),
+                      ),
+                    ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(99),
+                      borderRadius: BorderRadius.circular(8),
                       onTap: withFeedback(
                         () =>
                             openSyntaxBuilder(c, conditionName: conditionName),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
+                          horizontal: 8,
                           vertical: 4,
                         ),
                         child: Row(

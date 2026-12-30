@@ -534,6 +534,9 @@ class _WalletOverviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final savedColor = dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
     final month = this.month;
     final availableLabel = masked
         ? 'Available balance, amounts hidden'
@@ -545,22 +548,42 @@ class _WalletOverviewCard extends StatelessWidget {
         container: true,
         label: '$availableLabel, across $count wallets',
         child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xff191b19), Color(0xff303630)],
+              colors: dark
+                  ? const [Color(0xFF13171E), Color(0xFF0D0F12)]
+                  : const [Color(0xFF0B0D10), Color(0xFF161B23)],
             ),
             borderRadius: month == null
-                ? BorderRadius.circular(26)
-                : const BorderRadius.vertical(top: Radius.circular(25)),
+                ? BorderRadius.circular(18)
+                : const BorderRadius.vertical(top: Radius.circular(17)),
+            border: month == null
+                ? null
+                : Border(
+                    bottom: BorderSide(
+                      color: dark
+                          ? colors.outlineVariant
+                          : Colors.white.withValues(alpha: .08),
+                    ),
+                  ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF10B981),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       wallet == null
@@ -571,8 +594,8 @@ class _WalletOverviewCard extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .72),
                         fontSize: 10,
-                        letterSpacing: 1.8,
-                        fontWeight: FontWeight.w600,
+                        letterSpacing: 1.6,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -582,19 +605,24 @@ class _WalletOverviewCard extends StatelessWidget {
                       button: true,
                       label: 'Finance scope, currently $scope',
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(10),
                         onTap: withFeedback(onScope!),
                         child: Container(
-                          constraints: const BoxConstraints(maxWidth: 160),
+                          constraints: const BoxConstraints(maxWidth: 156),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
+                            horizontal: 10,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .11),
-                            borderRadius: BorderRadius.circular(999),
+                            color: wallet != null
+                                ? const Color(0xFF10B981).withValues(alpha: .16)
+                                : Colors.white.withValues(alpha: .08),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: .14),
+                              color: wallet != null
+                                  ? const Color(0xFF10B981)
+                                        .withValues(alpha: .48)
+                                  : Colors.white.withValues(alpha: .14),
                             ),
                           ),
                           child: Row(
@@ -605,8 +633,10 @@ class _WalletOverviewCard extends StatelessWidget {
                                   scope,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: wallet != null
+                                        ? const Color(0xFF6EE7B7)
+                                        : const Color(0xFFF8FAFC),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -615,15 +645,17 @@ class _WalletOverviewCard extends StatelessWidget {
                               const SizedBox(width: 4),
                               Icon(
                                 LucideIcons.chevronDown,
-                                size: 14,
-                                color: Colors.white.withValues(alpha: .82),
+                                size: 13,
+                                color: wallet != null
+                                    ? const Color(0xFF6EE7B7)
+                                    : Colors.white.withValues(alpha: .78),
                               ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                   ],
                   Semantics(
                     button: true,
@@ -632,15 +664,21 @@ class _WalletOverviewCard extends StatelessWidget {
                       tooltip: masked ? 'Show amounts' : 'Hide amounts',
                       onPressed: onToggle,
                       style: IconButton.styleFrom(
-                        minimumSize: const Size(36, 36),
-                        maximumSize: const Size(36, 36),
+                        minimumSize: const Size(34, 34),
+                        maximumSize: const Size(34, 34),
                         padding: EdgeInsets.zero,
-                        backgroundColor: Colors.white.withValues(alpha: .09),
-                        foregroundColor: Colors.white,
+                        backgroundColor: Colors.white.withValues(alpha: .08),
+                        foregroundColor: const Color(0xFFF8FAFC),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: .12),
+                          ),
+                        ),
                       ),
                       icon: Icon(
                         masked ? LucideIcons.eyeOff : LucideIcons.eye,
-                        size: 16,
+                        size: 15,
                       ),
                     ),
                   ),
@@ -657,35 +695,52 @@ class _WalletOverviewCard extends StatelessWidget {
                       child: Text(
                         _short(total),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFFF8FAFC),
                           fontFamily: 'Geist Mono',
                           fontSize: 36,
                           height: 1.05,
                           fontWeight: FontWeight.w600,
-                          letterSpacing: -1.3,
+                          letterSpacing: -1.5,
+                          fontFeatures: [ui.FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '$count ${count == 1 ? 'wallet' : 'wallets'}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .58),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .07),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: .10),
+                      ),
+                    ),
+                    child: Text(
+                      '$count ${count == 1 ? 'wallet' : 'wallets'}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .72),
+                        fontFamily: 'Geist Mono',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: const [ui.FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ],
               ),
               if (month == null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
                       child: _TotalMetric(
                         label: 'Assets',
                         value: _short(assets),
+                        dotColor: const Color(0xFF10B981),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -693,6 +748,7 @@ class _WalletOverviewCard extends StatelessWidget {
                       child: _TotalMetric(
                         label: 'Owed',
                         value: _short(liabilities),
+                        dotColor: const Color(0xFFF87171),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -715,21 +771,45 @@ class _WalletOverviewCard extends StatelessWidget {
     if (month == null) {
       return Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: Colors.white.withValues(alpha: .06)),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: dark
+                ? colors.outlineVariant.withValues(alpha: .95)
+                : Colors.black.withValues(alpha: .12),
+          ),
+          boxShadow: dark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
         ),
+        clipBehavior: Clip.antiAlias,
         child: topHero,
       );
     }
 
     final period = month.period;
+    final totalFlow = month.income + month.expenses + month.savings;
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(26),
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: .55),
+          color: colors.outlineVariant.withValues(alpha: dark ? .95 : 1.0),
         ),
+        boxShadow: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -737,7 +817,7 @@ class _WalletOverviewCard extends StatelessWidget {
         children: [
           topHero,
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -752,7 +832,18 @@ class _WalletOverviewCard extends StatelessWidget {
                                 DateTime(period.year, period.month - 1),
                               ),
                             ),
-                      icon: const Icon(LucideIcons.chevronLeft),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(36, 36),
+                        maximumSize: const Size(36, 36),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: colors.surfaceContainerLow,
+                        foregroundColor: colors.onSurface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(color: colors.outlineVariant),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.chevronLeft, size: 16),
                     ),
                     Expanded(
                       child: InkWell(
@@ -772,8 +863,9 @@ class _WalletOverviewCard extends StatelessWidget {
                             DateFormat('MMMM yyyy').format(period),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.25,
                             ),
                           ),
                         ),
@@ -788,37 +880,74 @@ class _WalletOverviewCard extends StatelessWidget {
                                 DateTime(period.year, period.month + 1),
                               ),
                             ),
-                      icon: const Icon(LucideIcons.chevronRight),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(36, 36),
+                        maximumSize: const Size(36, 36),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: colors.surfaceContainerLow,
+                        foregroundColor: colors.onSurface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(color: colors.outlineVariant),
+                        ),
+                      ),
+                      icon: const Icon(LucideIcons.chevronRight, size: 16),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Divider(
-                    height: 12,
-                    color: theme.colorScheme.outlineVariant.withValues(
-                      alpha: .45,
-                    ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: SizedBox(
+                    height: 4,
+                    child: totalFlow <= 0
+                        ? ColoredBox(color: colors.surfaceContainerHigh)
+                        : Row(
+                            children: [
+                              if (month.income > 0)
+                                Expanded(
+                                  flex: month.income,
+                                  child: ColoredBox(color: colors.primary),
+                                ),
+                              if (month.income > 0 &&
+                                  (month.expenses > 0 || month.savings > 0))
+                                const SizedBox(width: 2),
+                              if (month.expenses > 0)
+                                Expanded(
+                                  flex: month.expenses,
+                                  child: ColoredBox(color: colors.error),
+                                ),
+                              if (month.expenses > 0 && month.savings > 0)
+                                const SizedBox(width: 2),
+                              if (month.savings > 0)
+                                Expanded(
+                                  flex: month.savings,
+                                  child: ColoredBox(color: savedColor),
+                                ),
+                            ],
+                          ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
-                  child: Row(
-                    children: [
-                      for (final value in [
-                        ('Income', month.income, const Color(0xFF2E9E5B)),
-                        ('Spent', month.expenses, const Color(0xFFD04A44)),
-                        ('Saved', month.savings, const Color(0xFF3B82F6)),
-                      ])
-                        Expanded(
-                          child: _MonthMetric(
-                            label: value.$1,
-                            value: _short(value.$2),
-                            dotColor: value.$3,
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: _MonthMetric(
+                          label: const ['Income', 'Spent', 'Saved'][i],
+                          value: _short(
+                            [month.income, month.expenses, month.savings][i],
                           ),
+                          dotColor: [
+                            colors.primary,
+                            colors.error,
+                            savedColor,
+                          ][i],
                         ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -832,29 +961,51 @@ class _WalletOverviewCard extends StatelessWidget {
 class _TotalMetric extends StatelessWidget {
   final String label, value;
   final bool numeric;
+  final Color? dotColor;
   const _TotalMetric({
     required this.label,
     required this.value,
     this.numeric = false,
+    this.dotColor,
   });
   @override
   Widget build(BuildContext c) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .065),
-      borderRadius: BorderRadius.circular(13),
-      border: Border.all(color: Colors.white.withValues(alpha: .05)),
+      color: Colors.white.withValues(alpha: .06),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: Colors.white.withValues(alpha: .10)),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: .55),
-            fontSize: 9,
-            fontWeight: FontWeight.w500,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dotColor != null) ...[
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .60),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 5),
         FittedBox(
@@ -863,10 +1014,11 @@ class _TotalMetric extends StatelessWidget {
           child: Text(
             value,
             style: TextStyle(
-              color: Colors.white,
+              color: const Color(0xFFF8FAFC),
               fontFamily: numeric ? 'Geist' : 'Geist Mono',
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
+              fontFeatures: const [ui.FontFeature.tabularFigures()],
             ),
           ),
         ),
@@ -880,51 +1032,65 @@ class _MonthMetric extends StatelessWidget {
   final Color? dotColor;
   const _MonthMetric({required this.label, required this.value, this.dotColor});
   @override
-  Widget build(BuildContext c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext c) {
+    final colors = Theme.of(c).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (dotColor != null) ...[
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Flexible(
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
             child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(c).colorScheme.onSurfaceVariant,
+              value,
+              style: const TextStyle(
+                fontFamily: 'Geist Mono',
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+                fontFeatures: [ui.FontFeature.tabularFigures()],
               ),
             ),
           ),
         ],
       ),
-      const SizedBox(height: 6),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          value,
-          style: const TextStyle(
-            fontFamily: 'Geist Mono',
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _WalletScopeSheet extends StatelessWidget {
@@ -952,22 +1118,20 @@ class _WalletScopeSheet extends StatelessWidget {
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: active
-            ? colors.primary.withValues(alpha: .08)
-            : colors.surfaceContainerLow,
+        color: active ? colors.primaryContainer : colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: active
-                ? colors.primary.withValues(alpha: .55)
-                : colors.outlineVariant.withValues(alpha: .45),
+                ? colors.primary.withValues(alpha: .65)
+                : colors.outlineVariant,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: withFeedback(onTap),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               children: [
                 leading,
@@ -984,7 +1148,9 @@ class _WalletScopeSheet extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: colors.onSurface,
+                          color: active
+                              ? colors.onPrimaryContainer
+                              : colors.onSurface,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -994,7 +1160,9 @@ class _WalletScopeSheet extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: colors.onSurfaceVariant,
+                          color: active
+                              ? colors.onPrimaryContainer.withValues(alpha: .80)
+                              : colors.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -1006,14 +1174,21 @@ class _WalletScopeSheet extends StatelessWidget {
                     trailingText,
                     style: TextStyle(
                       fontFamily: 'Geist Mono',
-                      fontSize: 12,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
+                      fontFeatures: const [ui.FontFeature.tabularFigures()],
+                      color: active
+                          ? colors.onPrimaryContainer
+                          : colors.onSurface,
                     ),
                   ),
                 if (active) ...[
                   const SizedBox(width: 8),
-                  Icon(LucideIcons.check, size: 17, color: colors.primary),
+                  Icon(
+                    LucideIcons.check,
+                    size: 16,
+                    color: colors.onPrimaryContainer,
+                  ),
                 ],
               ],
             ),
@@ -1042,13 +1217,22 @@ class _WalletScopeSheet extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(11),
+                color: selected == null
+                    ? colors.primary.withValues(alpha: .16)
+                    : colors.surfaceContainer,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: selected == null
+                      ? colors.primary.withValues(alpha: .35)
+                      : colors.outlineVariant,
+                ),
               ),
               child: Icon(
                 LucideIcons.wallet,
-                size: 18,
-                color: colors.onSurface,
+                size: 17,
+                color: selected == null
+                    ? colors.onPrimaryContainer
+                    : colors.onSurface,
               ),
             ),
             title: 'All wallets',
@@ -1099,7 +1283,9 @@ class _WalletToolbar extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
                 ),
               ),
             ),
@@ -1107,8 +1293,9 @@ class _WalletToolbar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(999),
+                color: colors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colors.outlineVariant),
               ),
               child: Text(
                 '$count',
@@ -1116,6 +1303,7 @@ class _WalletToolbar extends StatelessWidget {
                   fontFamily: 'Geist Mono',
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
+                  fontFeatures: const [ui.FontFeature.tabularFigures()],
                   color: colors.onSurfaceVariant,
                 ),
               ),
@@ -1124,8 +1312,9 @@ class _WalletToolbar extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: colors.surfaceContainerHigh,
+                color: colors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: colors.outlineVariant),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1142,18 +1331,25 @@ class _WalletToolbar extends StatelessWidget {
                           onTap: () => onView(option),
                           child: Container(
                             width: 32,
-                            height: 32,
+                            height: 30,
                             decoration: BoxDecoration(
                               color: option == view
-                                  ? colors.surface
+                                  ? colors.primaryContainer
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(9),
+                              border: option == view
+                                  ? Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: .35,
+                                      ),
+                                    )
+                                  : null,
                             ),
                             child: Icon(
                               option.icon,
                               size: 15,
                               color: option == view
-                                  ? colors.onSurface
+                                  ? colors.onPrimaryContainer
                                   : colors.onSurfaceVariant,
                             ),
                           ),
@@ -1163,7 +1359,7 @@ class _WalletToolbar extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             IconButton(
               tooltip: 'Add wallet',
               onPressed: withFeedback(onAdd),
@@ -1171,8 +1367,14 @@ class _WalletToolbar extends StatelessWidget {
                 minimumSize: const Size(38, 38),
                 maximumSize: const Size(38, 38),
                 padding: EdgeInsets.zero,
-                backgroundColor: colors.surfaceContainerHigh,
-                foregroundColor: colors.onSurface,
+                backgroundColor: colors.primaryContainer,
+                foregroundColor: colors.onPrimaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  side: BorderSide(
+                    color: colors.primary.withValues(alpha: .38),
+                  ),
+                ),
               ),
               icon: const Icon(LucideIcons.plus, size: 18),
             ),
@@ -1209,8 +1411,11 @@ class _WalletRows extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     _WalletAppIcons.prefetch(accounts, context: c);
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     return Surface(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: ReorderableListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -1230,8 +1435,11 @@ class _WalletRows extends StatelessWidget {
                 index: i,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 10,
                     vertical: 4,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   leading: _WalletMark(account: account, size: 40),
                   title: Row(
@@ -1241,7 +1449,11 @@ class _WalletRows extends StatelessWidget {
                           account.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.15,
+                          ),
                         ),
                       ),
                       if (account.name == selected) ...[
@@ -1252,16 +1464,18 @@ class _WalletRows extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: Theme.of(c).colorScheme.primary
-                                .withValues(alpha: .1),
-                            borderRadius: BorderRadius.circular(999),
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: colors.primary.withValues(alpha: .35),
+                            ),
                           ),
                           child: Text(
                             'Scoped',
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
-                              color: Theme.of(c).colorScheme.primary,
+                              color: colors.onPrimaryContainer,
                             ),
                           ),
                         ),
@@ -1280,7 +1494,7 @@ class _WalletRows extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                   onTap: () => onOpen(account),
@@ -1293,18 +1507,20 @@ class _WalletRows extends StatelessWidget {
                             : money(account.balance, currency),
                         style: TextStyle(
                           fontFamily: 'Geist Mono',
-                          fontSize: 13,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
                           color: account.balance < 0
-                              ? Theme.of(c).colorScheme.error
-                              : Theme.of(c).colorScheme.onSurface,
+                              ? colors.error
+                              : colors.onSurface,
                         ),
                       ),
                       const SizedBox(width: 8),
                       Icon(
                         LucideIcons.gripVertical,
                         size: 16,
-                        color: Theme.of(c).colorScheme.onSurfaceVariant,
+                        color: colors.onSurfaceVariant.withValues(alpha: .65),
                       ),
                     ],
                   ),
@@ -1313,10 +1529,11 @@ class _WalletRows extends StatelessWidget {
               if (i < accounts.length - 1)
                 Divider(
                   height: 1,
-                  indent: 54,
-                  endIndent: 8,
-                  color: Theme.of(c).colorScheme.outlineVariant
-                      .withValues(alpha: .5),
+                  indent: 56,
+                  endIndent: 10,
+                  color: colors.outlineVariant.withValues(
+                    alpha: dark ? .75 : .85,
+                  ),
                 ),
             ],
           );
@@ -1343,35 +1560,56 @@ class _WalletGrid extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) => LayoutBuilder(
-    builder: (c, constraints) {
-      final columns = constraints.maxWidth >= 560 ? 3 : 2;
-      const gap = 12.0;
-      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [
-          for (final account in accounts)
-            SizedBox(
-              width: width,
-              child: WalletCard(
-                account: account,
-                currency: currency,
-                masked: masked,
-                compact: true,
-                selected: account.name == selected,
-                onTap: () => onOpen(account),
-                onLongPress: () => onMenu(account),
-                onMenu: () => onMenu(account),
-                semanticsLabel:
-                    '${account.name} wallet, ${masked ? 'amount hidden' : money(account.balance, currency)}. ${account.committed > 0 ? (masked ? 'Has planned outflows. ' : '${money(account.committed, currency)} planned. ') : ''}${account.included ? 'Included in total' : 'Excluded from total'}.',
+  Widget build(BuildContext c) {
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    return LayoutBuilder(
+      builder: (c, constraints) {
+        final columns = constraints.maxWidth >= 560 ? 3 : 2;
+        const gap = 12.0;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final account in accounts)
+              SizedBox(
+                width: width,
+                child: () {
+                  final isSelected = account.name == selected;
+                  final card = WalletCard(
+                    account: account,
+                    currency: currency,
+                    masked: masked,
+                    compact: true,
+                    selected: isSelected,
+                    onTap: () => onOpen(account),
+                    onLongPress: () => onMenu(account),
+                    onMenu: () => onMenu(account),
+                    semanticsLabel:
+                        '${account.name} wallet, ${masked ? 'amount hidden' : money(account.balance, currency)}. ${account.committed > 0 ? (masked ? 'Has planned outflows. ' : '${money(account.committed, currency)} planned. ') : ''}${account.included ? 'Included in total' : 'Excluded from total'}.',
+                  );
+                  if (isSelected) return card;
+                  return DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: colors.outlineVariant.withValues(
+                          alpha: dark ? .85 : .75,
+                        ),
+                      ),
+                    ),
+                    child: card,
+                  );
+                }(),
               ),
-            ),
-        ],
-      );
-    },
-  );
+          ],
+        );
+      },
+    );
+  }
 }
 
 enum _DeckMotion { idle, dragging, committingNext, committingPrev, cancelling }
@@ -2374,180 +2612,276 @@ class _WalletDetail extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) => PanelContent(
-    header: PanelHeading(
-      title: account.name,
-      leading: _WalletMark(account: account, size: 40),
-    ),
-    footer: AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        WalletCard(
-          account: account,
-          currency: currency,
-          masked: masked,
-          selected: selected,
-          showMenu: false,
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _DetailStat(
-                label: 'Balance',
-                value: masked
-                    ? walletMaskedAmount(currency)
-                    : money(account.balance, currency),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DetailStat(
-                label: 'Saved',
-                value: masked
-                    ? walletMaskedAmount(currency)
-                    : money(
-                        entries
-                            .where((entry) => entry.kind == 'savings')
-                            .fold(0, (sum, entry) => sum + entry.amount),
-                        currency,
-                      ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DetailStat(
-                label: 'Planned',
-                value: account.committed == 0
-                    ? 'None'
-                    : masked
-                    ? 'Hidden'
-                    : money(account.committed, currency),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _DetailActionTile(
-                icon: LucideIcons.arrowLeftRight,
-                label: 'Transfer',
-                onTap: onTransfer,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DetailActionTile(
-                icon: onFocus == null
-                    ? LucideIcons.slidersHorizontal
-                    : selected
-                    ? LucideIcons.check
-                    : LucideIcons.slidersHorizontal,
-                label: selected ? 'All wallets' : 'Scope here',
-                active: selected,
-                onTap: onFocus,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _DetailActionTile(
-                icon: LucideIcons.sparkles,
-                label: 'Card design',
-                onTap: onEdit,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DetailActionTile(
-                icon: LucideIcons.layers,
-                label: 'Move to front',
-                onTap: onFront,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'RECENT ACTIVITY',
-          style: TextStyle(
-            fontSize: 10,
-            letterSpacing: 1.7,
-            fontWeight: FontWeight.w600,
-            color: Theme.of(c).colorScheme.onSurfaceVariant,
+  Widget build(BuildContext c) {
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final savedTotal = entries
+        .where((entry) => entry.kind == 'savings')
+        .fold(0, (sum, entry) => sum + entry.amount);
+    final recent = entries.take(8).toList();
+    return PanelContent(
+      header: PanelHeading(
+        title: account.name,
+        leading: _WalletMark(account: account, size: 40),
+      ),
+      footer: AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WalletCard(
+            account: account,
+            currency: currency,
+            masked: masked,
+            selected: selected,
+            showMenu: false,
           ),
-        ),
-        const SizedBox(height: 6),
-        if (entries.isEmpty)
-          const EmptyState(
-            'No movements yet.',
-            'Assign this wallet when you save a transaction.',
-            LucideIcons.wallet,
-          )
-        else
-          for (final entry in entries.take(8))
-            Builder(
-              builder: (context) {
-                final isIn =
-                    entry.kind == 'income' || entry.kind == 'transfer_in';
-                final isTransfer =
-                    entry.kind == 'transfer_in' || entry.kind == 'transfer_out';
-                final title = isTransfer
-                    ? (entry.note.isEmpty
-                          ? (entry.kind == 'transfer_in'
-                                ? 'From ${entry.category}'
-                                : 'To ${entry.category}')
-                          : entry.note)
-                    : (entry.note.isEmpty ? entry.category : entry.note);
-                final sub = isTransfer
-                    ? '${entry.day} · ${entry.kind == 'transfer_in' ? 'Transfer from ${entry.category}' : 'Transfer to ${entry.category}'}'
-                    : '${entry.day} · ${entry.category}';
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    isTransfer
-                        ? LucideIcons.arrowLeftRight
-                        : entry.kind == 'income'
-                        ? LucideIcons.arrowDownLeft
-                        : entry.kind == 'savings'
-                        ? LucideIcons.piggyBank
-                        : LucideIcons.arrowUpRight,
-                    size: 18,
-                  ),
-                  title: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(sub, style: const TextStyle(fontSize: 11)),
-                  trailing: Text(
-                    masked
-                        ? walletMaskedAmount(currency)
-                        : '${isIn ? '+' : '−'}${money(entry.amount, currency)}',
-                    style: TextStyle(
-                      fontFamily: 'Geist Mono',
-                      fontSize: 11,
-                      color: isIn
-                          ? Theme.of(c).colorScheme.onSurface
-                          : Theme.of(c).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  onTap: onOpenEntry == null
-                      ? null
-                      : withFeedback(() => onOpenEntry!(entry)),
-                );
-              },
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _DetailStat(
+                  label: 'Balance',
+                  value: masked
+                      ? walletMaskedAmount(currency)
+                      : money(account.balance, currency),
+                  valueColor: !masked && account.balance < 0
+                      ? colors.error
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DetailStat(
+                  label: 'Saved',
+                  value: masked
+                      ? walletMaskedAmount(currency)
+                      : money(savedTotal, currency),
+                  valueColor: !masked && savedTotal > 0 ? colors.primary : null,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DetailStat(
+                  label: 'Planned',
+                  value: account.committed == 0
+                      ? 'None'
+                      : masked
+                      ? 'Hidden'
+                      : money(account.committed, currency),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _DetailActionTile(
+                  icon: LucideIcons.arrowLeftRight,
+                  label: 'Transfer',
+                  onTap: onTransfer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DetailActionTile(
+                  icon: onFocus == null
+                      ? LucideIcons.slidersHorizontal
+                      : selected
+                      ? LucideIcons.check
+                      : LucideIcons.slidersHorizontal,
+                  label: selected ? 'All wallets' : 'Scope here',
+                  active: selected,
+                  onTap: onFocus,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _DetailActionTile(
+                  icon: LucideIcons.sparkles,
+                  label: 'Card design',
+                  onTap: onEdit,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DetailActionTile(
+                  icon: LucideIcons.layers,
+                  label: 'Move to front',
+                  onTap: onFront,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'RECENT ACTIVITY',
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 1.6,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurfaceVariant,
             ),
-      ],
-    ),
-  );
+          ),
+          const SizedBox(height: 8),
+          if (recent.isEmpty)
+            const EmptyState(
+              'No movements yet.',
+              'Assign this wallet when you save a transaction.',
+              LucideIcons.wallet,
+            )
+          else
+            Container(
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < recent.length; i++) ...[
+                    Builder(
+                      builder: (context) {
+                        final entry = recent[i];
+                        final isIn =
+                            entry.kind == 'income' ||
+                            entry.kind == 'transfer_in';
+                        final isSavings = entry.kind == 'savings';
+                        final isTransfer =
+                            entry.kind == 'transfer_in' ||
+                            entry.kind == 'transfer_out';
+                        final badgeColor = isTransfer
+                            ? (isIn ? colors.primary : colors.onSurfaceVariant)
+                            : (isIn || isSavings)
+                            ? colors.primary
+                            : colors.error;
+                        final amountColor = (isIn || isSavings)
+                            ? colors.primary
+                            : colors.error;
+                        final title = isTransfer
+                            ? (entry.note.isEmpty
+                                  ? (entry.kind == 'transfer_in'
+                                        ? 'From ${entry.category}'
+                                        : 'To ${entry.category}')
+                                  : entry.note)
+                            : (entry.note.isEmpty
+                                  ? entry.category
+                                  : entry.note);
+                        final sub = isTransfer
+                            ? '${entry.day} · ${entry.kind == 'transfer_in' ? 'Transfer from ${entry.category}' : 'Transfer to ${entry.category}'}'
+                            : '${entry.day} · ${entry.category}';
+                        return InkWell(
+                          onTap: onOpenEntry == null
+                              ? null
+                              : withFeedback(() => onOpenEntry!(entry)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: badgeColor.withValues(
+                                      alpha: dark ? .14 : .10,
+                                    ),
+                                    borderRadius: BorderRadius.circular(9),
+                                    border: Border.all(
+                                      color: badgeColor.withValues(
+                                        alpha: dark ? .28 : .22,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    isTransfer
+                                        ? LucideIcons.arrowLeftRight
+                                        : entry.kind == 'income'
+                                        ? LucideIcons.arrowDownLeft
+                                        : isSavings
+                                        ? LucideIcons.piggyBank
+                                        : LucideIcons.arrowUpRight,
+                                    size: 15,
+                                    color: badgeColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        sub,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  masked
+                                      ? walletMaskedAmount(currency)
+                                      : '${isIn ? '+' : '−'}${money(entry.amount, currency)}',
+                                  style: TextStyle(
+                                    fontFamily: 'Geist Mono',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      ui.FontFeature.tabularFigures(),
+                                    ],
+                                    color: masked
+                                        ? colors.onSurfaceVariant
+                                        : amountColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (i < recent.length - 1)
+                      Divider(
+                        height: 1,
+                        indent: 55,
+                        endIndent: 12,
+                        color: colors.outlineVariant.withValues(
+                          alpha: dark ? .75 : .85,
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _DetailActionTile extends StatelessWidget {
@@ -2566,35 +2900,30 @@ class _DetailActionTile extends StatelessWidget {
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
     final enabled = onTap != null;
+    final fg = active ? colors.onPrimaryContainer : colors.onSurface;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
       child: Material(
-        color: active
-            ? colors.primary.withValues(alpha: .10)
-            : colors.surfaceContainerLow,
+        color: active ? colors.primaryContainer : colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(
             color: active
-                ? colors.primary.withValues(alpha: .42)
-                : colors.outlineVariant.withValues(alpha: .45),
+                ? colors.primary.withValues(alpha: .55)
+                : colors.outlineVariant,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap == null ? null : withFeedback(onTap!),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: active ? colors.primary : colors.onSurface,
-                  ),
+                  Icon(icon, size: 16, color: fg),
                   const SizedBox(width: 7),
                   Flexible(
                     child: FittedBox(
@@ -2605,7 +2934,7 @@ class _DetailActionTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: active ? colors.primary : colors.onSurface,
+                          color: fg,
                         ),
                       ),
                     ),
@@ -2622,40 +2951,53 @@ class _DetailActionTile extends StatelessWidget {
 
 class _DetailStat extends StatelessWidget {
   final String label, value;
-  const _DetailStat({required this.label, required this.value});
+  final Color? valueColor;
+  const _DetailStat({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
   @override
-  Widget build(BuildContext c) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-    decoration: BoxDecoration(
-      color: Theme.of(c).colorScheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(13),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 9,
-            color: Theme.of(c).colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 4),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontFamily: 'Geist Mono',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
+  Widget build(BuildContext c) {
+    final colors = Theme.of(c).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 9,
+              letterSpacing: 0.9,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurfaceVariant,
             ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontFamily: 'Geist Mono',
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
+                color: valueColor ?? colors.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WalletMenu extends StatelessWidget {
@@ -2677,85 +3019,115 @@ class _WalletMenu extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) => PanelContent(
-    header: PanelHeading(
-      title: account.name,
-      leading: _WalletMark(account: account, size: 40),
-    ),
-    footer: AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
-    child: Column(
-      children: [
-        if (onFocus != null)
+  Widget build(BuildContext c) {
+    final colors = Theme.of(c).colorScheme;
+    Widget badge(IconData icon, {bool accent = false, bool danger = false}) =>
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: danger
+                ? colors.error.withValues(alpha: .10)
+                : accent
+                ? colors.primaryContainer
+                : colors.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: danger
+                  ? colors.error.withValues(alpha: .28)
+                  : accent
+                  ? colors.primary.withValues(alpha: .38)
+                  : colors.outlineVariant,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: danger
+                ? colors.error
+                : accent
+                ? colors.onPrimaryContainer
+                : colors.onSurface,
+          ),
+        );
+    return PanelContent(
+      header: PanelHeading(
+        title: account.name,
+        leading: _WalletMark(account: account, size: 40),
+      ),
+      footer: AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
+      child: Column(
+        children: [
+          if (onFocus != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: badge(
+                selected ? LucideIcons.check : LucideIcons.slidersHorizontal,
+                accent: selected,
+              ),
+              title: Text(
+                selected
+                    ? 'Finance scoped here'
+                    : 'Scope Finance to this wallet',
+              ),
+              subtitle: const Text(
+                'Month totals, safe to spend, chart, planner and timeline.',
+                style: TextStyle(fontSize: 11),
+              ),
+              onTap: onFocus,
+            ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              selected ? LucideIcons.check : LucideIcons.slidersHorizontal,
-              size: 20,
-            ),
-            title: Text(
-              selected ? 'Finance scoped here' : 'Scope Finance to this wallet',
-            ),
+            leading: badge(LucideIcons.arrowLeftRight),
+            title: const Text('Transfer money'),
             subtitle: const Text(
-              'Month totals, safe to spend, chart, planner and timeline.',
+              'Move funds to another wallet without counting as income or spend.',
               style: TextStyle(fontSize: 11),
             ),
-            onTap: onFocus,
+            onTap: onTransfer,
           ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(LucideIcons.arrowLeftRight, size: 20),
-          title: const Text('Transfer money'),
-          subtitle: const Text(
-            'Move funds to another wallet without counting as income or spend.',
-            style: TextStyle(fontSize: 11),
-          ),
-          onTap: onTransfer,
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(LucideIcons.sparkles, size: 20),
-          title: const Text('Edit card design'),
-          onTap: onEdit,
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(LucideIcons.layers, size: 20),
-          title: const Text('Move card to front'),
-          onTap: onFront,
-        ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Include in net total'),
-          subtitle: const Text(
-            'Excluded cards stay visible but do not change the top balance.',
-            style: TextStyle(fontSize: 11),
-          ),
-          value: account.included,
-          onChanged: onIncluded,
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(LucideIcons.plus, size: 20),
-          title: const Text('Add another wallet'),
-          onTap: onAdd,
-        ),
-        if (onRemove != null)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              LucideIcons.trash2,
-              size: 20,
-              color: Theme.of(c).colorScheme.error,
-            ),
-            title: Text(
-              'Remove wallet',
-              style: TextStyle(color: Theme.of(c).colorScheme.error),
-            ),
-            onTap: onRemove,
+            leading: badge(LucideIcons.sparkles),
+            title: const Text('Edit card design'),
+            onTap: onEdit,
           ),
-      ],
-    ),
-  );
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: badge(LucideIcons.layers),
+            title: const Text('Move card to front'),
+            onTap: onFront,
+          ),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Include in net total'),
+            subtitle: const Text(
+              'Excluded cards stay visible but do not change the top balance.',
+              style: TextStyle(fontSize: 11),
+            ),
+            value: account.included,
+            onChanged: onIncluded,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: badge(LucideIcons.plus),
+            title: const Text('Add another wallet'),
+            onTap: onAdd,
+          ),
+          if (onRemove != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: badge(LucideIcons.trash2, danger: true),
+              title: Text(
+                'Remove wallet',
+                style: TextStyle(color: colors.error),
+              ),
+              onTap: onRemove,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WalletDesignSheet extends ConsumerStatefulWidget {
@@ -3042,7 +3414,7 @@ class _SkinTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final outline = Theme.of(c).colorScheme.onSurface;
+    final colors = Theme.of(c).colorScheme;
     return Semantics(
       button: true,
       selected: selected,
@@ -3057,8 +3429,8 @@ class _SkinTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? outline : Colors.transparent,
-              width: 1.5,
+              color: selected ? colors.primary : Colors.transparent,
+              width: 1.8,
             ),
           ),
           child: Column(
@@ -3715,8 +4087,8 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: .55)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3761,15 +4133,13 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
               final isSelected =
                   a.name.toLowerCase() == selectedName.toLowerCase();
               return Material(
-                color: isSelected
-                    ? colors.primary.withValues(alpha: .09)
-                    : colors.surface,
+                color: isSelected ? colors.primaryContainer : colors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   side: BorderSide(
                     color: isSelected
-                        ? colors.primary.withValues(alpha: .55)
-                        : colors.outlineVariant.withValues(alpha: .35),
+                        ? colors.primary.withValues(alpha: .65)
+                        : colors.outlineVariant,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -3793,9 +4163,12 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                                 a.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -3804,7 +4177,14 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                                 style: TextStyle(
                                   fontFamily: 'Geist Mono',
                                   fontSize: 11.5,
-                                  color: colors.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    ui.FontFeature.tabularFigures(),
+                                  ],
+                                  color: isSelected
+                                      ? colors.onPrimaryContainer.withValues(
+                                          alpha: .82,
+                                        )
+                                      : colors.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -3813,8 +4193,8 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                         if (isSelected)
                           Icon(
                             LucideIcons.check,
-                            size: 17,
-                            color: colors.primary,
+                            size: 16,
+                            color: colors.onPrimaryContainer,
                           ),
                       ],
                     ),
@@ -3851,23 +4231,26 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
     final fromBase = _baselineBalance(fromAccount);
     final toBase = _baselineBalance(toAccount);
     final currency = liveData.currency;
-    final colors = Theme.of(c).colorScheme;
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final dur = Motion.duration(c, 200);
 
     return PanelContent(
       header: PanelHeading(
         title: _isEdit ? 'Edit transfer' : 'Transfer money',
         leading: Container(
-          width: 40,
-          height: 40,
+          width: 38,
+          height: 38,
           decoration: BoxDecoration(
-            color: colors.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(13),
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: colors.primary.withValues(alpha: .35)),
           ),
           child: Icon(
             LucideIcons.arrowLeftRight,
-            size: 19,
-            color: colors.onSurface,
+            size: 18,
+            color: colors.onPrimaryContainer,
           ),
         ),
       ),
@@ -3910,7 +4293,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                         expanded: _pickingRole == 'from',
                         onTap: () => _togglePicker('from'),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       _TransferWalletTile(
                         role: 'TO',
                         account: toAccount,
@@ -3926,13 +4309,11 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                     button: true,
                     label: 'Swap source and destination wallets',
                     child: Material(
-                      color: colors.surface,
-                      elevation: 3,
-                      shadowColor: Colors.black.withValues(alpha: .16),
+                      color: colors.primary,
+                      elevation: dark ? 0 : 3,
+                      shadowColor: colors.primary.withValues(alpha: .32),
                       shape: CircleBorder(
-                        side: BorderSide(
-                          color: colors.outlineVariant.withValues(alpha: .65),
-                        ),
+                        side: BorderSide(color: colors.surface, width: 2.5),
                       ),
                       child: IconButton(
                         tooltip: 'Swap wallets',
@@ -3941,6 +4322,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                           minimumSize: const Size(42, 42),
                           maximumSize: const Size(42, 42),
                           padding: EdgeInsets.zero,
+                          foregroundColor: colors.onPrimary,
                         ),
                         icon: AnimatedRotation(
                           turns: MediaQuery.disableAnimationsOf(c)
@@ -3971,11 +4353,17 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                         currency: currency,
                       ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               TextField(
                 controller: _amount,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
+                ),
+                style: const TextStyle(
+                  fontFamily: 'Geist Mono',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: [ui.FontFeature.tabularFigures()],
                 ),
                 decoration: InputDecoration(
                   labelText: 'Amount ($currency)',
@@ -3995,7 +4383,14 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                       ('All', 1.0),
                     ])
                       ActionChip(
-                        label: Text(ratio.$1),
+                        label: Text(
+                          ratio.$1,
+                          style: const TextStyle(
+                            fontFamily: 'Geist Mono',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         onPressed: _busy
                             ? null
                             : () {
@@ -4016,7 +4411,10 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
               const SizedBox(height: 12),
               Material(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
@@ -4089,26 +4487,31 @@ class _TransferWalletTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final colors = Theme.of(c).colorScheme;
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final nextBalance = baseBalance + delta;
     final overdraft = role == 'FROM' && delta != 0 && nextBalance < 0;
     final positive = role == 'TO' && delta > 0;
     final previewColor = overdraft
         ? colors.error
         : positive
-        ? const Color(0xFF2E7D32)
-        : colors.onSurfaceVariant;
+        ? colors.primary
+        : colors.onSurface;
+    final roleDot = delta == 0
+        ? colors.onSurfaceVariant.withValues(alpha: .5)
+        : role == 'TO'
+        ? colors.primary
+        : colors.error;
     return Material(
       color: expanded
-          ? colors.primary.withValues(alpha: .06)
+          ? colors.primaryContainer.withValues(alpha: dark ? .45 : .65)
           : colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: expanded
-              ? colors.primary.withValues(alpha: .6)
-              : colors.outlineVariant.withValues(alpha: .55),
-          width: expanded ? 1.4 : 1,
+          color: expanded ? colors.primary : colors.outlineVariant,
+          width: expanded ? 1.5 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -4125,16 +4528,30 @@ class _TransferWalletTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      role,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurfaceVariant,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: roleDot,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          role,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            letterSpacing: 1.4,
+                            fontWeight: FontWeight.w700,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       account.name,
                       maxLines: 1,
@@ -4142,6 +4559,7 @@ class _TransferWalletTile extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ],
@@ -4162,8 +4580,10 @@ class _TransferWalletTile extends StatelessWidget {
                             : money(nextBalance, currency),
                         style: TextStyle(
                           fontFamily: 'Geist Mono',
-                          fontSize: 13,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w600,
+                          letterSpacing: -0.3,
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
                           color: delta == 0 ? colors.onSurface : previewColor,
                         ),
                       ),
@@ -4178,6 +4598,9 @@ class _TransferWalletTile extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'Geist Mono',
                             fontSize: 10,
+                            fontFeatures: const [
+                              ui.FontFeature.tabularFigures(),
+                            ],
                             color: colors.onSurfaceVariant,
                           ),
                         ),

@@ -343,7 +343,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       children: [
                         Flexible(
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             onTap: withFeedback(() async {
                               final picked = await showWheelDatePicker(
                                 context: c,
@@ -360,14 +360,29 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 horizontal: 2,
                                 vertical: 2,
                               ),
-                              child: Text(
-                                _periodTitle(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.35,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      _periodTitle(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleLarge
+                                          ?.copyWith(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.45,
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    LucideIcons.chevronDown,
+                                    size: 15,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -379,12 +394,16 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             label: 'Jump to today',
                             excludeSemantics: true,
                             child: Material(
-                              color: colors.primary.withValues(
-                                alpha: dark ? 0.20 : 0.11,
+                              color: colors.primaryContainer,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: colors.primary.withValues(
+                                    alpha: dark ? 0.45 : 0.30,
+                                  ),
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(999),
+                              clipBehavior: Clip.antiAlias,
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(999),
                                 onTap: withFeedback(_jumpToToday),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -395,8 +414,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                     'Today',
                                     maxLines: 1,
                                     style: theme.textTheme.labelSmall?.copyWith(
+                                      fontSize: 11,
                                       color: colors.primary,
                                       fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.15,
                                     ),
                                   ),
                                 ),
@@ -412,16 +433,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
                         color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Chrome(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.outlineVariant),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -433,10 +461,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       ),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
                       onPressed: withFeedback(() => shift(-1)),
                       icon: const Icon(LucideIcons.chevronLeft, size: 17),
                     ),
-                    const SizedBox(width: 2),
+                    Container(
+                      width: 1,
+                      height: 18,
+                      color: colors.outlineVariant.withValues(alpha: 0.7),
+                    ),
                     IconButton(
                       tooltip: 'Next $modeUnit',
                       constraints: const BoxConstraints.tightFor(
@@ -445,10 +482,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       ),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
                       onPressed: withFeedback(() => shift(1)),
                       icon: const Icon(LucideIcons.chevronRight, size: 17),
                     ),
-                    const SizedBox(width: 2),
+                    Container(
+                      width: 1,
+                      height: 18,
+                      color: colors.outlineVariant.withValues(alpha: 0.7),
+                    ),
                     Builder(
                       builder: (anchor) => IconButton(
                         tooltip: 'Calendar options',
@@ -458,6 +504,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         ),
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
+                        style: IconButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
                         onPressed: withFeedback(() async {
                           final option = await showChoiceMenu<String>(
                             anchor,
@@ -606,21 +657,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       recordCount += sessions(d).length + entries(d).length;
     }
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: isCurrentMonth
-            ? Border.all(
-                color: colors.primary.withValues(alpha: dark ? 0.50 : 0.40),
+    return Container(
+      foregroundDecoration: isCurrentMonth
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: colors.primary.withValues(alpha: dark ? 0.65 : 0.50),
                 width: 1.2,
-              )
-            : isSelectedMonth
-            ? Border.all(color: colors.outline.withValues(alpha: 0.45))
-            : null,
-      ),
+              ),
+            )
+          : isSelectedMonth
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outline.withValues(alpha: 0.55)),
+            )
+          : null,
       child: Surface(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -649,6 +703,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           DateFormat('MMM').format(first),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
                             color: isCurrentMonth
                                 ? colors.primary
                                 : colors.onSurface,
@@ -663,17 +718,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: colors.primary.withValues(
-                            alpha: dark ? 0.22 : 0.12,
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: colors.primary.withValues(
+                              alpha: dark ? 0.38 : 0.25,
+                            ),
+                            width: 0.7,
                           ),
-                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           '$recordCount',
                           style: theme.textTheme.labelSmall?.copyWith(
+                            fontFamily: 'Geist Mono',
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             color: colors.primary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
@@ -736,12 +797,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                               color: isSel
                                   ? colors.primary
                                   : isToday
-                                  ? colors.primary.withValues(
-                                      alpha: dark ? 0.25 : 0.14,
-                                    )
+                                  ? colors.primaryContainer
                                   : hasRecords
-                                  ? colors.secondary.withValues(
-                                      alpha: dark ? 0.16 : 0.09,
+                                  ? colors.primary.withValues(
+                                      alpha: dark ? 0.16 : 0.10,
+                                    )
+                                  : null,
+                              border: isToday && !isSel
+                                  ? Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      width: 0.9,
                                     )
                                   : null,
                             ),
@@ -752,10 +819,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 child: Text(
                                   '$index',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontFamily: 'Geist Mono',
+                                    fontSize: 9.5,
                                     fontWeight: isSel || isToday
                                         ? FontWeight.w700
                                         : FontWeight.w500,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                     color: isSel
                                         ? colors.onPrimary
                                         : isToday
@@ -835,7 +906,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               },
               child: Surface(
                 padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -898,13 +969,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         ),
                       ),
                     ),
+                    Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colors.outlineVariant.withValues(alpha: 0.55),
+                    ),
                     Semantics(
                       button: true,
                       label: single
                           ? 'Expand month grid'
                           : 'Collapse month grid',
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                         onTap: compactHeight
                             ? null
                             : withFeedback(() => _setCollapsed(!collapsed)),
@@ -915,8 +991,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                width: 34,
-                                height: 4,
+                                width: 32,
+                                height: 3.5,
                                 decoration: BoxDecoration(
                                   color: colors.outline.withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(999),
@@ -959,7 +1035,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final colors = theme.colorScheme;
     final today = _dayOnly(DateTime.now());
     final full = availableWidth >= 340
-        ? const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        ? const ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
         : const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     final todayColumn =
         selected.year == today.year && selected.month == today.month
@@ -978,6 +1054,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 full[i],
                 maxLines: 1,
                 style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 10,
+                  letterSpacing: 0.6,
                   fontWeight: isTodayCol ? FontWeight.w700 : FontWeight.w600,
                   color: isTodayCol
                       ? colors.primary
@@ -1035,12 +1113,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   color: isSelected
                       ? colors.primary
                       : isToday
-                      ? colors.primary.withValues(alpha: dark ? 0.24 : 0.13)
+                      ? colors.primaryContainer
                       : Colors.transparent,
                   border: isToday && !isSelected
                       ? Border.all(
-                          color: colors.primary.withValues(alpha: 0.45),
-                          width: 1,
+                          color: colors.primary.withValues(
+                            alpha: dark ? 0.65 : 0.55,
+                          ),
+                          width: 1.2,
                         )
                       : null,
                 ),
@@ -1051,17 +1131,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     child: Text(
                       '${date.day}',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        fontSize: 13.5,
+                        fontFamily: 'Geist Mono',
+                        fontSize: 13,
                         height: 1.0,
                         fontWeight: isSelected || isToday
                             ? FontWeight.w700
                             : FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: isSelected
                             ? colors.onPrimary
                             : isToday
                             ? colors.primary
                             : colors.onSurface.withValues(
-                                alpha: currentMonth ? 1.0 : 0.36,
+                                alpha: currentMonth ? 1.0 : 0.34,
                               ),
                       ),
                     ),
@@ -1088,10 +1170,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                     vertical: 1,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: colors.primary.withValues(
-                                      alpha: dark ? 0.22 : 0.12,
+                                    color: colors.primaryContainer,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
+                                      color: colors.primary.withValues(
+                                        alpha: dark ? 0.34 : 0.22,
+                                      ),
+                                      width: 0.7,
                                     ),
-                                    borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     text,
@@ -1103,7 +1189,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                       height: 1.1,
                                       fontWeight: FontWeight.w600,
                                       color: currentMonth
-                                          ? colors.onSurface
+                                          ? colors.onPrimaryContainer
                                           : colors.onSurfaceVariant,
                                     ),
                                   ),
@@ -1194,7 +1280,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               onHorizontalDragEnd: _handleHorizontalSwipe,
               child: Surface(
                 padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 child: Column(
                   children: [
                     Row(
@@ -1208,6 +1294,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 'ALL',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   fontSize: 9,
+                                  letterSpacing: 0.6,
                                   fontWeight: FontWeight.w700,
                                   color: colors.onSurfaceVariant.withValues(
                                     alpha: 0.72,
@@ -1247,8 +1334,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(10),
                                   color: isSel
-                                      ? colors.primary.withValues(
-                                          alpha: dark ? 0.16 : 0.08,
+                                      ? (isToday
+                                            ? colors.primaryContainer
+                                            : colors.surfaceContainerLow)
+                                      : null,
+                                  border: isSel
+                                      ? Border.all(
+                                          color: isToday
+                                              ? colors.primary.withValues(
+                                                  alpha: 0.45,
+                                                )
+                                              : colors.outlineVariant,
                                         )
                                       : null,
                                 ),
@@ -1258,10 +1354,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
-                                        DateFormat('E').format(d),
+                                        DateFormat('E').format(d).toUpperCase(),
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
-                                              fontSize: 10,
+                                              fontSize: 9.5,
+                                              letterSpacing: 0.4,
                                               fontWeight: FontWeight.w600,
                                               color: isToday
                                                   ? colors.primary
@@ -1286,7 +1383,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                           '${d.day}',
                                           style: theme.textTheme.labelMedium
                                               ?.copyWith(
+                                                fontFamily: 'Geist Mono',
                                                 fontWeight: FontWeight.w700,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
                                                 color: isToday
                                                     ? colors.onPrimary
                                                     : colors.onSurface,
@@ -1307,14 +1408,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                                       vertical: 1,
                                                     ),
                                                 decoration: BoxDecoration(
-                                                  color: colors.secondary
-                                                      .withValues(
-                                                        alpha: dark
-                                                            ? 0.24
-                                                            : 0.14,
-                                                      ),
+                                                  color:
+                                                      colors.primaryContainer,
                                                   borderRadius:
                                                       BorderRadius.circular(5),
+                                                  border: Border.all(
+                                                    color: colors.primary
+                                                        .withValues(
+                                                          alpha: dark
+                                                              ? 0.36
+                                                              : 0.24,
+                                                        ),
+                                                    width: 0.7,
+                                                  ),
                                                 ),
                                                 child: FittedBox(
                                                   fit: BoxFit.scaleDown,
@@ -1326,10 +1432,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                                         : '${dayEntries.length} tx',
                                                     maxLines: 1,
                                                     style: TextStyle(
-                                                      fontSize: 9,
+                                                      fontSize: 8.5,
                                                       fontWeight:
                                                           FontWeight.w600,
-                                                      color: colors.onSurface,
+                                                      color: colors
+                                                          .onPrimaryContainer,
                                                     ),
                                                   ),
                                                 ),
@@ -1352,9 +1459,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             Expanded(
               child: Surface(
                 padding: EdgeInsets.zero,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   child: SingleChildScrollView(
                     controller: _weekScroll,
                     padding: EdgeInsets.only(bottom: bottomClearance),
@@ -1391,7 +1498,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                               textAlign: TextAlign.right,
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
+                                                    fontFamily: 'Geist Mono',
                                                     fontSize: 9.5,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
                                                     color: colors
                                                         .onSurfaceVariant
                                                         .withValues(
@@ -1407,8 +1518,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                           decoration: BoxDecoration(
                                             border: Border(
                                               top: BorderSide(
-                                                color: colors.outline
-                                                    .withValues(alpha: 0.22),
+                                                color: colors.outlineVariant
+                                                    .withValues(
+                                                      alpha: dark ? 0.55 : 0.75,
+                                                    ),
                                               ),
                                             ),
                                           ),
@@ -1500,7 +1613,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ? colors.primary.withValues(alpha: dark ? 0.06 : 0.03)
                   : null,
               border: Border(
-                left: BorderSide(color: colors.outline.withValues(alpha: 0.22)),
+                left: BorderSide(
+                  color: colors.outlineVariant.withValues(
+                    alpha: dark ? 0.55 : 0.75,
+                  ),
+                ),
               ),
             ),
           ),
@@ -1516,21 +1633,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         ),
       if (isToday)
         Positioned(
-          left: colLeft - 3,
-          top: nowY - 3,
-          width: colWidth + 3,
+          left: colLeft - 3.5,
+          top: nowY - 3.5,
+          width: colWidth + 3.5,
           child: IgnorePointer(
             child: Row(
               children: [
                 Container(
-                  width: 6,
-                  height: 6,
+                  width: 7,
+                  height: 7,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: colors.error,
+                    color: colors.primary,
                   ),
                 ),
-                Expanded(child: Container(height: 1.5, color: colors.error)),
+                Expanded(child: Container(height: 1.5, color: colors.primary)),
               ],
             ),
           ),
@@ -1597,8 +1714,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final accent = sessionTypeColor(s.kind, dark);
     final colors = Theme.of(c).colorScheme;
     return Material(
-      color: accent.withValues(alpha: dark ? 0.28 : 0.16),
-      borderRadius: BorderRadius.circular(7),
+      color: accent.withValues(alpha: dark ? 0.20 : 0.12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: accent.withValues(alpha: dark ? 0.42 : 0.30),
+          width: 0.8,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: withFeedback(
@@ -1632,8 +1755,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 9,
+                          fontFamily: 'Geist Mono',
+                          fontSize: 8.5,
                           height: 1.15,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           color: colors.onSurfaceVariant,
                         ),
                       ),
@@ -1676,8 +1801,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final totalSec = daySessions.fold<int>(0, (sum, s) => sum + durationOf(s));
 
     return Surface(
-      padding: const EdgeInsets.all(18),
-      borderRadius: BorderRadius.circular(22),
+      padding: const EdgeInsets.all(16),
+      borderRadius: BorderRadius.circular(16),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1694,6 +1819,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
+                          fontSize: 10.5,
                           letterSpacing: 1.4,
                           fontWeight: FontWeight.w700,
                           color: colors.onSurfaceVariant,
@@ -1708,15 +1834,20 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: colors.primary.withValues(
-                            alpha: dark ? 0.22 : 0.12,
-                          ),
+                          color: colors.primaryContainer,
                           borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: colors.primary.withValues(
+                              alpha: dark ? 0.45 : 0.30,
+                            ),
+                            width: 0.9,
+                          ),
                         ),
                         child: Text(
                           'TODAY',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontSize: 9.5,
+                            letterSpacing: 0.6,
                             fontWeight: FontWeight.w700,
                             color: colors.primary,
                           ),
@@ -1730,13 +1861,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 84),
+                      constraints: const BoxConstraints(maxWidth: 80),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: NumberValue(
                           '${selected.day}'.padLeft(2, '0'),
-                          size: 56,
+                          size: 52,
                         ),
                       ),
                     ),
@@ -1752,6 +1883,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
+                              letterSpacing: -0.25,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1768,6 +1900,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -1871,13 +2006,22 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         if (ss.isEmpty && es.isEmpty)
           Surface(
             padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               children: [
-                Icon(
-                  LucideIcons.calendarCheck2,
-                  size: 28,
-                  color: colors.onSurfaceVariant.withValues(alpha: 0.72),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  child: Icon(
+                    LucideIcons.calendarCheck2,
+                    size: 19,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -1968,14 +2112,18 @@ class _CalendarModeControl extends StatelessWidget {
   Widget build(BuildContext c) {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final dur = Motion.duration(c, 210);
     final alignment = Alignment(-1 + (2 * index) / (_labels.length - 1), 0);
 
-    return Chrome(
-      padding: const EdgeInsets.all(4),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
       child: SizedBox(
-        height: 36,
+        height: 34,
         child: Stack(
           children: [
             AnimatedAlign(
@@ -1987,19 +2135,8 @@ class _CalendarModeControl extends StatelessWidget {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(32),
-                    color: dark
-                        ? colors.primary.withValues(alpha: 0.24)
-                        : colors.surface,
-                    boxShadow: dark
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.07),
-                              blurRadius: 6,
-                              offset: const Offset(0, 1.5),
-                            ),
-                          ],
+                    borderRadius: BorderRadius.circular(9),
+                    color: colors.primary,
                   ),
                 ),
               ),
@@ -2012,7 +2149,7 @@ class _CalendarModeControl extends StatelessWidget {
                     button: true,
                     selected: active,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(9),
                       onTap: () => onChanged(i),
                       child: Center(
                         child: Padding(
@@ -2025,9 +2162,9 @@ class _CalendarModeControl extends StatelessWidget {
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: active
                                     ? FontWeight.w700
-                                    : FontWeight.w500,
+                                    : FontWeight.w600,
                                 color: active
-                                    ? (dark ? colors.primary : colors.onSurface)
+                                    ? colors.onPrimary
                                     : colors.onSurfaceVariant,
                               ),
                             ),
@@ -2064,15 +2201,19 @@ class _CompactActionPill extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final fg = filled ? colors.primary : colors.onSurface;
-    final bg = filled
-        ? colors.primary.withValues(alpha: dark ? 0.22 : 0.12)
-        : colors.surfaceContainerHighest.withValues(alpha: dark ? 0.55 : 0.65);
+    final bg = filled ? colors.primaryContainer : colors.surfaceContainerLow;
+    final border = filled
+        ? colors.primary.withValues(alpha: dark ? 0.42 : 0.28)
+        : colors.outlineVariant;
 
     return Material(
       color: bg,
-      borderRadius: BorderRadius.circular(999),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: border),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
         onTap: withFeedback(onTap),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2101,9 +2242,9 @@ bool themeBrightness(BuildContext c) =>
     Theme.of(c).brightness == Brightness.dark;
 
 Color _entryColor(ColorScheme colors, Entry e, bool dark) => switch (e.kind) {
-  'income' => dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
-  'savings' => dark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8),
-  'transfer_in' || 'transfer_out' => colors.secondary,
+  'income' => colors.primary,
+  'savings' => dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+  'transfer_in' || 'transfer_out' => colors.onSurfaceVariant,
   _ => colors.error,
 };
 
@@ -2134,17 +2275,20 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
 
   return Surface(
     padding: EdgeInsets.zero,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(14),
     child: ListTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       leading: Container(
-        width: 36,
-        height: 36,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
-          color: accent.withValues(alpha: dark ? 0.22 : 0.12),
+          color: accent.withValues(alpha: dark ? 0.16 : 0.10),
           borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: accent.withValues(alpha: dark ? 0.34 : 0.22),
+          ),
         ),
-        child: Icon(_entryIcon(e), size: 17, color: accent),
+        child: Icon(_entryIcon(e), size: 16, color: accent),
       ),
       title: Text(
         title,
@@ -2166,7 +2310,9 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
         '$sign${money(e.amount, e.currency)}',
         maxLines: 1,
         style: theme.textTheme.labelLarge?.copyWith(
+          fontFamily: 'Geist Mono',
           fontWeight: FontWeight.w700,
+          fontFeatures: const [FontFeature.tabularFigures()],
           color: accent,
         ),
       ),

@@ -133,89 +133,130 @@ class _SessionFormState extends ConsumerState<SessionForm> {
   }
 
   @override
-  Widget build(BuildContext c) => PanelContent(
-    header: PanelHeading(
-      title: widget.session == null ? 'Add a session' : 'Session details',
-    ),
-    footer: PanelActions(
-      children: [
-        AppButton(label: 'Save session', busy: saving, onPressed: save),
-        AppButton(
-          label: 'Cancel',
-          secondary: true,
-          onPressed: () => Navigator.pop(c),
-        ),
-      ],
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        spaced(
-          selectField('Session type', kind, [
-            'OJT',
-            'Work',
-            'Study',
-            'Personal',
-          ], (v) => setState(() => kind = v)),
-        ),
-        spaced(
-          OutlinedButton(
-            onPressed: withFeedback(() => time(false)),
-            child: Text(
-              'Clock in · ${displayDate(widget.data, start)}, ${clockTime(widget.data, start.millisecondsSinceEpoch)}',
-            ),
-          ),
-        ),
-        spaced(
-          OutlinedButton(
-            onPressed: withFeedback(() => time(true)),
-            child: Text(
-              'Clock out · ${end == null ? 'Still running' : '${displayDate(widget.data, end!)}, ${clockTime(widget.data, end!.millisecondsSinceEpoch)}'}',
-            ),
-          ),
-        ),
-        if (widget.session?.ended == null && widget.session != null)
-          spaced(
-            TextButton(
-              onPressed: withFeedback(
-                () => setState(() => end = DateTime.now()),
-              ),
-              child: const Text('End now'),
-            ),
-          ),
-        if (widget.session case final Session recorded
-            when WorkLedger.complete(recorded))
-          spaced(
-            _HoursRow(
-              'Work hours',
-              _workDuration(widget.data.hoursFor(recorded.id)?.credited ?? 0),
-              onTap: () => panel(c, _SessionHoursSheet(widget.data, recorded)),
-            ),
-          ),
-        spaced(
-          TextField(
-            controller: note,
-            decoration: const InputDecoration(labelText: 'Session note'),
-            minLines: 2,
-            maxLines: 4,
-          ),
-        ),
-        if (widget.session != null)
+  Widget build(BuildContext c) {
+    final colors = Theme.of(c).colorScheme;
+    final dark = Theme.of(c).brightness == Brightness.dark;
+    return PanelContent(
+      header: PanelHeading(
+        title: widget.session == null ? 'Add a session' : 'Session details',
+      ),
+      footer: PanelActions(
+        children: [
+          AppButton(label: 'Save session', busy: saving, onPressed: save),
           AppButton(
-            label: 'Delete session',
-            quiet: true,
-            destructive: true,
-            onPressed: () async {
-              final deleted = await deleteSession(c, ref, widget.session!);
-              if (deleted && c.mounted) {
-                Navigator.pop(c);
-              }
-            },
+            label: 'Cancel',
+            secondary: true,
+            onPressed: () => Navigator.pop(c),
           ),
-      ],
-    ),
-  );
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          spaced(
+            selectField('Session type', kind, [
+              'OJT',
+              'Work',
+              'Study',
+              'Personal',
+            ], (v) => setState(() => kind = v)),
+          ),
+          spaced(
+            _FormPickerButton(
+              icon: LucideIcons.logIn,
+              text:
+                  'Clock in · ${displayDate(widget.data, start)}, ${clockTime(widget.data, start.millisecondsSinceEpoch)}',
+              accent: colors.primary,
+              onTap: () => time(false),
+            ),
+          ),
+          spaced(
+            _FormPickerButton(
+              icon: LucideIcons.logOut,
+              text:
+                  'Clock out · ${end == null ? 'Still running' : '${displayDate(widget.data, end!)}, ${clockTime(widget.data, end!.millisecondsSinceEpoch)}'}',
+              accent: end == null ? colors.primary : null,
+              onTap: () => time(true),
+            ),
+          ),
+          if (widget.session?.ended == null && widget.session != null)
+            spaced(
+              Material(
+                color: colors.primaryContainer,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: colors.primary.withValues(alpha: dark ? .42 : .28),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: withFeedback(
+                    () => setState(() => end = DateTime.now()),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          LucideIcons.circleCheck,
+                          size: 16,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'End now',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (widget.session case final Session recorded
+              when WorkLedger.complete(recorded))
+            spaced(
+              _HoursRow(
+                'Work hours',
+                _workDuration(widget.data.hoursFor(recorded.id)?.credited ?? 0),
+                onTap: () =>
+                    panel(c, _SessionHoursSheet(widget.data, recorded)),
+              ),
+            ),
+          spaced(
+            TextField(
+              controller: note,
+              decoration: const InputDecoration(labelText: 'Session note'),
+              minLines: 2,
+              maxLines: 4,
+            ),
+          ),
+          if (widget.session != null)
+            AppButton(
+              label: 'Delete session',
+              quiet: true,
+              destructive: true,
+              onPressed: () async {
+                final deleted = await deleteSession(c, ref, widget.session!);
+                if (deleted && c.mounted) {
+                  Navigator.pop(c);
+                }
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class EntryForm extends ConsumerStatefulWidget {
@@ -381,28 +422,37 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           )
         else
           spaced(
-            selectField('Type', kind, ['expense', 'income', 'savings'], (v) {
-              setState(() {
-                final previousDefault = kind == 'income'
-                    ? 'Salary'
-                    : kind == 'savings'
-                    ? 'Savings'
-                    : widget.data.categories.first;
-                kind = v;
-                if (widget.entry == null && category == previousDefault) {
-                  category = v == 'income'
+            _KindSegmentedControl(
+              value: kind,
+              onChanged: (v) {
+                setState(() {
+                  final previousDefault = kind == 'income'
                       ? 'Salary'
-                      : v == 'savings'
+                      : kind == 'savings'
                       ? 'Savings'
                       : widget.data.categories.first;
-                }
-              });
-            }),
+                  kind = v;
+                  if (widget.entry == null && category == previousDefault) {
+                    category = v == 'income'
+                        ? 'Salary'
+                        : v == 'savings'
+                        ? 'Savings'
+                        : widget.data.categories.first;
+                  }
+                });
+              },
+            ),
           ),
         spaced(
           TextField(
             controller: amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(
+              fontFamily: 'Geist Mono',
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
             decoration: InputDecoration(
               labelText:
                   'Amount · ${widget.entry?.currency ?? widget.data.currency}',
@@ -410,8 +460,11 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ),
         ),
         spaced(
-          OutlinedButton(
-            onPressed: withFeedback(() async {
+          _FormPickerButton(
+            icon: LucideIcons.calendar,
+            label: 'Date',
+            text: DateFormat('EEEE, d MMMM yyyy').format(calendarDate(day)),
+            onTap: () async {
               final d = await showWheelDatePicker(
                 context: c,
                 initialDate: calendarDate(day),
@@ -421,10 +474,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
               if (d != null && mounted) {
                 setState(() => day = dayKey(d));
               }
-            }),
-            child: Text(
-              DateFormat('EEEE, d MMMM yyyy').format(calendarDate(day)),
-            ),
+            },
           ),
         ),
         spaced(
@@ -628,11 +678,10 @@ class _RuleFormState extends ConsumerState<RuleForm> {
           ),
         ),
         spaced(
-          selectField('Transaction type', kind, [
-            'expense',
-            'income',
-            'savings',
-          ], (v) => setState(() => kind = v)),
+          _KindSegmentedControl(
+            value: kind,
+            onChanged: (v) => setState(() => kind = v),
+          ),
         ),
         spaced(
           selectField(
@@ -647,12 +696,19 @@ class _RuleFormState extends ConsumerState<RuleForm> {
         ),
         SizeTransitionPanel(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               spaced(
                 TextField(
                   controller: amount,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
+                  ),
+                  style: const TextStyle(
+                    fontFamily: 'Geist Mono',
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
                   decoration: InputDecoration(
                     labelText: basis == 'fixed'
@@ -663,14 +719,22 @@ class _RuleFormState extends ConsumerState<RuleForm> {
               ),
               if (basis != 'fixed')
                 spaced(
-                  const Text(
+                  Text(
                     'Calculated from actual records in the occurrence’s month.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               spaced(
                 TextField(
                   controller: quantity,
                   keyboardType: TextInputType.number,
+                  style: const TextStyle(
+                    fontFamily: 'Geist Mono',
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Quantity / multiplier',
                   ),
@@ -688,8 +752,10 @@ class _RuleFormState extends ConsumerState<RuleForm> {
           ], (v) => setState(() => cadence = v)),
         ),
         spaced(
-          OutlinedButton(
-            onPressed: withFeedback(() async {
+          _FormPickerButton(
+            icon: LucideIcons.calendar,
+            text: 'Starts · $start',
+            onTap: () async {
               final d = await showWheelDatePicker(
                 context: c,
                 initialDate: calendarDate(start),
@@ -699,14 +765,15 @@ class _RuleFormState extends ConsumerState<RuleForm> {
               if (d != null && mounted) {
                 setState(() => start = dayKey(d));
               }
-            }),
-            child: Text('Starts · $start'),
+            },
           ),
         ),
         if (cadence != 'once')
           spaced(
-            OutlinedButton(
-              onPressed: withFeedback(() async {
+            _FormPickerButton(
+              icon: LucideIcons.calendarCheck2,
+              text: 'Ends · ${finish ?? 'No end date'}',
+              onTap: () async {
                 final d = await showWheelDatePicker(
                   context: c,
                   initialDate: calendarDate(finish ?? start),
@@ -716,14 +783,19 @@ class _RuleFormState extends ConsumerState<RuleForm> {
                 if (d != null && mounted) {
                   setState(() => finish = dayKey(d));
                 }
-              }),
-              child: Text('Ends · ${finish ?? 'No end date'}'),
+              },
             ),
           ),
         if (finish != null)
-          TextButton(
-            onPressed: withFeedback(() => setState(() => finish = null)),
-            child: const Text('Remove end date'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: withFeedback(() => setState(() => finish = null)),
+                child: const Text('Remove end date'),
+              ),
+            ),
           ),
         spaced(
           selectField(
@@ -748,4 +820,210 @@ class _RuleFormState extends ConsumerState<RuleForm> {
       ],
     ),
   );
+}
+
+class _KindSegmentedControl extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const _KindSegmentedControl({required this.value, required this.onChanged});
+
+  static const _options = [
+    (id: 'expense', label: 'Expense', icon: LucideIcons.arrowUpRight),
+    (id: 'income', label: 'Income', icon: LucideIcons.arrowDownLeft),
+    (id: 'savings', label: 'Savings', icon: LucideIcons.piggyBank),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < _options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Expanded(
+              child: _buildSegment(
+                context,
+                colors: colors,
+                dark: dark,
+                id: _options[i].id,
+                label: _options[i].label,
+                icon: _options[i].icon,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegment(
+    BuildContext context, {
+    required ColorScheme colors,
+    required bool dark,
+    required String id,
+    required String label,
+    required IconData icon,
+  }) {
+    final active = value == id;
+    final accent = id == 'expense' ? colors.error : colors.primary;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: AnimatedContainer(
+        duration: Motion.duration(context, 160),
+        curve: Motion.curve,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(9),
+          color: active
+              ? accent.withValues(alpha: dark ? .20 : .12)
+              : Colors.transparent,
+          border: active
+              ? Border.all(color: accent.withValues(alpha: dark ? .50 : .35))
+              : Border.all(color: Colors.transparent),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(9),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: withFeedback(() {
+              if (!active) onChanged(id);
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 14,
+                      color: active ? accent : colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        color: active ? accent : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FormPickerButton extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+  final String text;
+  final Color? accent;
+  final VoidCallback onTap;
+  const _FormPickerButton({
+    required this.icon,
+    this.label,
+    required this.text,
+    this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final iconColor = accent ?? colors.onSurfaceVariant;
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: withFeedback(onTap),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: accent != null
+                        ? accent!.withValues(alpha: dark ? .16 : .10)
+                        : colors.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: accent != null
+                          ? accent!.withValues(alpha: dark ? .35 : .24)
+                          : colors.outlineVariant,
+                    ),
+                  ),
+                  child: Icon(icon, size: 15, color: iconColor),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (label != null) ...[
+                        Text(
+                          label!,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 0.4,
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                      ],
+                      Text(
+                        text,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 16,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

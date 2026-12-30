@@ -413,7 +413,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               onWallet: (name) => setState(() => wallet = name),
               belowMonthCard: Surface(
                 padding: const EdgeInsets.all(6),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(16),
                 child: Row(
                   children: [
                     Expanded(
@@ -421,6 +421,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                         label: 'Transfer',
                         icon: LucideIcons.arrowLeftRight,
                         tooltip: 'Transfer money',
+                        accent: true,
                         onTap: () {
                           if (accounts.length < 2) {
                             toast(
@@ -448,6 +449,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                             builder: (c, ref, _) {
                               final live = ref.watch(dataProvider).value ?? d;
                               final rules = _scopedRules(live);
+                              final scheme = Theme.of(c).colorScheme;
+                              final dark =
+                                  Theme.of(c).brightness == Brightness.dark;
                               return PanelContent(
                                 header: PanelHeading(
                                   title: wallet == null
@@ -480,18 +484,152 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                         LucideIcons.calendarClock,
                                       )
                                     : Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
                                         children: [
-                                          for (final r in rules)
-                                            ListTile(
-                                              contentPadding: EdgeInsets.zero,
-                                              title: Text(r.title),
-                                              subtitle: Text(
-                                                '${r.cadence} · ${r.method} · ${r.basis == 'fixed' ? money(r.amount * r.quantity, live.currency) : '${editableMoney(r.amount, 'PHP')}% of ${r.basis} × ${r.quantity}'}',
-                                              ),
-                                              onTap: withFeedback(
-                                                () => ruleMenu(r),
-                                              ),
-                                            ),
+                                          for (var i = 0; i < rules.length; i++)
+                                            () {
+                                              final r = rules[i];
+                                              final isOut = r.kind == 'expense';
+                                              final isSave =
+                                                  r.kind == 'savings';
+                                              final tint = isOut
+                                                  ? scheme.error
+                                                  : scheme.primary;
+                                              final icon = isSave
+                                                  ? LucideIcons.piggyBank
+                                                  : isOut
+                                                  ? LucideIcons.arrowUpRight
+                                                  : LucideIcons.arrowDownLeft;
+                                              return Padding(
+                                                padding: EdgeInsets.only(
+                                                  bottom: i == rules.length - 1
+                                                      ? 0
+                                                      : 8,
+                                                ),
+                                                child: Material(
+                                                  color: scheme
+                                                      .surfaceContainerLow,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          14,
+                                                        ),
+                                                    side: BorderSide(
+                                                      color:
+                                                          scheme.outlineVariant,
+                                                    ),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: InkWell(
+                                                    onTap: withFeedback(
+                                                      () => ruleMenu(r),
+                                                    ),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 12,
+                                                            vertical: 11,
+                                                          ),
+                                                      child: Row(
+                                                        children: [
+                                                          Container(
+                                                            width: 34,
+                                                            height: 34,
+                                                            decoration: BoxDecoration(
+                                                              color: tint
+                                                                  .withValues(
+                                                                    alpha: dark
+                                                                        ? .15
+                                                                        : .10,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    10,
+                                                                  ),
+                                                              border: Border.all(
+                                                                color: tint
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          dark
+                                                                          ? .30
+                                                                          : .22,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                            child: Icon(
+                                                              icon,
+                                                              size: 16,
+                                                              color: tint,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 12,
+                                                          ),
+                                                          Expanded(
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Text(
+                                                                  r.title,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        14,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  height: 2,
+                                                                ),
+                                                                Text(
+                                                                  '${r.cadence} · ${r.method} · ${r.basis == 'fixed' ? money(r.amount * r.quantity, live.currency) : '${editableMoney(r.amount, 'PHP')}% of ${r.basis} × ${r.quantity}'}',
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: TextStyle(
+                                                                    fontFamily: 'Geist Mono',
+                                                                    fontSize:
+                                                                        11,
+                                                                    fontFeatures:
+                                                                        const [
+                                                                          ui.FontFeature.tabularFigures(),
+                                                                        ],
+                                                                    color: scheme
+                                                                        .onSurfaceVariant,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 8,
+                                                          ),
+                                                          Icon(
+                                                            LucideIcons
+                                                                .chevronRight,
+                                                            size: 15,
+                                                            color: scheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }(),
                                         ],
                                       ),
                               );
@@ -552,6 +690,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                   liveBreakdown.entries.toList()..sort(
                                     (a, b) => b.value.compareTo(a.value),
                                   );
+                              final scheme = Theme.of(c).colorScheme;
                               return PanelContent(
                                 header: PanelHeading(
                                   title: 'Analytics',
@@ -570,131 +709,235 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           SizedBox(
-                                            height: 180,
+                                            height: 186,
                                             child: Semantics(
                                               label:
                                                   'Category spending total ${money(liveSummary.expenses, live.currency)} for ${wallet ?? 'all wallets'}',
-                                              child: PieChart(
-                                                PieChartData(
-                                                  centerSpaceRadius: 48,
-                                                  sectionsSpace: 4,
-                                                  sections: List.generate(
-                                                    liveCategories.length,
-                                                    (i) => PieChartSectionData(
-                                                      value: liveCategories[i]
-                                                          .value
-                                                          .toDouble(),
-                                                      color:
-                                                          Design.chart[i %
-                                                              Design
-                                                                  .chart
-                                                                  .length],
-                                                      radius: 26,
-                                                      showTitle: false,
-                                                    ),
-                                                  ),
-                                                  pieTouchData: PieTouchData(
-                                                    enabled: true,
-                                                  ),
-                                                ),
-                                                duration: Motion.duration(c),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          ...List.generate(
-                                            liveCategories.length,
-                                            (i) => Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 12,
-                                              ),
-                                              child: Column(
+                                              child: Stack(
+                                                alignment: Alignment.center,
                                                 children: [
-                                                  Row(
-                                                    children: [
-                                                      Container(
-                                                        width: 8,
-                                                        height: 8,
-                                                        decoration: BoxDecoration(
+                                                  PieChart(
+                                                    PieChartData(
+                                                      centerSpaceRadius: 54,
+                                                      sectionsSpace: 3,
+                                                      sections: List.generate(
+                                                        liveCategories.length,
+                                                        (
+                                                          i,
+                                                        ) => PieChartSectionData(
+                                                          value:
+                                                              liveCategories[i]
+                                                                  .value
+                                                                  .toDouble(),
                                                           color:
                                                               Design.chart[i %
                                                                   Design
                                                                       .chart
                                                                       .length],
-                                                          shape:
-                                                              BoxShape.circle,
+                                                          radius: 24,
+                                                          showTitle: false,
                                                         ),
                                                       ),
-                                                      const SizedBox(width: 10),
-                                                      Expanded(
-                                                        child: Text(
-                                                          liveCategories[i].key,
-                                                        ),
-                                                      ),
-                                                      if (liveSummary.expenses >
-                                                          0)
-                                                        Padding(
-                                                          padding:
-                                                              const EdgeInsets.only(
-                                                                right: 8,
-                                                              ),
-                                                          child: Text(
-                                                            '${(liveCategories[i].value * 100 / liveSummary.expenses).round()}%',
+                                                      pieTouchData:
+                                                          PieTouchData(
+                                                            enabled: true,
+                                                          ),
+                                                    ),
+                                                    duration: Motion.duration(
+                                                      c,
+                                                    ),
+                                                  ),
+                                                  ExcludeSemantics(
+                                                    child: ConstrainedBox(
+                                                      constraints:
+                                                          const BoxConstraints(
+                                                            maxWidth: 96,
+                                                          ),
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Text(
+                                                            'SPENT',
                                                             style: TextStyle(
-                                                              fontFamily:
-                                                                  'Geist Mono',
-                                                              fontSize: 11,
-                                                              color: Theme.of(c)
-                                                                  .colorScheme
+                                                              fontSize: 9,
+                                                              letterSpacing:
+                                                                  1.4,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: scheme
                                                                   .onSurfaceVariant,
                                                             ),
                                                           ),
-                                                        ),
-                                                      Text(
-                                                        money(
-                                                          liveCategories[i]
-                                                              .value,
-                                                          live.currency,
-                                                        ),
-                                                        style: const TextStyle(
-                                                          fontFamily:
-                                                              'Geist Mono',
-                                                          fontSize: 12,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  ClipRRect(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                    child: LinearProgressIndicator(
-                                                      value:
-                                                          liveSummary
-                                                                  .expenses <=
-                                                              0
-                                                          ? 0
-                                                          : liveCategories[i]
-                                                                    .value /
+                                                          const SizedBox(
+                                                            height: 3,
+                                                          ),
+                                                          FittedBox(
+                                                            fit: BoxFit
+                                                                .scaleDown,
+                                                            child: Text(
+                                                              money(
                                                                 liveSummary
                                                                     .expenses,
-                                                      minHeight: 4,
-                                                      color:
-                                                          Design.chart[i %
-                                                              Design
-                                                                  .chart
-                                                                  .length],
-                                                      backgroundColor: Theme.of(c)
-                                                          .colorScheme
-                                                          .surfaceContainerHighest,
+                                                                live.currency,
+                                                              ),
+                                                              style: const TextStyle(
+                                                                fontFamily: 'Geist Mono',
+                                                                fontSize: 13.5,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                fontFeatures: [
+                                                                  ui.FontFeature.tabularFigures(),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
                                             ),
                                           ),
+                                          const SizedBox(height: 16),
+                                          ...List.generate(liveCategories.length, (
+                                            i,
+                                          ) {
+                                            final swatch = Design
+                                                .chart[i % Design.chart.length];
+                                            final share =
+                                                liveSummary.expenses <= 0
+                                                ? 0.0
+                                                : liveCategories[i].value /
+                                                      liveSummary.expenses;
+                                            return Padding(
+                                              padding: EdgeInsets.only(
+                                                bottom:
+                                                    i ==
+                                                        liveCategories.length -
+                                                            1
+                                                    ? 0
+                                                    : 8,
+                                              ),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      12,
+                                                      10,
+                                                      12,
+                                                      11,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: scheme
+                                                      .surfaceContainerLow,
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                  border: Border.all(
+                                                    color:
+                                                        scheme.outlineVariant,
+                                                  ),
+                                                ),
+                                                child: Column(
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Container(
+                                                          width: 8,
+                                                          height: 8,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                                color: swatch,
+                                                                shape: BoxShape
+                                                                    .circle,
+                                                              ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 10,
+                                                        ),
+                                                        Expanded(
+                                                          child: Text(
+                                                            liveCategories[i]
+                                                                .key,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style:
+                                                                const TextStyle(
+                                                                  fontSize:
+                                                                      13.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                        if (liveSummary
+                                                                .expenses >
+                                                            0)
+                                                          Padding(
+                                                            padding:
+                                                                const EdgeInsets.only(
+                                                                  right: 8,
+                                                                ),
+                                                            child: Text(
+                                                              '${(share * 100).round()}%',
+                                                              style: TextStyle(
+                                                                fontFamily: 'Geist Mono',
+                                                                fontSize: 11,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                                fontFeatures:
+                                                                    const [
+                                                                      ui.FontFeature.tabularFigures(),
+                                                                    ],
+                                                                color: scheme
+                                                                    .onSurfaceVariant,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        Text(
+                                                          money(
+                                                            liveCategories[i]
+                                                                .value,
+                                                            live.currency,
+                                                          ),
+                                                          style: const TextStyle(
+                                                            fontFamily:
+                                                                'Geist Mono',
+                                                            fontSize: 12.5,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            fontFeatures: [
+                                                              ui.FontFeature.tabularFigures(),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    ClipRRect(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                      child: LinearProgressIndicator(
+                                                        value: share,
+                                                        minHeight: 4,
+                                                        color: swatch,
+                                                        backgroundColor: scheme
+                                                            .surfaceContainerHighest,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          }),
                                         ],
                                       ),
                               );
@@ -717,6 +960,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                 builder: (sheetCtx, ref, _) {
                                   final live =
                                       ref.watch(dataProvider).value ?? d;
+                                  final scheme = Theme.of(sheetCtx).colorScheme;
                                   final liveEligibleAll = live
                                       .eligibleWalletKeys();
                                   final liveGoal =
@@ -756,57 +1000,101 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                     ),
                                     child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Text(
-                                          localWallet == null
-                                              ? 'SAVED · ALL WALLETS'
-                                              : 'SAVED · ${localWallet!.toUpperCase()}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            letterSpacing: 1.6,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        NumberValue(
-                                          money(liveSaved, live.currency),
-                                          size: 28,
-                                        ),
-                                        const SizedBox(height: 12),
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          child: LinearProgressIndicator(
-                                            value: liveGoal <= 0
-                                                ? 0
-                                                : (liveSaved / liveGoal).clamp(
-                                                    0,
-                                                    1,
-                                                  ),
-                                            minHeight: 7,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Text(
-                                          liveGoal <= 0
-                                              ? 'Set a goal to see your progress.'
-                                              : 'of ${money(liveGoal, live.currency)} · ${math.min(100, (liveSaved * 100 / liveGoal).round())}% saved${localWallet == null ? '' : ' from this wallet'}',
-                                        ),
-                                        if (liveGoal > 0 && localWallet != null)
-                                          Text(
-                                            'The goal is shared across all wallets.',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Theme.of(sheetCtx)
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
+                                        Container(
+                                          padding: const EdgeInsets.all(16),
+                                          decoration: BoxDecoration(
+                                            color: scheme.surfaceContainerLow,
+                                            borderRadius: BorderRadius.circular(
+                                              16,
+                                            ),
+                                            border: Border.all(
+                                              color: scheme.outlineVariant,
                                             ),
                                           ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Container(
+                                                    width: 6,
+                                                    height: 6,
+                                                    decoration: BoxDecoration(
+                                                      color: scheme.primary,
+                                                      shape: BoxShape.circle,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      localWallet == null
+                                                          ? 'SAVED · ALL WALLETS'
+                                                          : 'SAVED · ${localWallet!.toUpperCase()}',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        letterSpacing: 1.6,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 8),
+                                              NumberValue(
+                                                money(liveSaved, live.currency),
+                                                size: 28,
+                                              ),
+                                              const SizedBox(height: 12),
+                                              ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                                child: LinearProgressIndicator(
+                                                  value: liveGoal <= 0
+                                                      ? 0
+                                                      : (liveSaved / liveGoal)
+                                                            .clamp(0, 1),
+                                                  minHeight: 6,
+                                                  color: scheme.primary,
+                                                  backgroundColor: scheme
+                                                      .surfaceContainerHighest,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 10),
+                                              Text(
+                                                liveGoal <= 0
+                                                    ? 'Set a goal to see your progress.'
+                                                    : 'of ${money(liveGoal, live.currency)} · ${math.min(100, (liveSaved * 100 / liveGoal).round())}% saved${localWallet == null ? '' : ' from this wallet'}',
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                              if (liveGoal > 0 &&
+                                                  localWallet != null) ...[
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  'The goal is shared across all wallets.',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                         if (liveSavingsEntries.isNotEmpty) ...[
-                                          const Divider(),
+                                          const SizedBox(height: 16),
                                           Row(
                                             children: [
                                               Expanded(
@@ -815,10 +1103,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                   style: TextStyle(
                                                     fontSize: 10,
                                                     letterSpacing: 1.6,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Theme.of(sheetCtx)
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
+                                                    fontWeight: FontWeight.w700,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
                                                   ),
                                                 ),
                                               ),
@@ -838,45 +1125,164 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                 ),
                                             ],
                                           ),
-                                          for (final entry
-                                              in liveSavingsEntries)
-                                            ListTile(
-                                              contentPadding: EdgeInsets.zero,
-                                              dense: true,
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              selected:
-                                                  localWallet == entry.key,
-                                              title: Text(entry.key),
-                                              subtitle: Text(
-                                                liveGoal <= 0
-                                                    ? 'Saved'
-                                                    : '${math.min(100, (entry.value * 100 / liveGoal).round())}% of the shared goal',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
+                                          const SizedBox(height: 6),
+                                          for (
+                                            var i = 0;
+                                            i < liveSavingsEntries.length;
+                                            i++
+                                          )
+                                            () {
+                                              final entry =
+                                                  liveSavingsEntries[i];
+                                              final active =
+                                                  localWallet == entry.key;
+                                              return Padding(
+                                                padding: EdgeInsets.only(
+                                                  bottom:
+                                                      i ==
+                                                          liveSavingsEntries
+                                                                  .length -
+                                                              1
+                                                      ? 0
+                                                      : 8,
                                                 ),
-                                              ),
-                                              trailing: Text(
-                                                money(
-                                                  entry.value,
-                                                  live.currency,
+                                                child: Material(
+                                                  color: active
+                                                      ? scheme.primaryContainer
+                                                      : scheme
+                                                            .surfaceContainerLow,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          14,
+                                                        ),
+                                                    side: BorderSide(
+                                                      color: active
+                                                          ? scheme.primary
+                                                                .withValues(
+                                                                  alpha: .65,
+                                                                )
+                                                          : scheme
+                                                                .outlineVariant,
+                                                    ),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: InkWell(
+                                                    onTap: withFeedback(() {
+                                                      final next = active
+                                                          ? null
+                                                          : entry.key;
+                                                      setState(
+                                                        () => wallet = next,
+                                                      );
+                                                      setSheet(
+                                                        () =>
+                                                            localWallet = next,
+                                                      );
+                                                    }),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 14,
+                                                            vertical: 11,
+                                                          ),
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Column(
+                                                              crossAxisAlignment:
+                                                                  CrossAxisAlignment
+                                                                      .start,
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Text(
+                                                                  entry.key,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        13.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color:
+                                                                        active
+                                                                        ? scheme
+                                                                              .onPrimaryContainer
+                                                                        : scheme
+                                                                              .onSurface,
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  height: 2,
+                                                                ),
+                                                                Text(
+                                                                  liveGoal <= 0
+                                                                      ? 'Saved'
+                                                                      : '${math.min(100, (entry.value * 100 / liveGoal).round())}% of the shared goal',
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    color:
+                                                                        active
+                                                                        ? scheme.onPrimaryContainer.withValues(
+                                                                            alpha:
+                                                                                .82,
+                                                                          )
+                                                                        : scheme
+                                                                              .onSurfaceVariant,
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 10,
+                                                          ),
+                                                          Text(
+                                                            money(
+                                                              entry.value,
+                                                              live.currency,
+                                                            ),
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Geist Mono',
+                                                              fontSize: 12.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              fontFeatures: const [
+                                                                ui.FontFeature.tabularFigures(),
+                                                              ],
+                                                              color: active
+                                                                  ? scheme
+                                                                        .onPrimaryContainer
+                                                                  : scheme
+                                                                        .primary,
+                                                            ),
+                                                          ),
+                                                          if (active) ...[
+                                                            const SizedBox(
+                                                              width: 8,
+                                                            ),
+                                                            Icon(
+                                                              LucideIcons.check,
+                                                              size: 16,
+                                                              color: scheme
+                                                                  .onPrimaryContainer,
+                                                            ),
+                                                          ],
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
-                                                style: const TextStyle(
-                                                  fontFamily: 'Geist Mono',
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                              onTap: withFeedback(() {
-                                                final next =
-                                                    localWallet == entry.key
-                                                    ? null
-                                                    : entry.key;
-                                                setState(() => wallet = next);
-                                                setSheet(
-                                                  () => localWallet = next,
-                                                );
-                                              }),
-                                            ),
+                                              );
+                                            }(),
                                         ],
                                       ],
                                     ),
@@ -981,6 +1387,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       ),
                     )
                   : Surface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
                       child: Column(
                         children: [
                           for (
@@ -1011,16 +1421,29 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                               Divider(
                                 height: 1,
                                 color: Theme.of(c).colorScheme.outlineVariant
-                                    .withValues(alpha: .4),
+                                    .withValues(
+                                      alpha:
+                                          Theme.of(c).brightness ==
+                                              Brightness.dark
+                                          ? .75
+                                          : .85,
+                                    ),
                               ),
                           ],
                           if (timelineRows.length > _compactHistoryLimit) ...[
                             Divider(
                               height: 1,
                               color: Theme.of(c).colorScheme.outlineVariant
-                                  .withValues(alpha: .4),
+                                  .withValues(
+                                    alpha:
+                                        Theme.of(c).brightness ==
+                                            Brightness.dark
+                                        ? .75
+                                        : .85,
+                                  ),
                             ),
                             InkWell(
+                              borderRadius: BorderRadius.circular(10),
                               onTap: withFeedback(
                                 () => setState(
                                   () => _historyShowAll = !_historyShowAll,
@@ -1028,19 +1451,30 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                               ),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
+                                  vertical: 11,
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    _historyShowAll
-                                        ? 'Show less'
-                                        : 'Show more (${timelineRows.length - _compactHistoryLimit} more)',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _historyShowAll
+                                          ? 'Show less'
+                                          : 'Show more (${timelineRows.length - _compactHistoryLimit} more)',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(c).colorScheme.primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      _historyShowAll
+                                          ? LucideIcons.chevronUp
+                                          : LucideIcons.chevronDown,
+                                      size: 14,
                                       color: Theme.of(c).colorScheme.primary,
                                     ),
-                                  ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -1060,15 +1494,30 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  wallet == null ? 'AVAILABLE' : wallet!.toUpperCase(),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .5),
-                    fontSize: 7,
-                    letterSpacing: 0.8,
-                    fontWeight: FontWeight.w600,
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF10B981),
+                    shape: BoxShape.circle,
                   ),
                 ),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 68),
+                  child: Text(
+                    wallet == null ? 'AVAILABLE' : wallet!.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .64),
+                      fontSize: 8.5,
+                      letterSpacing: 1.0,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Center(
                     child: FittedBox(
@@ -1078,12 +1527,13 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                             ? walletMaskedAmount(d.currency)
                             : money(totalBalance, d.currency),
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFFF8FAFC),
                           fontFamily: 'Geist Mono',
                           fontSize: 15,
                           height: 1,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -.3,
+                          fontFeatures: [ui.FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -1101,11 +1551,17 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       maximumSize: const Size(32, 32),
                       padding: EdgeInsets.zero,
                       backgroundColor: Colors.white.withValues(alpha: .08),
-                      foregroundColor: Colors.white,
+                      foregroundColor: const Color(0xFFF8FAFC),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: .12),
+                        ),
+                      ),
                     ),
                     icon: Icon(
                       masked ? LucideIcons.eyeOff : LucideIcons.eye,
-                      size: 15,
+                      size: 14,
                     ),
                   ),
                 ),
@@ -1116,6 +1572,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   MediaQuery.maybeOf(context)?.disableAnimations ?? false;
               final t = reduce ? (progress >= 0.5 ? 1.0 : 0.0) : progress;
               final curved = Curves.easeOutCubic.transform(t);
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              final scheme = Theme.of(context).colorScheme;
               return IgnorePointer(
                 ignoring: t <= 0.01,
                 child: Opacity(
@@ -1128,24 +1586,24 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       child: RepaintBoundary(
                         child: Container(
                           height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xff191b19), Color(0xff303630)],
-                            ),
+                            color: dark
+                                ? scheme.surface
+                                : const Color(0xFF0B0D10),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: .06),
+                              color: dark
+                                  ? scheme.outlineVariant
+                                  : Colors.white.withValues(alpha: .12),
                             ),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(
-                                  alpha: 0.16 * curved,
+                                  alpha: (dark ? 0.42 : 0.20) * curved,
                                 ),
-                                blurRadius: 14,
-                                offset: const Offset(0, 5),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
                               ),
                             ],
                           ),
@@ -1163,20 +1621,37 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     );
   }
 
-  Widget _scopeTag(BuildContext c) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 120),
-    child: Text(
-      wallet ?? 'All wallets',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.end,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-        color: Theme.of(c).colorScheme.onSurfaceVariant,
+  Widget _scopeTag(BuildContext c) {
+    final scheme = Theme.of(c).colorScheme;
+    final scoped = wallet != null;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 132),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: scoped ? scheme.primaryContainer : scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: scoped
+                ? scheme.primary.withValues(alpha: .35)
+                : scheme.outlineVariant,
+          ),
+        ),
+        child: Text(
+          wallet ?? 'All wallets',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: scoped ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
+
   Future<void> savingsGoal(BuildContext c) async {
     final field = TextEditingController(
       text: editableMoney(
@@ -1272,12 +1747,18 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final plannedBlue = dark
+        ? const Color(0xFF60A5FA)
+        : const Color(0xFF2563EB);
     final isCarryover = item.kind == 'carryover';
     final isIncome = item.kind == 'income' || item.kind == 'transfer_in';
     final isExpense = item.kind == 'expense' || item.kind == 'transfer_out';
     final isSavings = item.kind == 'savings';
     final isTransfer = item.kind == 'transfer';
+    final isNeutral = !item.planned && (isCarryover || isTransfer);
     final Color amountColor;
     final String sign;
     if (isCarryover) {
@@ -1287,13 +1768,13 @@ class _TimelineRow extends StatelessWidget {
       amountColor = scheme.onSurfaceVariant;
       sign = '';
     } else if (isIncome) {
-      amountColor = const Color(0xFF2E7D32);
+      amountColor = scheme.primary;
       sign = '+';
     } else if (isExpense) {
-      amountColor = const Color(0xFFC62828);
+      amountColor = scheme.error;
       sign = '−';
     } else if (isSavings) {
-      amountColor = const Color(0xFF2E7D32);
+      amountColor = scheme.primary;
       sign = '−';
     } else {
       amountColor = scheme.onSurface;
@@ -1308,7 +1789,7 @@ class _TimelineRow extends StatelessWidget {
     final Color badgeColor;
     if (item.planned) {
       badgeIcon = LucideIcons.calendarClock;
-      badgeColor = const Color(0xFF1E88E5);
+      badgeColor = plannedBlue;
     } else if (isCarryover) {
       badgeIcon = LucideIcons.cornerDownRight;
       badgeColor = scheme.onSurfaceVariant;
@@ -1317,30 +1798,37 @@ class _TimelineRow extends StatelessWidget {
       badgeColor = scheme.onSurfaceVariant;
     } else if (isSavings) {
       badgeIcon = LucideIcons.piggyBank;
-      badgeColor = const Color(0xFF2E7D32);
+      badgeColor = scheme.primary;
     } else if (isIncome) {
       badgeIcon = LucideIcons.arrowDownLeft;
-      badgeColor = const Color(0xFF2E7D32);
+      badgeColor = scheme.primary;
     } else {
       badgeIcon = LucideIcons.arrowUpRight;
-      badgeColor = const Color(0xFFC62828);
+      badgeColor = scheme.error;
     }
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: item.onTap == null ? null : withFeedback(item.onTap!),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 36,
+              height: 36,
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: .10),
-                shape: BoxShape.circle,
+                color: isNeutral
+                    ? scheme.surfaceContainerLow
+                    : badgeColor.withValues(alpha: dark ? .14 : .10),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: isNeutral
+                      ? scheme.outlineVariant
+                      : badgeColor.withValues(alpha: dark ? .30 : .22),
+                ),
               ),
-              child: Icon(badgeIcon, size: 15, color: badgeColor),
+              child: Icon(badgeIcon, size: 16, color: badgeColor),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1348,14 +1836,32 @@ class _TimelineRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  Row(
+                    children: [
+                      if (item.planned) ...[
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: plannedBlue,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -1370,13 +1876,15 @@ class _TimelineRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Text(
               amountText,
               style: TextStyle(
                 fontFamily: 'Geist Mono',
-                fontSize: 12.5,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
                 color: item.error != null
                     ? scheme.onSurfaceVariant
                     : amountColor,
@@ -1393,23 +1901,38 @@ class _CompactPillButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final String? tooltip;
+  final bool accent;
   final VoidCallback onTap;
   const _CompactPillButton({
     required this.label,
     required this.icon,
     this.tooltip,
+    this.accent = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final fg = accent ? colors.onPrimaryContainer : colors.onSurface;
     final button = Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(16),
+      color: accent
+          ? colors.primaryContainer.withValues(alpha: dark ? .70 : .90)
+          : colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: accent
+              ? colors.primary.withValues(alpha: dark ? .42 : .30)
+              : colors.outlineVariant.withValues(alpha: dark ? .80 : .90),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: withFeedback(onTap),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: Padding(
@@ -1418,16 +1941,18 @@ class _CompactPillButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 17, color: colors.onSurface),
-                const SizedBox(height: 4),
+                Icon(icon, size: 17, color: fg),
+                const SizedBox(height: 5),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
+                      letterSpacing: -0.1,
+                      color: fg,
                     ),
                   ),
                 ),

@@ -11,44 +11,117 @@ String _workDuration(int milliseconds) {
 String _batchLabel(String id) => 'Batch #${id.split('-').last}';
 
 class _HoursLink extends StatelessWidget {
-  const _HoursLink(this.label, this.icon, this.onPressed);
+  const _HoursLink(
+    this.label,
+    this.icon,
+    this.onPressed, {
+    this.pill = false,
+    this.flexibleLabel = false,
+  });
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
+  final bool pill;
+  final bool flexibleLabel;
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: withFeedback(onPressed),
-    icon: Icon(icon, size: 15),
-    label: Text(label),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    if (pill) {
+      final text = Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: colors.primary,
+        ),
+      );
+      return Material(
+        color: colors.primary.withValues(alpha: dark ? .14 : .09),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: colors.primary.withValues(alpha: dark ? .38 : .26),
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: withFeedback(onPressed),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 13.5, color: colors.primary),
+                const SizedBox(width: 5),
+                if (flexibleLabel) Flexible(child: text) else text,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return TextButton.icon(
+      onPressed: withFeedback(onPressed),
+      icon: Icon(icon, size: 15),
+      label: Text(label),
+    );
+  }
 }
 
 class _HoursRow extends StatelessWidget {
-  const _HoursRow(this.label, this.value, {this.onTap});
+  const _HoursRow(
+    this.label,
+    this.value, {
+    this.onTap,
+    this.emphasize = false,
+    this.valueColor,
+  });
   final String label, value;
   final VoidCallback? onTap;
+  final bool emphasize;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return InkWell(
+      borderRadius: BorderRadius.circular(8),
       onTap: onTap == null ? null : withFeedback(onTap),
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: onTap == null ? 34 : 48),
+        constraints: BoxConstraints(minHeight: onTap == null ? 32 : 44),
         child: Row(
           children: [
-            Expanded(child: Text(label)),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+                  color: emphasize ? colors.onSurface : colors.onSurfaceVariant,
+                ),
+              ),
+            ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 value,
                 textAlign: TextAlign.end,
                 style: TextStyle(
-                  color: onTap == null
-                      ? colors.onSurfaceVariant
-                      : colors.primary,
-                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Geist Mono',
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontSize: 13.5,
+                  color:
+                      valueColor ??
+                      (onTap != null
+                          ? colors.primary
+                          : emphasize
+                          ? colors.onSurface
+                          : colors.onSurface),
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
             ),
@@ -69,17 +142,32 @@ class _HoursTotals extends StatelessWidget {
   final int? actual;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      _HoursRow('Actual', _workDuration(actual ?? totals.gross)),
-      if (totals.net != totals.credited)
-        _HoursRow('Net before rounding', _workDuration(totals.net)),
-      _HoursRow('Regular', _workDuration(totals.regular)),
-      _HoursRow('Overtime', _workDuration(totals.overtime)),
-      Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
-      _HoursRow('Credited', _workDuration(totals.credited)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        _HoursRow('Actual', _workDuration(actual ?? totals.gross)),
+        if (totals.net != totals.credited)
+          _HoursRow('Net before rounding', _workDuration(totals.net)),
+        _HoursRow('Regular', _workDuration(totals.regular)),
+        _HoursRow(
+          'Overtime',
+          _workDuration(totals.overtime),
+          valueColor: totals.overtime > 0
+              ? colors.primary
+              : colors.onSurfaceVariant,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Divider(
+            height: 1,
+            color: colors.outlineVariant.withValues(alpha: .75),
+          ),
+        ),
+        _HoursRow('Credited', _workDuration(totals.credited), emphasize: true),
+      ],
+    );
+  }
 }
 
 class _BatchPalette {
@@ -104,41 +192,61 @@ _BatchPalette _batchPalette(
   final colors = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
   if (status == OvertimeStatus.received && paymentRecorded) {
+    final accent = colors.primary;
     return _BatchPalette(
-      background: dark ? const Color(0xFF172C20) : const Color(0xFFE9F7EE),
-      border: const Color(0xFF2E9E5B).withValues(alpha: dark ? .55 : .40),
-      accent: dark ? const Color(0xFF55C486) : const Color(0xFF1B7F46),
+      background: Color.alphaBlend(
+        accent.withValues(alpha: dark ? .11 : .06),
+        colors.surface,
+      ),
+      border: accent.withValues(alpha: dark ? .45 : .34),
+      accent: accent,
       label: 'Income received',
       icon: LucideIcons.circleCheck,
     );
   }
   if (status == OvertimeStatus.received) {
+    final accent = dark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
     return _BatchPalette(
-      background: dark ? const Color(0xFF262A1B) : const Color(0xFFF6F8E8),
-      border: const Color(0xFF84A93C).withValues(alpha: .45),
-      accent: dark ? const Color(0xFFB5D66B) : const Color(0xFF577318),
+      background: Color.alphaBlend(
+        accent.withValues(alpha: dark ? .10 : .06),
+        colors.surface,
+      ),
+      border: accent.withValues(alpha: dark ? .42 : .32),
+      accent: accent,
       label: 'Received · Add income',
       icon: LucideIcons.banknote,
     );
   }
   return switch (status) {
-    OvertimeStatus.filed => _BatchPalette(
-      background: dark ? const Color(0xFF192434) : const Color(0xFFEFF5FF),
-      border: const Color(0xFF3B82F6).withValues(alpha: .40),
-      accent: dark ? const Color(0xFF7CB2FF) : const Color(0xFF1D4ED8),
-      label: 'Filed',
-      icon: LucideIcons.fileCheck,
-    ),
-    OvertimeStatus.submitted => _BatchPalette(
-      background: dark ? const Color(0xFF2D2518) : const Color(0xFFFFF7E6),
-      border: const Color(0xFFD97706).withValues(alpha: .42),
-      accent: dark ? const Color(0xFFF5B851) : const Color(0xFFB45309),
-      label: 'Submitted',
-      icon: LucideIcons.send,
-    ),
+    OvertimeStatus.filed => () {
+      final accent = dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+      return _BatchPalette(
+        background: Color.alphaBlend(
+          accent.withValues(alpha: dark ? .10 : .05),
+          colors.surface,
+        ),
+        border: accent.withValues(alpha: dark ? .42 : .32),
+        accent: accent,
+        label: 'Filed',
+        icon: LucideIcons.fileCheck,
+      );
+    }(),
+    OvertimeStatus.submitted => () {
+      final accent = dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      return _BatchPalette(
+        background: Color.alphaBlend(
+          accent.withValues(alpha: dark ? .10 : .06),
+          colors.surface,
+        ),
+        border: accent.withValues(alpha: dark ? .42 : .32),
+        accent: accent,
+        label: 'Submitted',
+        icon: LucideIcons.send,
+      );
+    }(),
     _ => _BatchPalette(
-      background: colors.surfaceContainerLow,
-      border: colors.outlineVariant.withValues(alpha: .65),
+      background: colors.surface,
+      border: colors.outlineVariant,
       accent: colors.onSurfaceVariant,
       label: 'Pending',
       icon: LucideIcons.clock,
@@ -171,18 +279,22 @@ class _BatchSessionsTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final visible = maxRows != null && members.length > maxRows!
         ? members.take(maxRows!).toList()
         : members;
     final hidden = members.length - visible.length;
     final headerStyle = TextStyle(
+      fontFamily: 'Geist Mono',
       fontSize: 9.5,
-      letterSpacing: 0.7,
+      letterSpacing: 0.75,
       fontWeight: FontWeight.w600,
       color: colors.onSurfaceVariant,
     );
     final cellStyle = theme.textTheme.bodySmall?.copyWith(
+      fontFamily: 'Geist Mono',
       fontFeatures: const [FontFeature.tabularFigures()],
+      fontSize: 12,
       color: colors.onSurface,
     );
     Widget cell(
@@ -205,108 +317,130 @@ class _BatchSessionsTable extends StatelessWidget {
         ),
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 5),
-          child: Row(
-            children: [
-              cell('DATE', 26, style: headerStyle),
-              cell('TIME IN', 24, style: headerStyle),
-              cell('TIME OUT', 24, style: headerStyle),
-              cell(
-                'TOTAL HRS',
-                26,
-                align: TextAlign.right,
-                boxAlign: Alignment.centerRight,
-                style: headerStyle,
-              ),
-            ],
-          ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow.withValues(alpha: dark ? .72 : .65),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: dark ? .75 : .85),
         ),
-        Divider(height: 1, color: colors.outlineVariant.withValues(alpha: .45)),
-        for (var i = 0; i < visible.length; i++) ...[
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Row(
               children: [
+                cell('DATE', 26, style: headerStyle),
+                cell('TIME IN', 24, style: headerStyle),
+                cell('TIME OUT', 24, style: headerStyle),
                 cell(
-                  DateFormat('d MMM').format(calendarDate(visible[i].day)),
-                  26,
-                  style: cellStyle?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                cell(
-                  clockTime(data, visible[i].started),
-                  24,
-                  style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
-                ),
-                cell(
-                  visible[i].ended == null
-                      ? '—'
-                      : clockTime(data, visible[i].ended!),
-                  24,
-                  style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
-                ),
-                cell(
-                  _workDuration(ledger.bySession[visible[i].id]?.overtime ?? 0),
+                  'TOTAL HRS',
                   26,
                   align: TextAlign.right,
                   boxAlign: Alignment.centerRight,
-                  style: cellStyle?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: headerStyle,
+                ),
+              ],
+            ),
+          ),
+          Divider(
+            height: 1,
+            color: colors.outlineVariant.withValues(alpha: dark ? .70 : .80),
+          ),
+          for (var i = 0; i < visible.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  cell(
+                    DateFormat('d MMM').format(calendarDate(visible[i].day)),
+                    26,
+                    style: cellStyle?.copyWith(
+                      fontFamily: 'Geist',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  cell(
+                    clockTime(data, visible[i].started),
+                    24,
+                    style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                  cell(
+                    visible[i].ended == null
+                        ? '—'
+                        : clockTime(data, visible[i].ended!),
+                    24,
+                    style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                  cell(
+                    _workDuration(
+                      ledger.bySession[visible[i].id]?.overtime ?? 0,
+                    ),
+                    26,
+                    align: TextAlign.right,
+                    boxAlign: Alignment.centerRight,
+                    style: cellStyle?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: accent ?? colors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (i < visible.length - 1)
+              Divider(
+                height: 1,
+                color: colors.outlineVariant.withValues(alpha: .42),
+              ),
+          ],
+          if (hidden > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                '+$hidden more ${hidden == 1 ? 'session' : 'sessions'} · Tap to view all',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          Divider(
+            height: 1,
+            color: colors.outlineVariant.withValues(alpha: dark ? .75 : .85),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    estimatedPay > 0 && currency != null
+                        ? 'Total · Est. ${money(estimatedPay, currency!)}'
+                        : 'Total',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  _workDuration(totalOvertimeMs),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontFamily: 'Geist Mono',
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    fontWeight: FontWeight.w700,
                     color: accent ?? colors.primary,
                   ),
                 ),
               ],
             ),
           ),
-          if (i < visible.length - 1)
-            Divider(
-              height: 1,
-              color: colors.outlineVariant.withValues(alpha: .28),
-            ),
         ],
-        if (hidden > 0)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              '+$hidden more ${hidden == 1 ? 'session' : 'sessions'} · Tap to view all',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ),
-        Divider(height: 1, color: colors.outlineVariant.withValues(alpha: .55)),
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  estimatedPay > 0 && currency != null
-                      ? 'Total · Est. ${money(estimatedPay, currency!)}'
-                      : 'Total',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _workDuration(totalOvertimeMs),
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: accent ?? colors.primary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -328,6 +462,7 @@ class _BatchReceiptCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final entry = payment;
     final body = Container(
       padding: EdgeInsets.symmetric(
@@ -335,14 +470,34 @@ class _BatchReceiptCard extends StatelessWidget {
         vertical: compact ? 8 : 10,
       ),
       decoration: BoxDecoration(
-        color: palette.accent.withValues(alpha: .10),
+        color: Color.alphaBlend(
+          palette.accent.withValues(alpha: dark ? .14 : .08),
+          colors.surface,
+        ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.accent.withValues(alpha: .28)),
+        border: Border.all(
+          color: palette.accent.withValues(alpha: dark ? .42 : .32),
+        ),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.receiptText, size: 16, color: palette.accent),
-          const SizedBox(width: 8),
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: palette.accent.withValues(alpha: dark ? .18 : .12),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(
+                color: palette.accent.withValues(alpha: dark ? .32 : .24),
+              ),
+            ),
+            child: Icon(
+              LucideIcons.receiptText,
+              size: 15,
+              color: palette.accent,
+            ),
+          ),
+          const SizedBox(width: 9),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,6 +509,7 @@ class _BatchReceiptCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: palette.accent,
                     fontWeight: FontWeight.w700,
                   ),
@@ -380,7 +536,7 @@ class _BatchReceiptCard extends StatelessWidget {
               'Receipt',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: palette.accent,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             Icon(LucideIcons.chevronRight, size: 14, color: palette.accent),
@@ -499,6 +655,7 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
               (data.workLedger.bySession[s.id]?.overtime ?? 0) > 0 &&
               data.work.sessions[s.id]?.batchId == null,
         );
+    final colors = Theme.of(context).colorScheme;
     return PanelContent(
       header: const PanelHeading(title: 'Combined hours'),
       footer: canGroup
@@ -509,21 +666,50 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
             )
           : null,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _HoursTotals(data.workLedger.combined(sessions)),
-          const SizedBox(height: 12),
-          for (final s in sessions)
-            _HoursRow(
-              '${sessionDate(data, s)} · ${clockTime(data, s.started)}',
-              WorkLedger.complete(s)
-                  ? '${_workDuration(s.ended! - s.started)} actual'
-                  : 'Incomplete',
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant),
             ),
+            child: _HoursTotals(data.workLedger.combined(sessions)),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < sessions.length; i++) ...[
+                  _HoursRow(
+                    '${sessionDate(data, sessions[i])} · ${clockTime(data, sessions[i].started)}',
+                    WorkLedger.complete(sessions[i])
+                        ? '${_workDuration(sessions[i].ended! - sessions[i].started)} actual'
+                        : 'Incomplete',
+                  ),
+                  if (i < sessions.length - 1)
+                    Divider(
+                      height: 1,
+                      color: colors.outlineVariant.withValues(alpha: .55),
+                    ),
+                ],
+              ],
+            ),
+          ),
           if (!canGroup)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
               child: Text(
                 'A batch needs completed, ungrouped overtime sessions.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colors.onSurfaceVariant),
               ),
             ),
         ],
@@ -658,10 +844,10 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
           AnimatedContainer(
             duration: Motion.duration(context, 200),
             curve: Motion.curve,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: palette.background,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: palette.border),
             ),
             child: Column(
@@ -682,21 +868,38 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
                         ),
                       ),
                     ),
-                    Text(
-                      countText,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      child: Text(
+                        countText,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontFamily: 'Geist Mono',
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 _HoursTotals(totals),
                 if (!batch.paymentRecorded && rawEstimated > 0) ...[
                   const SizedBox(height: 6),
                   _HoursRow(
                     'Est. pay · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
                     money(rawEstimated, rateCurrency),
+                    valueColor: palette.accent,
                   ),
                 ],
               ],
@@ -829,32 +1032,69 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
     final policy = batch == null
         ? data.workPolicy
         : WorkPolicy.decode(batch.policy);
+    final colors = Theme.of(context).colorScheme;
     return PanelContent(
       header: const PanelHeading(title: 'Session hours'),
       footer: AppButton(label: 'Save hours', busy: busy, onPressed: save),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _HoursTotals(totals, actual: s.ended! - s.started),
-          _HoursRow(
-            'Overtime eligibility',
-            policy.includes(s.kind) ? 'Eligible' : 'Ineligible',
-          ),
-          if (batch == null)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text('All-day OT date'),
-              subtitle: Text(
-                'Mark ${displayDate(data, calendarDate(s.day))} as a whole-day overtime date',
-              ),
-              value: isAllDayOt,
-              onChanged: busy || togglingDayOt
-                  ? null
-                  : (v) => _toggleAllDayOt(s.day, v),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.outlineVariant),
             ),
+            child: Column(
+              children: [
+                _HoursTotals(totals, actual: s.ended! - s.started),
+                _HoursRow(
+                  'Overtime eligibility',
+                  policy.includes(s.kind) ? 'Eligible' : 'Ineligible',
+                  valueColor: policy.includes(s.kind)
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          if (batch == null) ...[
+            const SizedBox(height: 10),
+            Material(
+              color: colors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: isAllDayOt
+                      ? colors.primary.withValues(alpha: .42)
+                      : colors.outlineVariant,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('All-day OT date'),
+                  subtitle: Text(
+                    'Mark ${displayDate(data, calendarDate(s.day))} as a whole-day overtime date',
+                  ),
+                  value: isAllDayOt,
+                  onChanged: busy || togglingDayOt
+                      ? null
+                      : (v) => _toggleAllDayOt(s.day, v),
+                ),
+              ),
+            ),
+          ],
           if (totals.overtime > 0 ||
-              saved?.status != null && saved!.status != 'pending')
+              saved?.status != null && saved!.status != 'pending') ...[
+            const SizedBox(height: 10),
             selectField(
               'Overtime status',
               status.label,
@@ -865,13 +1105,28 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
                 ),
               ),
             ),
-          if (batch != null)
-            _HoursRow(
-              'Overtime batch',
-              data.batchName(batch.id),
-              onTap: () => panel(context, _OvertimeBatchSheet(data, batch.id)),
+          ],
+          if (batch != null) ...[
+            const SizedBox(height: 10),
+            Material(
+              color: colors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: _HoursRow(
+                  'Overtime batch',
+                  data.batchName(batch.id),
+                  onTap: () =>
+                      panel(context, _OvertimeBatchSheet(data, batch.id)),
+                ),
+              ),
             ),
-          const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 10),
           _MinutesField('Break (min)', breakInput, hint: 'Use policy'),
           const SizedBox(height: 8),
           _MinutesField('Adjustment (± min)', offset, signed: true),

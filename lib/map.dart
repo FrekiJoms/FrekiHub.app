@@ -30,9 +30,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
   Timer? locationExpiry;
   MapUserLocation? userLocation;
   bool locating = false, showUserLocation = true;
-  static const userColor = Color(0xFF008CBA);
-  static const clusterAmber = Color(0xFFD9822B);
-  static const routeBlue = Color(0xFF3B6EF6);
+  static const userColor = Color(0xFF0EA5E9);
+  static const clusterAmber = Color(0xFFF59E0B);
+  static const routeBlue = Color(0xFF3B82F6);
   late final cameraMotion = AnimationController(vsync: this);
   static const locationHint = PermissionHintSpec(
     title: 'Find yourself on the map',
@@ -174,10 +174,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
   String clusterSignature = '';
   List<List<MapRecord>> clusters = [];
   static const colors = <String, Color>{
-    'Sessions': Color(0xFF456FE8),
-    'Finance': Color(0xFF087C5A),
-    'Locations': Color(0xFFB77519),
-    'Other': Color(0xFF8650BD),
+    'Sessions': Color(0xFF3B82F6),
+    'Finance': Color(0xFF10B981),
+    'Locations': Color(0xFFF59E0B),
+    'Other': Color(0xFF8B5CF6),
   };
   static const icons = <String, IconData>{
     'Sessions': LucideIcons.clock3,
@@ -720,38 +720,42 @@ class _MapScreenState extends ConsumerState<MapScreen>
     bool? active,
     bool enabled = true,
     bool busy = false,
-  }) => IconButton(
-    tooltip: label,
-    isSelected: active,
-    onPressed: withFeedback(enabled ? action : null),
-    style: IconButton.styleFrom(
-      minimumSize: const Size(44, 44),
-      maximumSize: const Size(44, 44),
-      padding: EdgeInsets.zero,
-      shape: const CircleBorder(),
-      backgroundColor: Colors.transparent,
-      foregroundColor: active == true
-          ? Theme.of(context).colorScheme.onSurface
-          : null,
-    ),
-    icon: Container(
-      key: active == null ? null : const ValueKey('map-toggle-indicator'),
-      width: 38,
-      height: 38,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active == true
-            ? Theme.of(context).colorScheme.onSurface.withValues(alpha: .12)
-            : Colors.transparent,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: label,
+      isSelected: active,
+      onPressed: withFeedback(enabled ? action : null),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(44, 44),
+        maximumSize: const Size(44, 44),
+        padding: EdgeInsets.zero,
+        shape: const CircleBorder(),
+        backgroundColor: Colors.transparent,
+        foregroundColor: active == true ? scheme.primary : null,
       ),
-      child: SkeletonValue(
-        loading: busy,
-        semanticsLabel: 'Finding current location',
-        child: Icon(icon, size: 18),
+      icon: Container(
+        key: active == null ? null : const ValueKey('map-toggle-indicator'),
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: active == true
+              ? scheme.primary.withValues(alpha: .12)
+              : Colors.transparent,
+          border: active == true
+              ? Border.all(color: scheme.primary.withValues(alpha: .38))
+              : null,
+        ),
+        child: SkeletonValue(
+          loading: busy,
+          semanticsLabel: 'Finding current location',
+          child: Icon(icon, size: 18),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   void retry() {
     if (loadError != null) setState(watch);
@@ -926,7 +930,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: Color(0xFF1F8A5B),
+                                      color: Color(0xFF10B981),
                                       border: Border.fromBorderSide(
                                         BorderSide(
                                           color: Colors.white,
@@ -1126,7 +1130,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             ),
                             child: Chrome(
                               key: const ValueKey('map-date-pill'),
-                              borderRadius: 26,
+                              borderRadius: 20,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 5,
@@ -1174,7 +1178,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                               child: InkWell(
                                                 onTap: withFeedback(selectDate),
                                                 borderRadius:
-                                                    BorderRadius.circular(12),
+                                                    BorderRadius.circular(10),
                                                 child: AnimatedSwitcher(
                                                   duration: Motion.duration(
                                                     c,
@@ -1234,10 +1238,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     textAlign: TextAlign.center,
-                                                    style: const TextStyle(
+                                                    style: TextStyle(
                                                       fontSize: 13,
                                                       fontWeight:
-                                                          FontWeight.w600,
+                                                          FontWeight.w700,
+                                                      letterSpacing: -0.2,
+                                                      color: scheme.onSurface,
                                                     ),
                                                   ),
                                                 ),
@@ -1313,9 +1319,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                               softWrap: false,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
+                                              style: TextStyle(
+                                                fontFamily: 'Geist Mono',
+                                                fontSize: 10,
                                                 height: 1.35,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                                color: scheme.onSurfaceVariant,
                                               ),
                                             ),
                                           ),
@@ -1336,9 +1347,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     alignment: Alignment.topCenter,
                     child: Chrome(
                       key: const ValueKey('map-legends'),
-                      borderRadius: 24,
+                      borderRadius: 16,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
+                        horizontal: 5,
                         vertical: 4,
                       ),
                       child: ShaderMask(
@@ -1406,18 +1417,18 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       alignment: Alignment.topCenter,
                       child: Chrome(
                         key: const ValueKey('map-trace-pill'),
-                        borderRadius: 18,
+                        borderRadius: 14,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 4,
+                          vertical: 5,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
+                            Icon(
                               LucideIcons.route,
                               size: 13,
-                              color: routeBlue,
+                              color: scheme.primary,
                             ),
                             const SizedBox(width: 6),
                             Flexible(
@@ -1427,9 +1438,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                     : 'Route focused',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
+                                style: TextStyle(
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
+                                  color: scheme.onSurface,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
@@ -1440,7 +1455,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               child: Material(
                                 type: MaterialType.transparency,
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(10),
                                   onTap: withFeedback(clearTraceFocus),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -1483,7 +1498,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       children: [
                         Chrome(
                           key: const ValueKey('map-tools-rail'),
-                          borderRadius: 24,
+                          borderRadius: 16,
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -1493,7 +1508,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         const SizedBox(height: 10),
                         Chrome(
                           key: const ValueKey('map-zoom-rail'),
-                          borderRadius: 24,
+                          borderRadius: 16,
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -1506,9 +1521,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                 );
                               }, enabled: ready),
                               Container(
-                                width: 22,
+                                width: 24,
                                 height: 1,
-                                color: scheme.onSurface.withValues(alpha: .10),
+                                color: scheme.outlineVariant,
                               ),
                               control('Zoom out', LucideIcons.minus, () {
                                 cameraMotion.stop();
@@ -1552,7 +1567,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             Icon(
                               LucideIcons.listFilter,
                               size: 13,
-                              color: scheme.onSurfaceVariant,
+                              color: scheme.primary,
                             ),
                             const SizedBox(width: 6),
                             Flexible(
@@ -1562,7 +1577,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                   color: scheme.onSurface,
                                 ),
                               ),
@@ -1587,11 +1602,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: scheme.surface.withValues(alpha: dark ? .52 : .64),
+                      color: scheme.surface.withValues(alpha: dark ? .78 : .86),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: dark ? .10 : .42),
-                        width: 0.6,
+                        color: scheme.outlineVariant.withValues(
+                          alpha: dark ? .85 : .95,
+                        ),
                       ),
                     ),
                     child: Text(
@@ -1601,7 +1617,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       style: TextStyle(
                         fontSize: 9.5,
                         fontWeight: FontWeight.w500,
-                        color: scheme.onSurface.withValues(alpha: .72),
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -1646,6 +1662,7 @@ class _MapSegmentItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: Semantics(
@@ -1659,16 +1676,21 @@ class _MapSegmentItem extends StatelessWidget {
             type: MaterialType.transparency,
             child: InkWell(
               onTap: enabled ? onTap : null,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(11),
               child: AnimatedContainer(
                 duration: Motion.duration(context, 150),
                 curve: Motion.curve,
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(11),
                   color: selected
-                      ? scheme.onSurface.withValues(alpha: .08)
+                      ? color.withValues(alpha: dark ? .18 : .11)
                       : Colors.transparent,
+                  border: Border.all(
+                    color: selected
+                        ? color.withValues(alpha: dark ? .36 : .24)
+                        : Colors.transparent,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1694,6 +1716,36 @@ class _MapSegmentItem extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget _mapSheetBadge(
+  BuildContext context,
+  IconData icon, {
+  Color? color,
+  double size = 34,
+  double iconSize = 17,
+  double radius = 10,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final accented = color != null;
+  final tint = color ?? scheme.onSurfaceVariant;
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: accented
+          ? tint.withValues(alpha: dark ? .16 : .10)
+          : scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: accented
+            ? tint.withValues(alpha: dark ? .38 : .25)
+            : scheme.outlineVariant,
+      ),
+    ),
+    child: Icon(icon, size: iconSize, color: tint),
+  );
 }
 
 class _MapOptionsSheet extends StatefulWidget {
@@ -1731,78 +1783,128 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final hairline = Divider(
+      height: 1,
+      thickness: 1,
+      color: scheme.outlineVariant,
+    );
     return PanelContent(
-      header: const PanelHeading(
+      header: PanelHeading(
         title: 'Map options',
-        leading: Chrome(
-          borderRadius: 22,
-          padding: EdgeInsets.all(10),
-          child: Icon(LucideIcons.layers, size: 20),
+        leading: _mapSheetBadge(
+          context,
+          LucideIcons.layers,
+          color: scheme.primary,
+          size: 36,
+          iconSize: 18,
+          radius: 11,
         ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SwitchListTile(
-            title: const Text('Show chronological trace'),
-            subtitle: const Text('Connect recorded stops along routes'),
-            value: trace,
-            onChanged: (value) {
-              ActionFeedback.tap();
-              setState(() => trace = value);
-              widget.onTraceChanged(value);
-            },
+          Surface(
+            padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('Show chronological trace'),
+                  subtitle: const Text('Connect recorded stops along routes'),
+                  value: trace,
+                  onChanged: (value) {
+                    ActionFeedback.tap();
+                    setState(() => trace = value);
+                    widget.onTraceChanged(value);
+                  },
+                ),
+                hairline,
+                SwitchListTile(
+                  title: const Text('Muted map style'),
+                  subtitle: const Text(
+                    'Soften map contrast so routes and clusters stand out',
+                  ),
+                  value: mutedMap,
+                  onChanged: (value) {
+                    ActionFeedback.tap();
+                    setState(() => mutedMap = value);
+                    widget.onMutedChanged(value);
+                  },
+                ),
+              ],
+            ),
           ),
-          SwitchListTile(
-            title: const Text('Muted map style'),
-            subtitle: const Text(
-              'Soften map contrast so routes and clusters stand out',
+          const SizedBox(height: 12),
+          Surface(
+            padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(
+              children: [
+                if (widget.showJumpToToday) ...[
+                  ListTile(
+                    leading: _mapSheetBadge(
+                      context,
+                      LucideIcons.calendarCheck2,
+                      color: scheme.primary,
+                    ),
+                    title: const Text('Jump to today'),
+                    subtitle: const Text('Switch back to today’s day timeline'),
+                    trailing: Icon(
+                      LucideIcons.chevronRight,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onTap: withFeedback(() => Navigator.pop(context, 'today')),
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 66,
+                    color: scheme.outlineVariant,
+                  ),
+                ],
+                ListTile(
+                  leading: _mapSheetBadge(context, LucideIcons.listFilter),
+                  title: const Text('Timeline logs'),
+                  subtitle: Text(
+                    '${widget.locatedCount} located · ${widget.unlocatedCount} unlocated',
+                    style: const TextStyle(
+                      fontFamily: 'Geist Mono',
+                      fontSize: 12,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  trailing: Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  onTap: withFeedback(() => Navigator.pop(context, 'logs')),
+                ),
+                if (selectedCount > 0) ...[
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 66,
+                    color: scheme.outlineVariant,
+                  ),
+                  ListTile(
+                    leading: _mapSheetBadge(
+                      context,
+                      LucideIcons.xCircle,
+                      color: scheme.error,
+                    ),
+                    title: Text('Clear trace selection ($selectedCount)'),
+                    onTap: withFeedback(() {
+                      setState(() => selectedCount = 0);
+                      widget.onClearSelection();
+                    }),
+                  ),
+                ],
+              ],
             ),
-            value: mutedMap,
-            onChanged: (value) {
-              ActionFeedback.tap();
-              setState(() => mutedMap = value);
-              widget.onMutedChanged(value);
-            },
           ),
-          const Divider(height: 16),
-          if (widget.showJumpToToday)
-            ListTile(
-              leading: const Icon(LucideIcons.calendarCheck2),
-              title: const Text('Jump to today'),
-              subtitle: const Text('Switch back to today’s day timeline'),
-              trailing: Icon(
-                LucideIcons.chevronRight,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-              onTap: withFeedback(() => Navigator.pop(context, 'today')),
-            ),
-          ListTile(
-            leading: const Icon(LucideIcons.listFilter),
-            title: const Text('Timeline logs'),
-            subtitle: Text(
-              '${widget.locatedCount} located · ${widget.unlocatedCount} unlocated',
-            ),
-            trailing: Icon(
-              LucideIcons.chevronRight,
-              size: 18,
-              color: scheme.onSurfaceVariant,
-            ),
-            onTap: withFeedback(() => Navigator.pop(context, 'logs')),
-          ),
-          if (selectedCount > 0)
-            ListTile(
-              leading: Icon(
-                LucideIcons.xCircle,
-                color: scheme.onSurfaceVariant,
-              ),
-              title: Text('Clear trace selection ($selectedCount)'),
-              onTap: withFeedback(() {
-                setState(() => selectedCount = 0);
-                widget.onClearSelection();
-              }),
-            ),
         ],
       ),
     );
@@ -1823,6 +1925,7 @@ class _MapClusterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final countLabel = records.length > 99 ? '99+' : '${records.length}';
     return PanelContent(
       header: Padding(
@@ -1834,19 +1937,28 @@ class _MapClusterSheet extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    color: _MapScreenState.clusterAmber,
-                    shape: BoxShape.circle,
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _MapScreenState.clusterAmber.withValues(
+                      alpha: dark ? .18 : .12,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: _MapScreenState.clusterAmber.withValues(
+                        alpha: dark ? .48 : .36,
+                      ),
+                    ),
                   ),
                   alignment: Alignment.center,
                   child: Text(
                     countLabel,
                     style: const TextStyle(
-                      color: Colors.white,
+                      fontFamily: 'Geist Mono',
+                      color: _MapScreenState.clusterAmber,
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -1864,12 +1976,19 @@ class _MapClusterSheet extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           color: scheme.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
                   ),
                 ),
                 TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: scheme.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                   onPressed: withFeedback(() {
                     Navigator.pop(context);
                     onZoomToCluster();
@@ -1887,8 +2006,9 @@ class _MapClusterSheet extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 11.5,
+                      letterSpacing: 0.4,
+                      fontWeight: FontWeight.w700,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -1921,14 +2041,15 @@ class _MapClusterSheet extends StatelessWidget {
           final isTraced = selected.contains(record.id);
           return Surface(
             padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(14),
             child: ListTile(
-              leading: Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: catColor,
-                  shape: BoxShape.circle,
-                ),
+              leading: _mapSheetBadge(
+                context,
+                _MapScreenState.icons[record.category] ?? LucideIcons.mapPin,
+                color: catColor,
+                size: 32,
+                iconSize: 15,
+                radius: 9,
               ),
               title: Text(
                 record.title,
@@ -1940,6 +2061,9 @@ class _MapClusterSheet extends StatelessWidget {
                 '${kind != null && kind.isNotEmpty ? ' · ($kind)' : ' · ${record.category}'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1950,7 +2074,7 @@ class _MapClusterSheet extends StatelessWidget {
                       child: Icon(
                         LucideIcons.route,
                         size: 14,
-                        color: _MapScreenState.routeBlue,
+                        color: scheme.primary,
                       ),
                     ),
                   Icon(
@@ -2001,18 +2125,13 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
     return PanelContent(
       header: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: catColor.withValues(alpha: .15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              _MapScreenState.icons[record.category],
-              size: 18,
-              color: catColor,
-            ),
+          _mapSheetBadge(
+            context,
+            _MapScreenState.icons[record.category] ?? LucideIcons.mapPin,
+            color: catColor,
+            size: 38,
+            iconSize: 18,
+            radius: 11,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2029,8 +2148,10 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
                 Text(
                   '${DateFormat('d MMM yyyy · HH:mm').format(record.time)} · ($categoryTag)',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontFamily: 'Geist Mono',
+                    fontSize: 11.5,
                     color: scheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
@@ -2064,17 +2185,21 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Surface(
+            padding: const EdgeInsets.all(16),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   record.location,
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 8),
+                Divider(height: 20, thickness: 1, color: scheme.outlineVariant),
                 SelectableText(
                   logDetails(record.row),
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(height: 1.55, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -2110,23 +2235,19 @@ class _MapRouteSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final span =
         '${DateFormat('d MMM · HH:mm').format(route.start)} – ${DateFormat('HH:mm').format(route.end)}';
     return PanelContent(
       header: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: _MapScreenState.routeBlue.withValues(alpha: .15),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              LucideIcons.route,
-              size: 18,
-              color: _MapScreenState.routeBlue,
-            ),
+          _mapSheetBadge(
+            context,
+            LucideIcons.route,
+            color: scheme.primary,
+            size: 38,
+            iconSize: 18,
+            radius: 11,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2140,14 +2261,22 @@ class _MapRouteSheet extends StatelessWidget {
                 Text(
                   '${route.records.length} stops · $span',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontFamily: 'Geist Mono',
+                    fontSize: 11.5,
                     color: scheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ],
             ),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             onPressed: withFeedback(
               () => Navigator.pop(context, 'trace_route'),
             ),
@@ -2165,20 +2294,26 @@ class _MapRouteSheet extends StatelessWidget {
           final catColor = _MapScreenState.colors[record.category]!;
           return Surface(
             padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(14),
             child: ListTile(
               leading: Container(
-                width: 24,
-                height: 24,
+                width: 28,
+                height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: catColor.withValues(alpha: .16),
-                  shape: BoxShape.circle,
+                  color: catColor.withValues(alpha: dark ? .18 : .12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: catColor.withValues(alpha: dark ? .40 : .28),
+                  ),
                 ),
                 child: Text(
                   '${index + 1}',
                   style: TextStyle(
+                    fontFamily: 'Geist Mono',
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: catColor,
                   ),
                 ),
@@ -2192,6 +2327,9 @@ class _MapRouteSheet extends StatelessWidget {
                 '${DateFormat('HH:mm').format(record.time)} · ${record.location}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
               trailing: Icon(
                 LucideIcons.chevronRight,
@@ -2292,16 +2430,25 @@ class _MapLogSheetState extends State<_MapLogSheet> {
                   child: Text(
                     '${selected.length} selected',
                     textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontFamily: 'Geist Mono',
+                      fontSize: 12,
+                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               'Only located logs can be selected or traced. Other saved logs remain listed below.',
-              style: TextStyle(fontSize: 12),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(c).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -2462,6 +2609,72 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
   @override
   Widget build(BuildContext context) {
     final valid = draft.until.isAfter(draft.from);
+    final scheme = Theme.of(context).colorScheme;
+    final hairline = Divider(
+      height: 1,
+      thickness: 1,
+      color: scheme.outlineVariant,
+    );
+
+    Widget rangeCell({
+      required String label,
+      required String value,
+      required IconData icon,
+      required VoidCallback onTap,
+      bool accent = false,
+    }) => Expanded(
+      child: InkWell(
+        onTap: withFeedback(onTap),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              _mapSheetBadge(
+                context,
+                icon,
+                color: accent ? scheme.primary : null,
+                size: 30,
+                iconSize: 15,
+                radius: 8,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Geist Mono',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return PanelContent(
       header: const PanelHeading(title: 'Custom timeline'),
       footer: PanelActions(
@@ -2478,45 +2691,99 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListTile(
-            title: const Text('From date'),
-            subtitle: Text(DateFormat.yMMMd().format(from)),
-            trailing: const Icon(LucideIcons.calendar),
-            onTap: withFeedback(() => pickDate(true)),
-          ),
-          ListTile(
-            title: const Text('Through date'),
-            subtitle: Text(DateFormat.yMMMd().format(through)),
-            trailing: const Icon(LucideIcons.calendar),
-            onTap: withFeedback(() => pickDate(false)),
-          ),
-          SwitchListTile(
-            title: const Text('Set a time range'),
-            subtitle: const Text(
-              'Choose the start and end times within these dates',
+          Surface(
+            padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      rangeCell(
+                        label: 'From date',
+                        value: DateFormat.yMMMd().format(from),
+                        icon: LucideIcons.calendar,
+                        accent: true,
+                        onTap: () => pickDate(true),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: scheme.outlineVariant,
+                      ),
+                      rangeCell(
+                        label: 'Through date',
+                        value: DateFormat.yMMMd().format(through),
+                        icon: LucideIcons.calendar,
+                        onTap: () => pickDate(false),
+                      ),
+                    ],
+                  ),
+                ),
+                hairline,
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                  title: const Text('Set a time range'),
+                  subtitle: const Text(
+                    'Choose the start and end times within these dates',
+                  ),
+                  value: timed,
+                  onChanged: (value) {
+                    ActionFeedback.tap();
+                    setState(() => timed = value);
+                  },
+                ),
+                if (timed) ...[
+                  hairline,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        rangeCell(
+                          label: 'Start time',
+                          value: startTime.format(context),
+                          icon: LucideIcons.clock3,
+                          accent: true,
+                          onTap: () => pickTime(true),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: scheme.outlineVariant,
+                        ),
+                        rangeCell(
+                          label: 'End time',
+                          value: endTime.format(context),
+                          icon: LucideIcons.clock3,
+                          onTap: () => pickTime(false),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-            value: timed,
-            onChanged: (value) {
-              ActionFeedback.tap();
-              setState(() => timed = value);
-            },
           ),
-          if (timed) ...[
-            ListTile(
-              title: const Text('Start time'),
-              subtitle: Text(startTime.format(context)),
-              trailing: const Icon(LucideIcons.clock3),
-              onTap: withFeedback(() => pickTime(true)),
+          if (!valid)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, left: 4),
+              child: Text(
+                'Choose an end after the start.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.error,
+                ),
+              ),
             ),
-            ListTile(
-              title: const Text('End time'),
-              subtitle: Text(endTime.format(context)),
-              trailing: const Icon(LucideIcons.clock3),
-              onTap: withFeedback(() => pickTime(false)),
-            ),
-          ],
-          if (!valid) const Text('Choose an end after the start.'),
         ],
       ),
     );
