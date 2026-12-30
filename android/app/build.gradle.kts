@@ -35,6 +35,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "FrekiHub"
     }
 
     signingConfigs {
@@ -46,6 +47,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Side-by-side debug install so hot-reload testing never collides with the release-signed app.
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "FrekiHub Debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
         }

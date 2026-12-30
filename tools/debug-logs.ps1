@@ -17,8 +17,11 @@ if (-not $DeviceId) {
     $DeviceId = $devices[0]
 }
 
-$frekiPid = (& $adb -s $DeviceId shell pidof com.frekihub.freki_hub | Out-String).Trim()
-if (-not $frekiPid) { throw 'Open FrekiHub on the device, then run this command again.' }
+$frekiPid = (& $adb -s $DeviceId shell pidof com.frekihub.freki_hub.debug | Out-String).Trim()
+if (-not $frekiPid) {
+    $frekiPid = (& $adb -s $DeviceId shell pidof com.frekihub.freki_hub | Out-String).Trim()
+}
+if (-not $frekiPid) { throw 'Open FrekiHub (or FrekiHub Debug) on the device, then run this command again.' }
 $frekiPid = $frekiPid.Split(' ')[0]
 $logDirectory = Join-Path (Split-Path $PSScriptRoot -Parent) '.tmp/logs'
 New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null

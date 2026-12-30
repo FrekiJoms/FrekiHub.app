@@ -80,17 +80,30 @@ class _WheelPickerSheetState extends State<_WheelPickerSheet> {
         ? [target.hour, target.minute, target.hour >= 12 ? 1 : 0]
         : [target.month - 1, target.day - 1, target.year];
     final duration = Motion.duration(context, 450);
-    await Future.wait([
-      for (var i = 0; i < controllers.length; i++)
-        if (controllers[i].hasClients)
-          duration == Duration.zero
-              ? Future<void>.sync(() => controllers[i].jumpToItem(positions[i]))
-              : controllers[i].animateToItem(
-                  positions[i],
-                  duration: duration,
-                  curve: Motion.curve,
-                ),
-    ]);
+    Future<void> moveController(int index) {
+      final controller = controllers[index];
+      if (!controller.hasClients) return Future<void>.value();
+      if (duration == Duration.zero) {
+        controller.jumpToItem(positions[index]);
+        return Future<void>.value();
+      }
+      return controller.animateToItem(
+        positions[index],
+        duration: duration,
+        curve: Motion.curve,
+      );
+    }
+
+    if (widget.timeOnly) {
+      // CupertinoDatePicker adjusts its AM/PM wheel when the hour crosses
+      // noon. Finish that adjustment before applying our final AM/PM target.
+      await Future.wait([moveController(0), moveController(1)]);
+      await moveController(2);
+    } else {
+      await Future.wait([
+        for (var i = 0; i < controllers.length; i++) moveController(i),
+      ]);
+    }
     if (!mounted) return;
     setState(() {
       value = target;

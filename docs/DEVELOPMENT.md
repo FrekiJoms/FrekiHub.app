@@ -123,7 +123,7 @@ For the observed Java loopback/temp failure, set `JAVA_HOME` to the installed JD
 
 Only build/install when the user asks or connects a device for that purpose. Check actual connection with `flutter devices`/`adb devices`; USB-debugging intent alone is not proof of a connected authorized phone. Do not install an emulator or work on iOS unless requested.
 
-For an authorized development reinstall, use `installDebug` from the Gradle wrapper. It builds the necessary local debug APK and installs it on the connected phone; it does not publish or upload the app. Reuse incremental outputs and preserve app data. Avoid separate release/store packaging, clean builds or uninstalling unless explicitly requested.
+For an authorized development reinstall, use `installDebug` from the Gradle wrapper. Debug builds use `applicationIdSuffix = ".debug"` (`com.frekihub.freki_hub.debug`, labelled **FrekiHub Debug**) so they install side-by-side alongside the release-signed **FrekiHub** app (`com.frekihub.freki_hub`) without colliding with release signatures or touching release app data. It builds the necessary local debug APK and installs it on the connected phone; it does not publish or upload the app. Reuse incremental outputs and preserve app data. Avoid separate release/store packaging, clean builds or uninstalling unless explicitly requested. On Windows, `.vscode/settings.json` sets `"kotlin.languageServer.enabled": false` to stop the VS Code `fwcd.kotlin` language server from locking `build/app/intermediates/.../R.jar` during `:app:generateDebugRFile`.
 
 ```powershell
 adb devices
