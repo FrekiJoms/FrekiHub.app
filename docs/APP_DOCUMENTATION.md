@@ -67,6 +67,14 @@ Sessions uses a compact five-section layout inside a single continuous `CustomSc
 
 Contextual selection activates either by long-pressing any record row or from the toolbar `...` menu, revealing an inline selection bar for selecting visible records and confirming bulk deletion; deleted IDs and invalid filter values are pruned. On wide screens or when switched to Table view, Sessions displays the six-column horizontally scrollable table with remembered widths, adjacent-column resizing, and double-tap width reset. Date & time preferences continue to update session formatting via the shared drawer (`clockFormat` 12/24-hour switcher and `dateFormat` choices).
 
+### Work hours and overtime
+
+**Sessions → Hours** opens the working-hours policy and overtime batches. Defaults are eight hours per day, a 4 PM cutoff and a one-hour break for Work and OJT. The policy also controls eligibility, cutoff versus daily overtime, grace, minimum overtime and rounding. **Session details → Work hours** shows actual, regular, overtime and credited hours and lets you set a break override, signed adjustment and individual status.
+
+Select sessions and tap **Review hours** to see a combined total. The calculation counts shared timestamps once and keeps each record intact. Groups of unbatched overtime sessions can become a batch with its own Pending, Submitted, Filed or Received status. Session edits recalculate batch hours using the batch’s saved policy.
+
+Choosing **Received** opens the Finance income form with the batch, overtime hours and an editable `OT PAY` note. Enter the actual amount, date, category and wallet, then tap **Add as income**. Dismissing leaves the batch Received and lets you return later. The batch links to the saved income and accepts one payment.
+
 ## Finance
 
 Finance shows selected-month income, expenses, savings, net, safe-to-spend, elapsed-month progress, a shared savings goal, category charts, planner rules and a combined history timeline. All totals and finance projections use the selected display currency. Existing records keep their own currency; selecting a currency does not convert values. Compact **Plan**, **Analytics**, and **Savings** pill buttons below the per-month balance card open bottom sheets for planner rules, category analytics, and the savings goal/breakdown. The **History** timeline uses compact sortable rows in a single card, can be expanded or minimized from its heading, remembers its sort order/direction, and marks planned items with a blue dot while coloring amounts by type (income/savings in green, expenses in red). History expand/minimize and sort preferences persist locally.

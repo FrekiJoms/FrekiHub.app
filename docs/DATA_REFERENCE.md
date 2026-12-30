@@ -93,6 +93,14 @@ The exact saved keys are visible in `pref` call sites. These are the important f
 
 Map context includes `map.total_count` for all logs in its selected timeline and `map.unlocated_count` for logs lacking usable coordinates. They are numeric catalog fields with completion hints and zero defaults before viewing Map. `map.visible_count` retains its narrower meaning: located records passing both timeline and category filters. Unlocated logs remain readable in Timeline logs but cannot be selected or traced; no coordinates are invented or stale samples rehabilitated.
 
+## Work hours and overtime
+
+Schema version 4 adds `session_hours` and `overtime_batches`. Session hours store break overrides, minute adjustments, individual status and an optional batch reference keyed to the original session. Deleting a session removes its hours row. Dissolving an unpaid batch clears its membership and preserves individual status and edits. The centralized policy is saved as JSON in `workHoursPolicy` and copied into a batch on creation. The backup envelope includes optional `sessionHours` and `overtimeBatches` arrays. Version 1 backups without them restore with empty work metadata.
+
+The ledger splits completed epoch intervals at local midnight and the configured cutoff. Overlaps credit the earliest start, with session ID breaking ties. A selection’s actual time is the union of its own recorded intervals, and its credits use the full workday for classification. The default break applies once per local day against eligible pre-cutoff time. Explicit overrides replace that session’s automatic break and reduce the remaining daily default by the amount they actually deduct. Positive adjustments credit the last uncovered slice and negative adjustments deduct from the end. Grace extends the cutoff and daily allowance. When both overtime rules are selected, a minute qualifying under either counts once. The minimum threshold applies per day. Optional rounding normalizes daily credited and overtime totals to the nearest increment. Start and end instants are unchanged.
+
+Finance uses `entries.occurrence = overtime:<batchId>` and records the batch’s payment flag in the same transaction as the income. The flag survives status changes and deletion of the entry to prevent a second payment. The saved amount remains user-entered even when session edits recalculate hours.
+
 ## Native event contract and reconciliation
 
 An event has `id`, `time`, `action`, human-readable `title`, optional `location` and action-specific metadata. Android persists events in segmented runtime SharedPreferences until Flutter acknowledges their committed IDs; see [Android runtime](ANDROID_RUNTIME.md). New events must be replay-safe; native emission can precede a Flutter commit by hours or days.

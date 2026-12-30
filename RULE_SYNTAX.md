@@ -185,6 +185,19 @@ Expense actions use the existing deduplicated transaction import and saved-trans
 
 Deleting a log from its expanded Activity logs or Map timeline row refreshes the existing typed `activity_logs.count`, `activity_logs.last.action` and `activity_logs.last.title` fields after commit. Empty history yields count zero and empty latest strings. Deleted-ID replay markers are internal and excluded from generic settings snapshots/completion. This UI feature adds no rule target or deletion command; existing field validation and completion types are unchanged.
 
+## Work hours observations
+
+These numeric `data.get` fields are available in completion and require numeric comparison operands. Android reads the latest Flutter snapshot.
+
+| Field | Meaning |
+| --- | --- |
+| `session.credited_seconds` | Credited time from completed eligible sessions under the current policy |
+| `session.overtime_seconds` | Overtime from completed eligible sessions under the current policy |
+| `session.overtime_batch_count` | Number of saved overtime batches |
+| `session.overtime_received_count` | Number of batches marked Received, including batches awaiting an income entry |
+
+`data.get("settings.workHoursPolicy")` reads the saved policy JSON string when a policy has been saved. For example, `target == app { if (data.get("session.overtime_received_count") > 0) { app.toast("Review overtime batches"); } }`. Existing target, action and schedule limits apply.
+
 ## Runtime diagnostics — 2026-10-06
 
 Completion and type validation include these `data.get` fields on existing targets:

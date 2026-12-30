@@ -1878,6 +1878,750 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   }
 }
 
+class $OvertimeBatchesTable extends OvertimeBatches
+    with TableInfo<$OvertimeBatchesTable, OvertimeBatch> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OvertimeBatchesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdMeta = const VerificationMeta(
+    'created',
+  );
+  @override
+  late final GeneratedColumn<int> created = GeneratedColumn<int>(
+    'created',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _policyMeta = const VerificationMeta('policy');
+  @override
+  late final GeneratedColumn<String> policy = GeneratedColumn<String>(
+    'policy',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paymentRecordedMeta = const VerificationMeta(
+    'paymentRecorded',
+  );
+  @override
+  late final GeneratedColumn<bool> paymentRecorded = GeneratedColumn<bool>(
+    'payment_recorded',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("payment_recorded" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    created,
+    status,
+    policy,
+    paymentRecorded,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'overtime_batches';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OvertimeBatch> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('created')) {
+      context.handle(
+        _createdMeta,
+        created.isAcceptableOrUnknown(data['created']!, _createdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('policy')) {
+      context.handle(
+        _policyMeta,
+        policy.isAcceptableOrUnknown(data['policy']!, _policyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_policyMeta);
+    }
+    if (data.containsKey('payment_recorded')) {
+      context.handle(
+        _paymentRecordedMeta,
+        paymentRecorded.isAcceptableOrUnknown(
+          data['payment_recorded']!,
+          _paymentRecordedMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OvertimeBatch map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OvertimeBatch(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      created: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      policy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}policy'],
+      )!,
+      paymentRecorded: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}payment_recorded'],
+      )!,
+    );
+  }
+
+  @override
+  $OvertimeBatchesTable createAlias(String alias) {
+    return $OvertimeBatchesTable(attachedDatabase, alias);
+  }
+}
+
+class OvertimeBatch extends DataClass implements Insertable<OvertimeBatch> {
+  final String id;
+  final int created;
+  final String status;
+  final String policy;
+  final bool paymentRecorded;
+  const OvertimeBatch({
+    required this.id,
+    required this.created,
+    required this.status,
+    required this.policy,
+    required this.paymentRecorded,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['created'] = Variable<int>(created);
+    map['status'] = Variable<String>(status);
+    map['policy'] = Variable<String>(policy);
+    map['payment_recorded'] = Variable<bool>(paymentRecorded);
+    return map;
+  }
+
+  OvertimeBatchesCompanion toCompanion(bool nullToAbsent) {
+    return OvertimeBatchesCompanion(
+      id: Value(id),
+      created: Value(created),
+      status: Value(status),
+      policy: Value(policy),
+      paymentRecorded: Value(paymentRecorded),
+    );
+  }
+
+  factory OvertimeBatch.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OvertimeBatch(
+      id: serializer.fromJson<String>(json['id']),
+      created: serializer.fromJson<int>(json['created']),
+      status: serializer.fromJson<String>(json['status']),
+      policy: serializer.fromJson<String>(json['policy']),
+      paymentRecorded: serializer.fromJson<bool>(json['paymentRecorded']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'created': serializer.toJson<int>(created),
+      'status': serializer.toJson<String>(status),
+      'policy': serializer.toJson<String>(policy),
+      'paymentRecorded': serializer.toJson<bool>(paymentRecorded),
+    };
+  }
+
+  OvertimeBatch copyWith({
+    String? id,
+    int? created,
+    String? status,
+    String? policy,
+    bool? paymentRecorded,
+  }) => OvertimeBatch(
+    id: id ?? this.id,
+    created: created ?? this.created,
+    status: status ?? this.status,
+    policy: policy ?? this.policy,
+    paymentRecorded: paymentRecorded ?? this.paymentRecorded,
+  );
+  OvertimeBatch copyWithCompanion(OvertimeBatchesCompanion data) {
+    return OvertimeBatch(
+      id: data.id.present ? data.id.value : this.id,
+      created: data.created.present ? data.created.value : this.created,
+      status: data.status.present ? data.status.value : this.status,
+      policy: data.policy.present ? data.policy.value : this.policy,
+      paymentRecorded: data.paymentRecorded.present
+          ? data.paymentRecorded.value
+          : this.paymentRecorded,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OvertimeBatch(')
+          ..write('id: $id, ')
+          ..write('created: $created, ')
+          ..write('status: $status, ')
+          ..write('policy: $policy, ')
+          ..write('paymentRecorded: $paymentRecorded')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, created, status, policy, paymentRecorded);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OvertimeBatch &&
+          other.id == this.id &&
+          other.created == this.created &&
+          other.status == this.status &&
+          other.policy == this.policy &&
+          other.paymentRecorded == this.paymentRecorded);
+}
+
+class OvertimeBatchesCompanion extends UpdateCompanion<OvertimeBatch> {
+  final Value<String> id;
+  final Value<int> created;
+  final Value<String> status;
+  final Value<String> policy;
+  final Value<bool> paymentRecorded;
+  final Value<int> rowid;
+  const OvertimeBatchesCompanion({
+    this.id = const Value.absent(),
+    this.created = const Value.absent(),
+    this.status = const Value.absent(),
+    this.policy = const Value.absent(),
+    this.paymentRecorded = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OvertimeBatchesCompanion.insert({
+    required String id,
+    required int created,
+    required String status,
+    required String policy,
+    this.paymentRecorded = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       created = Value(created),
+       status = Value(status),
+       policy = Value(policy);
+  static Insertable<OvertimeBatch> custom({
+    Expression<String>? id,
+    Expression<int>? created,
+    Expression<String>? status,
+    Expression<String>? policy,
+    Expression<bool>? paymentRecorded,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (created != null) 'created': created,
+      if (status != null) 'status': status,
+      if (policy != null) 'policy': policy,
+      if (paymentRecorded != null) 'payment_recorded': paymentRecorded,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OvertimeBatchesCompanion copyWith({
+    Value<String>? id,
+    Value<int>? created,
+    Value<String>? status,
+    Value<String>? policy,
+    Value<bool>? paymentRecorded,
+    Value<int>? rowid,
+  }) {
+    return OvertimeBatchesCompanion(
+      id: id ?? this.id,
+      created: created ?? this.created,
+      status: status ?? this.status,
+      policy: policy ?? this.policy,
+      paymentRecorded: paymentRecorded ?? this.paymentRecorded,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (created.present) {
+      map['created'] = Variable<int>(created.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (policy.present) {
+      map['policy'] = Variable<String>(policy.value);
+    }
+    if (paymentRecorded.present) {
+      map['payment_recorded'] = Variable<bool>(paymentRecorded.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OvertimeBatchesCompanion(')
+          ..write('id: $id, ')
+          ..write('created: $created, ')
+          ..write('status: $status, ')
+          ..write('policy: $policy, ')
+          ..write('paymentRecorded: $paymentRecorded, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SessionHoursTable extends SessionHours
+    with TableInfo<$SessionHoursTable, SessionHour> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionHoursTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES sessions (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _breakMinutesMeta = const VerificationMeta(
+    'breakMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> breakMinutes = GeneratedColumn<int>(
+    'break_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _adjustmentMinutesMeta = const VerificationMeta(
+    'adjustmentMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> adjustmentMinutes = GeneratedColumn<int>(
+    'adjustment_minutes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _batchIdMeta = const VerificationMeta(
+    'batchId',
+  );
+  @override
+  late final GeneratedColumn<String> batchId = GeneratedColumn<String>(
+    'batch_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES overtime_batches (id) ON DELETE SET NULL',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    breakMinutes,
+    adjustmentMinutes,
+    status,
+    batchId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_hours';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionHour> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('break_minutes')) {
+      context.handle(
+        _breakMinutesMeta,
+        breakMinutes.isAcceptableOrUnknown(
+          data['break_minutes']!,
+          _breakMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('adjustment_minutes')) {
+      context.handle(
+        _adjustmentMinutesMeta,
+        adjustmentMinutes.isAcceptableOrUnknown(
+          data['adjustment_minutes']!,
+          _adjustmentMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('batch_id')) {
+      context.handle(
+        _batchIdMeta,
+        batchId.isAcceptableOrUnknown(data['batch_id']!, _batchIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  SessionHour map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionHour(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      breakMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}break_minutes'],
+      ),
+      adjustmentMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}adjustment_minutes'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      batchId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}batch_id'],
+      ),
+    );
+  }
+
+  @override
+  $SessionHoursTable createAlias(String alias) {
+    return $SessionHoursTable(attachedDatabase, alias);
+  }
+}
+
+class SessionHour extends DataClass implements Insertable<SessionHour> {
+  final String sessionId;
+  final int? breakMinutes;
+  final int adjustmentMinutes;
+  final String status;
+  final String? batchId;
+  const SessionHour({
+    required this.sessionId,
+    this.breakMinutes,
+    required this.adjustmentMinutes,
+    required this.status,
+    this.batchId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    if (!nullToAbsent || breakMinutes != null) {
+      map['break_minutes'] = Variable<int>(breakMinutes);
+    }
+    map['adjustment_minutes'] = Variable<int>(adjustmentMinutes);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || batchId != null) {
+      map['batch_id'] = Variable<String>(batchId);
+    }
+    return map;
+  }
+
+  SessionHoursCompanion toCompanion(bool nullToAbsent) {
+    return SessionHoursCompanion(
+      sessionId: Value(sessionId),
+      breakMinutes: breakMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(breakMinutes),
+      adjustmentMinutes: Value(adjustmentMinutes),
+      status: Value(status),
+      batchId: batchId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(batchId),
+    );
+  }
+
+  factory SessionHour.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionHour(
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      breakMinutes: serializer.fromJson<int?>(json['breakMinutes']),
+      adjustmentMinutes: serializer.fromJson<int>(json['adjustmentMinutes']),
+      status: serializer.fromJson<String>(json['status']),
+      batchId: serializer.fromJson<String?>(json['batchId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'sessionId': serializer.toJson<String>(sessionId),
+      'breakMinutes': serializer.toJson<int?>(breakMinutes),
+      'adjustmentMinutes': serializer.toJson<int>(adjustmentMinutes),
+      'status': serializer.toJson<String>(status),
+      'batchId': serializer.toJson<String?>(batchId),
+    };
+  }
+
+  SessionHour copyWith({
+    String? sessionId,
+    Value<int?> breakMinutes = const Value.absent(),
+    int? adjustmentMinutes,
+    String? status,
+    Value<String?> batchId = const Value.absent(),
+  }) => SessionHour(
+    sessionId: sessionId ?? this.sessionId,
+    breakMinutes: breakMinutes.present ? breakMinutes.value : this.breakMinutes,
+    adjustmentMinutes: adjustmentMinutes ?? this.adjustmentMinutes,
+    status: status ?? this.status,
+    batchId: batchId.present ? batchId.value : this.batchId,
+  );
+  SessionHour copyWithCompanion(SessionHoursCompanion data) {
+    return SessionHour(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      breakMinutes: data.breakMinutes.present
+          ? data.breakMinutes.value
+          : this.breakMinutes,
+      adjustmentMinutes: data.adjustmentMinutes.present
+          ? data.adjustmentMinutes.value
+          : this.adjustmentMinutes,
+      status: data.status.present ? data.status.value : this.status,
+      batchId: data.batchId.present ? data.batchId.value : this.batchId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionHour(')
+          ..write('sessionId: $sessionId, ')
+          ..write('breakMinutes: $breakMinutes, ')
+          ..write('adjustmentMinutes: $adjustmentMinutes, ')
+          ..write('status: $status, ')
+          ..write('batchId: $batchId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(sessionId, breakMinutes, adjustmentMinutes, status, batchId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionHour &&
+          other.sessionId == this.sessionId &&
+          other.breakMinutes == this.breakMinutes &&
+          other.adjustmentMinutes == this.adjustmentMinutes &&
+          other.status == this.status &&
+          other.batchId == this.batchId);
+}
+
+class SessionHoursCompanion extends UpdateCompanion<SessionHour> {
+  final Value<String> sessionId;
+  final Value<int?> breakMinutes;
+  final Value<int> adjustmentMinutes;
+  final Value<String> status;
+  final Value<String?> batchId;
+  final Value<int> rowid;
+  const SessionHoursCompanion({
+    this.sessionId = const Value.absent(),
+    this.breakMinutes = const Value.absent(),
+    this.adjustmentMinutes = const Value.absent(),
+    this.status = const Value.absent(),
+    this.batchId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SessionHoursCompanion.insert({
+    required String sessionId,
+    this.breakMinutes = const Value.absent(),
+    this.adjustmentMinutes = const Value.absent(),
+    this.status = const Value.absent(),
+    this.batchId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId);
+  static Insertable<SessionHour> custom({
+    Expression<String>? sessionId,
+    Expression<int>? breakMinutes,
+    Expression<int>? adjustmentMinutes,
+    Expression<String>? status,
+    Expression<String>? batchId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (breakMinutes != null) 'break_minutes': breakMinutes,
+      if (adjustmentMinutes != null) 'adjustment_minutes': adjustmentMinutes,
+      if (status != null) 'status': status,
+      if (batchId != null) 'batch_id': batchId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SessionHoursCompanion copyWith({
+    Value<String>? sessionId,
+    Value<int?>? breakMinutes,
+    Value<int>? adjustmentMinutes,
+    Value<String>? status,
+    Value<String?>? batchId,
+    Value<int>? rowid,
+  }) {
+    return SessionHoursCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      breakMinutes: breakMinutes ?? this.breakMinutes,
+      adjustmentMinutes: adjustmentMinutes ?? this.adjustmentMinutes,
+      status: status ?? this.status,
+      batchId: batchId ?? this.batchId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (breakMinutes.present) {
+      map['break_minutes'] = Variable<int>(breakMinutes.value);
+    }
+    if (adjustmentMinutes.present) {
+      map['adjustment_minutes'] = Variable<int>(adjustmentMinutes.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (batchId.present) {
+      map['batch_id'] = Variable<String>(batchId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionHoursCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('breakMinutes: $breakMinutes, ')
+          ..write('adjustmentMinutes: $adjustmentMinutes, ')
+          ..write('status: $status, ')
+          ..write('batchId: $batchId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1885,6 +2629,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EntriesTable entries = $EntriesTable(this);
   late final $RulesTable rules = $RulesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
+  late final $OvertimeBatchesTable overtimeBatches = $OvertimeBatchesTable(
+    this,
+  );
+  late final $SessionHoursTable sessionHours = $SessionHoursTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1894,7 +2642,26 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     entries,
     rules,
     preferences,
+    overtimeBatches,
+    sessionHours,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_hours', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'overtime_batches',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_hours', kind: UpdateKind.update)],
+    ),
+  ]);
 }
 
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -1915,6 +2682,29 @@ typedef $$SessionsTableUpdateCompanionBuilder = SessionsCompanion Function({
   Value<String> note,
   Value<int> rowid,
 });
+
+final class $$SessionsTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionsTable, Session> {
+  $$SessionsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$SessionHoursTable, List<SessionHour>>
+  _sessionHoursRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionHours,
+    aliasName: 'sessions__id__session_hours__session_id',
+  );
+
+  $$SessionHoursTableProcessedTableManager get sessionHoursRefs {
+    final manager = $$SessionHoursTableTableManager(
+      $_db,
+      $_db.sessionHours,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionHoursRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
 
 class $$SessionsTableFilterComposer
     extends Composer<_$AppDatabase, $SessionsTable> {
@@ -1954,6 +2744,31 @@ class $$SessionsTableFilterComposer
     column: $table.note,
     builder: (column) => ColumnFilters(column),
   );
+
+  Expression<bool> sessionHoursRefs(
+    Expression<bool> Function($$SessionHoursTableFilterComposer f) f,
+  ) {
+    final $$SessionHoursTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionHours,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionHoursTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionHours,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionsTableOrderingComposer
@@ -2022,6 +2837,31 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  Expression<T> sessionHoursRefs<T extends Object>(
+    Expression<T> Function($$SessionHoursTableAnnotationComposer a) f,
+  ) {
+    final $$SessionHoursTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionHours,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionHoursTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionHours,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SessionsTableTableManager
@@ -2035,9 +2875,9 @@ class $$SessionsTableTableManager
           $$SessionsTableAnnotationComposer,
           $$SessionsTableCreateCompanionBuilder,
           $$SessionsTableUpdateCompanionBuilder,
-          (Session, BaseReferences<_$AppDatabase, $SessionsTable, Session>),
+          (Session, $$SessionsTableReferences),
           Session,
-          PrefetchHooks Function()
+          PrefetchHooks Function({bool sessionHoursRefs})
         > {
   $$SessionsTableTableManager(_$AppDatabase db, $SessionsTable table)
     : super(
@@ -2090,15 +2930,39 @@ class $$SessionsTableTableManager
               .map(
                 (e) => (
                   e.readTable<$SessionsTable, Session>(table),
-                  BaseReferences<_$AppDatabase, $SessionsTable, Session>(
-                    db,
-                    table,
-                    e,
-                  ),
+                  $$SessionsTableReferences(db, table, e),
                 ),
               )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({sessionHoursRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (sessionHoursRefs) db.sessionHours],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (sessionHoursRefs)
+                    await $_getPrefetchedData<
+                      Session,
+                      $SessionsTable,
+                      SessionHour
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SessionsTableReferences
+                          ._sessionHoursRefsTable(db),
+                      managerFromTypedResult: (p0) => $$SessionsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).sessionHoursRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.sessionId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
@@ -2113,9 +2977,9 @@ typedef $$SessionsTableProcessedTableManager =
       $$SessionsTableAnnotationComposer,
       $$SessionsTableCreateCompanionBuilder,
       $$SessionsTableUpdateCompanionBuilder,
-      (Session, BaseReferences<_$AppDatabase, $SessionsTable, Session>),
+      (Session, $$SessionsTableReferences),
       Session,
-      PrefetchHooks Function()
+      PrefetchHooks Function({bool sessionHoursRefs})
     >;
 typedef $$EntriesTableCreateCompanionBuilder = EntriesCompanion Function({
   required String id,
@@ -2895,6 +3759,720 @@ typedef $$PreferencesTableProcessedTableManager =
       Preference,
       PrefetchHooks Function()
     >;
+typedef $$OvertimeBatchesTableCreateCompanionBuilder =
+    OvertimeBatchesCompanion Function({
+      required String id,
+      required int created,
+      required String status,
+      required String policy,
+      Value<bool> paymentRecorded,
+      Value<int> rowid,
+    });
+typedef $$OvertimeBatchesTableUpdateCompanionBuilder =
+    OvertimeBatchesCompanion Function({
+      Value<String> id,
+      Value<int> created,
+      Value<String> status,
+      Value<String> policy,
+      Value<bool> paymentRecorded,
+      Value<int> rowid,
+    });
+
+final class $$OvertimeBatchesTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $OvertimeBatchesTable, OvertimeBatch> {
+  $$OvertimeBatchesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static MultiTypedResultKey<$SessionHoursTable, List<SessionHour>>
+  _sessionHoursRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.sessionHours,
+    aliasName: 'overtime_batches__id__session_hours__batch_id',
+  );
+
+  $$SessionHoursTableProcessedTableManager get sessionHoursRefs {
+    final manager = $$SessionHoursTableTableManager(
+      $_db,
+      $_db.sessionHours,
+    ).filter((f) => f.batchId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_sessionHoursRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$OvertimeBatchesTableFilterComposer
+    extends Composer<_$AppDatabase, $OvertimeBatchesTable> {
+  $$OvertimeBatchesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get created => $composableBuilder(
+    column: $table.created,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get policy => $composableBuilder(
+    column: $table.policy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get paymentRecorded => $composableBuilder(
+    column: $table.paymentRecorded,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> sessionHoursRefs(
+    Expression<bool> Function($$SessionHoursTableFilterComposer f) f,
+  ) {
+    final $$SessionHoursTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionHours,
+      getReferencedColumn: (t) => t.batchId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionHoursTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionHours,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OvertimeBatchesTableOrderingComposer
+    extends Composer<_$AppDatabase, $OvertimeBatchesTable> {
+  $$OvertimeBatchesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get created => $composableBuilder(
+    column: $table.created,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get policy => $composableBuilder(
+    column: $table.policy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get paymentRecorded => $composableBuilder(
+    column: $table.paymentRecorded,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OvertimeBatchesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OvertimeBatchesTable> {
+  $$OvertimeBatchesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get created =>
+      $composableBuilder(column: $table.created, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get policy =>
+      $composableBuilder(column: $table.policy, builder: (column) => column);
+
+  GeneratedColumn<bool> get paymentRecorded => $composableBuilder(
+    column: $table.paymentRecorded,
+    builder: (column) => column,
+  );
+
+  Expression<T> sessionHoursRefs<T extends Object>(
+    Expression<T> Function($$SessionHoursTableAnnotationComposer a) f,
+  ) {
+    final $$SessionHoursTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.sessionHours,
+      getReferencedColumn: (t) => t.batchId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionHoursTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessionHours,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$OvertimeBatchesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OvertimeBatchesTable,
+          OvertimeBatch,
+          $$OvertimeBatchesTableFilterComposer,
+          $$OvertimeBatchesTableOrderingComposer,
+          $$OvertimeBatchesTableAnnotationComposer,
+          $$OvertimeBatchesTableCreateCompanionBuilder,
+          $$OvertimeBatchesTableUpdateCompanionBuilder,
+          (OvertimeBatch, $$OvertimeBatchesTableReferences),
+          OvertimeBatch,
+          PrefetchHooks Function({bool sessionHoursRefs})
+        > {
+  $$OvertimeBatchesTableTableManager(
+    _$AppDatabase db,
+    $OvertimeBatchesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OvertimeBatchesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OvertimeBatchesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OvertimeBatchesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<int> created = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> policy = const Value.absent(),
+                Value<bool> paymentRecorded = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OvertimeBatchesCompanion(
+                id: id,
+                created: created,
+                status: status,
+                policy: policy,
+                paymentRecorded: paymentRecorded,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required int created,
+                required String status,
+                required String policy,
+                Value<bool> paymentRecorded = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OvertimeBatchesCompanion.insert(
+                id: id,
+                created: created,
+                status: status,
+                policy: policy,
+                paymentRecorded: paymentRecorded,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OvertimeBatchesTable, OvertimeBatch>(table),
+                  $$OvertimeBatchesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionHoursRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (sessionHoursRefs) db.sessionHours],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (sessionHoursRefs)
+                    await $_getPrefetchedData<
+                      OvertimeBatch,
+                      $OvertimeBatchesTable,
+                      SessionHour
+                    >(
+                      currentTable: table,
+                      referencedTable: $$OvertimeBatchesTableReferences
+                          ._sessionHoursRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$OvertimeBatchesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).sessionHoursRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.batchId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$OvertimeBatchesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OvertimeBatchesTable,
+      OvertimeBatch,
+      $$OvertimeBatchesTableFilterComposer,
+      $$OvertimeBatchesTableOrderingComposer,
+      $$OvertimeBatchesTableAnnotationComposer,
+      $$OvertimeBatchesTableCreateCompanionBuilder,
+      $$OvertimeBatchesTableUpdateCompanionBuilder,
+      (OvertimeBatch, $$OvertimeBatchesTableReferences),
+      OvertimeBatch,
+      PrefetchHooks Function({bool sessionHoursRefs})
+    >;
+typedef $$SessionHoursTableCreateCompanionBuilder =
+    SessionHoursCompanion Function({
+      required String sessionId,
+      Value<int?> breakMinutes,
+      Value<int> adjustmentMinutes,
+      Value<String> status,
+      Value<String?> batchId,
+      Value<int> rowid,
+    });
+typedef $$SessionHoursTableUpdateCompanionBuilder =
+    SessionHoursCompanion Function({
+      Value<String> sessionId,
+      Value<int?> breakMinutes,
+      Value<int> adjustmentMinutes,
+      Value<String> status,
+      Value<String?> batchId,
+      Value<int> rowid,
+    });
+
+final class $$SessionHoursTableReferences
+    extends BaseReferences<_$AppDatabase, $SessionHoursTable, SessionHour> {
+  $$SessionHoursTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SessionsTable _sessionIdTable(_$AppDatabase db) =>
+      db.sessions.createAlias('session_hours__session_id__sessions__id');
+
+  $$SessionsTableProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $$SessionsTableTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $OvertimeBatchesTable _batchIdTable(_$AppDatabase db) => db
+      .overtimeBatches
+      .createAlias('session_hours__batch_id__overtime_batches__id');
+
+  $$OvertimeBatchesTableProcessedTableManager? get batchId {
+    final $_column = $_itemColumn<String>('batch_id');
+    if ($_column == null) return null;
+    final manager = $$OvertimeBatchesTableTableManager(
+      $_db,
+      $_db.overtimeBatches,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_batchIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionHoursTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionHoursTable> {
+  $$SessionHoursTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get breakMinutes => $composableBuilder(
+    column: $table.breakMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get adjustmentMinutes => $composableBuilder(
+    column: $table.adjustmentMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SessionsTableFilterComposer get sessionId {
+    final $$SessionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OvertimeBatchesTableFilterComposer get batchId {
+    final $$OvertimeBatchesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.batchId,
+      referencedTable: $db.overtimeBatches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OvertimeBatchesTableFilterComposer(
+            $db: $db,
+            $table: $db.overtimeBatches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHoursTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionHoursTable> {
+  $$SessionHoursTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get breakMinutes => $composableBuilder(
+    column: $table.breakMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get adjustmentMinutes => $composableBuilder(
+    column: $table.adjustmentMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SessionsTableOrderingComposer get sessionId {
+    final $$SessionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OvertimeBatchesTableOrderingComposer get batchId {
+    final $$OvertimeBatchesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.batchId,
+      referencedTable: $db.overtimeBatches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OvertimeBatchesTableOrderingComposer(
+            $db: $db,
+            $table: $db.overtimeBatches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHoursTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionHoursTable> {
+  $$SessionHoursTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get breakMinutes => $composableBuilder(
+    column: $table.breakMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get adjustmentMinutes => $composableBuilder(
+    column: $table.adjustmentMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  $$SessionsTableAnnotationComposer get sessionId {
+    final $$SessionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$OvertimeBatchesTableAnnotationComposer get batchId {
+    final $$OvertimeBatchesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.batchId,
+      referencedTable: $db.overtimeBatches,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$OvertimeBatchesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.overtimeBatches,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionHoursTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionHoursTable,
+          SessionHour,
+          $$SessionHoursTableFilterComposer,
+          $$SessionHoursTableOrderingComposer,
+          $$SessionHoursTableAnnotationComposer,
+          $$SessionHoursTableCreateCompanionBuilder,
+          $$SessionHoursTableUpdateCompanionBuilder,
+          (SessionHour, $$SessionHoursTableReferences),
+          SessionHour,
+          PrefetchHooks Function({bool sessionId, bool batchId})
+        > {
+  $$SessionHoursTableTableManager(_$AppDatabase db, $SessionHoursTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionHoursTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionHoursTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionHoursTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<int?> breakMinutes = const Value.absent(),
+                Value<int> adjustmentMinutes = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> batchId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionHoursCompanion(
+                sessionId: sessionId,
+                breakMinutes: breakMinutes,
+                adjustmentMinutes: adjustmentMinutes,
+                status: status,
+                batchId: batchId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                Value<int?> breakMinutes = const Value.absent(),
+                Value<int> adjustmentMinutes = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> batchId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SessionHoursCompanion.insert(
+                sessionId: sessionId,
+                breakMinutes: breakMinutes,
+                adjustmentMinutes: adjustmentMinutes,
+                status: status,
+                batchId: batchId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionHoursTable, SessionHour>(table),
+                  $$SessionHoursTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false, batchId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $$SessionHoursTableReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $$SessionHoursTableReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (batchId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.batchId,
+                        referencedTable: $$SessionHoursTableReferences
+                            ._batchIdTable(db),
+                        referencedColumn: $$SessionHoursTableReferences
+                            ._batchIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionHoursTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionHoursTable,
+      SessionHour,
+      $$SessionHoursTableFilterComposer,
+      $$SessionHoursTableOrderingComposer,
+      $$SessionHoursTableAnnotationComposer,
+      $$SessionHoursTableCreateCompanionBuilder,
+      $$SessionHoursTableUpdateCompanionBuilder,
+      (SessionHour, $$SessionHoursTableReferences),
+      SessionHour,
+      PrefetchHooks Function({bool sessionId, bool batchId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2907,4 +4485,8 @@ class $AppDatabaseManager {
       $$RulesTableTableManager(_db, _db.rules);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
+  $$OvertimeBatchesTableTableManager get overtimeBatches =>
+      $$OvertimeBatchesTableTableManager(_db, _db.overtimeBatches);
+  $$SessionHoursTableTableManager get sessionHours =>
+      $$SessionHoursTableTableManager(_db, _db.sessionHours);
 }

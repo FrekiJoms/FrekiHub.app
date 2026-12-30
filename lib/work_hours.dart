@@ -1,0 +1,318 @@
+part of 'data.dart';
+
+enum OvertimeStatus {
+  pending('Pending'),
+  submitted('Submitted'),
+  filed('Filed'),
+  received('Received');
+
+  const OvertimeStatus(this.label);
+  final String label;
+}
+
+enum WorkEligibility { workAndOjt, workOnly, all, off }
+
+enum OvertimeBasis { both, cutoff, daily }
+
+class WorkPolicy {
+  const WorkPolicy({
+    this.standard = 480,
+    this.cutoff = 960,
+    this.breakMinutes = 60,
+    this.eligibility = WorkEligibility.workAndOjt,
+    this.basis = OvertimeBasis.both,
+    this.grace = 0,
+    this.threshold = 0,
+    this.rounding = 1,
+  });
+
+  static const preference = 'workHoursPolicy';
+  final int standard, cutoff, breakMinutes, grace, threshold, rounding;
+  final WorkEligibility eligibility;
+  final OvertimeBasis basis;
+
+  bool includes(String kind) => switch (eligibility) {
+    WorkEligibility.workAndOjt => kind == 'OJT' || kind == 'Work',
+    WorkEligibility.workOnly => kind == 'Work',
+    WorkEligibility.all => true,
+    WorkEligibility.off => false,
+  };
+
+  String encode() => jsonEncode({
+    'standard': standard,
+    'cutoff': cutoff,
+    'break': breakMinutes,
+    'eligibility': eligibility.name,
+    'basis': basis.name,
+    'grace': grace,
+    'threshold': threshold,
+    'rounding': rounding,
+  });
+
+  static WorkPolicy decode(String? source) {
+    if (source == null) return const WorkPolicy();
+    final raw = jsonDecode(source);
+    if (raw is! Map) throw const FormatException('Invalid work hours policy.');
+    int minutes(String key, int min, int max) {
+      final value = raw[key];
+      if (value is! int || value < min || value > max) {
+        throw const FormatException('Invalid work hours policy.');
+      }
+      return value;
+    }
+
+    T choice<T extends Enum>(List<T> values, String key) => values.firstWhere(
+      (value) => value.name == raw[key],
+      orElse: () => throw const FormatException('Invalid overtime rule.'),
+    );
+    return WorkPolicy(
+      standard: minutes('standard', 1, 1440),
+      cutoff: minutes('cutoff', 0, 1439),
+      breakMinutes: minutes('break', 0, 1440),
+      grace: minutes('grace', 0, 1440),
+      threshold: minutes('threshold', 0, 1440),
+      rounding: minutes('rounding', 1, 60),
+      eligibility: choice(WorkEligibility.values, 'eligibility'),
+      basis: choice(OvertimeBasis.values, 'basis'),
+    );
+  }
+}
+
+class WorkTotals {
+  const WorkTotals({
+    this.gross = 0,
+    this.net = 0,
+    this.regular = 0,
+    this.overtime = 0,
+  });
+
+  /// Milliseconds. Net includes breaks and adjustments before rounding.
+  final int gross, net, regular, overtime;
+  int get credited => regular + overtime;
+
+  WorkTotals operator +(WorkTotals other) => WorkTotals(
+    gross: gross + other.gross,
+    net: net + other.net,
+    regular: regular + other.regular,
+    overtime: overtime + other.overtime,
+  );
+}
+
+class WorkLedger {
+  WorkLedger._(this.bySession, this.byDay);
+
+  final Map<String, WorkTotals> bySession, byDay;
+  static const _minute = Duration.millisecondsPerMinute;
+
+  static bool complete(Session s) =>
+      s.started >= 0 &&
+      s.ended != null &&
+      s.ended! > s.started &&
+      s.ended! <= maxRecordEpoch;
+
+  /// The selected gross covers the union of its own timestamps. Credits are
+  /// attributed using the full workday so selecting a subset keeps its hours.
+  WorkTotals combined(Iterable<Session> sessions) {
+    final selected = {
+      for (final s in sessions.where(complete)) s.id: s,
+    }.values.toList()..sort(_order);
+    var coveredUntil = 0, gross = 0;
+    var totals = const WorkTotals();
+    for (final s in selected) {
+      gross += max(0, s.ended! - max(s.started, coveredUntil));
+      coveredUntil = max(coveredUntil, s.ended!);
+      totals += bySession[s.id] ?? const WorkTotals();
+    }
+    return WorkTotals(
+      gross: gross,
+      net: totals.net,
+      regular: totals.regular,
+      overtime: totals.overtime,
+    );
+  }
+
+  static int _order(Session a, Session b) {
+    final start = a.started.compareTo(b.started);
+    return start == 0 ? a.id.compareTo(b.id) : start;
+  }
+
+  static WorkLedger calculate(
+    Iterable<Session> sessions,
+    Map<String, SessionHour> settings,
+    WorkPolicy policy,
+  ) {
+    final ordered = {
+      for (final s in sessions.where(complete)) s.id: s,
+    }.values.toList()..sort(_order);
+    final days = <String, List<_WorkSlice>>{};
+    final totals = <String, WorkTotals>{
+      for (final s in ordered) s.id: const WorkTotals(),
+    };
+    var coveredUntil = 0;
+    for (final s in ordered) {
+      var start = max(s.started, coveredUntil);
+      coveredUntil = max(coveredUntil, s.ended!);
+      final slices = <_WorkSlice>[];
+      while (start < s.ended!) {
+        final local = DateTime.fromMillisecondsSinceEpoch(start);
+        final midnight = calendarOffset(local, 1).millisecondsSinceEpoch;
+        final cut = policy.cutoff + policy.grace;
+        final cutoff = cut >= 1440
+            ? midnight
+            : DateTime(
+                local.year,
+                local.month,
+                local.day,
+                cut ~/ 60,
+                cut % 60,
+              ).millisecondsSinceEpoch;
+        final before = start < cutoff;
+        final end = min(s.ended!, before ? min(cutoff, midnight) : midnight);
+        final slice = _WorkSlice(
+          s.id,
+          end - start,
+          policy.includes(s.kind),
+          before,
+        );
+        slices.add(slice);
+        (days[dayKey(local)] ??= []).add(slice);
+        start = end;
+      }
+      final setting = settings[s.id];
+      final customBreak = setting?.breakMinutes;
+      if (customBreak != null) {
+        _deduct(
+          [
+            ...slices.where((slice) => slice.beforeCutoff),
+            ...slices.where((slice) => !slice.beforeCutoff),
+          ],
+          customBreak * _minute,
+          isBreak: true,
+        );
+      }
+    }
+
+    // Take the default break once per day from eligible pre-cutoff work.
+    for (final slices in days.values) {
+      final eligible = slices.where((slice) => slice.eligible).toList();
+      final explicit = eligible.fold(0, (sum, slice) => sum + slice.breakTaken);
+      _deduct(
+        eligible.where(
+          (s) => s.beforeCutoff && settings[s.id]?.breakMinutes == null,
+        ),
+        max(0, policy.breakMinutes * _minute - explicit),
+        isBreak: true,
+      );
+    }
+    final slicesBySession = <String, List<_WorkSlice>>{};
+    for (final slice in days.values.expand((slices) => slices)) {
+      if ((settings[slice.id]?.adjustmentMinutes ?? 0) != 0) {
+        (slicesBySession[slice.id] ??= []).add(slice);
+      }
+    }
+    for (final entry in slicesBySession.entries) {
+      final offset = settings[entry.key]!.adjustmentMinutes * _minute;
+      if (offset > 0) {
+        entry.value.last.net += offset;
+      } else {
+        _deduct(entry.value.reversed, -offset);
+      }
+    }
+
+    final daily = <String, WorkTotals>{};
+    for (final entry in days.entries) {
+      final slices = entry.value;
+      final eligible = slices.where((slice) => slice.eligible).toList();
+      final limit = min(1440, policy.standard + policy.grace) * _minute;
+      var passed = 0;
+      var overtime = 0;
+      for (final slice in eligible) {
+        final before = max(0, passed - limit);
+        passed += slice.net;
+        final dailyOver = policy.basis == OvertimeBasis.cutoff
+            ? 0
+            : max(0, passed - limit) - before;
+        final cutoffOver =
+            policy.basis != OvertimeBasis.daily && !slice.beforeCutoff
+            ? slice.net
+            : 0;
+        slice.overtime = max(dailyOver, cutoffOver);
+        overtime += slice.overtime;
+      }
+      if (overtime < policy.threshold * _minute) {
+        for (final slice in eligible) {
+          slice.overtime = 0;
+        }
+        overtime = 0;
+      }
+      final increment = policy.rounding * _minute;
+      int round(int time) => (time + increment ~/ 2) ~/ increment * increment;
+      final rounded = policy.rounding == 1 ? passed : round(passed);
+      final roundedOt = policy.rounding == 1
+          ? overtime
+          : min(rounded, round(overtime));
+      int allocate(int used, int rounded, int available) {
+        if (available == 0) return 0;
+        if (rounded == available) return used;
+        return (BigInt.from(used) *
+                BigInt.from(rounded) ~/
+                BigInt.from(available))
+            .toInt();
+      }
+
+      var netSoFar = 0, otSoFar = 0, allocatedRegular = 0, allocatedOt = 0;
+      for (final slice in slices) {
+        var regular = slice.net;
+        var ot = 0;
+        if (slice.eligible) {
+          netSoFar += slice.net - slice.overtime;
+          otSoFar += slice.overtime;
+          final nextRegular = allocate(
+            netSoFar,
+            rounded - roundedOt,
+            passed - overtime,
+          );
+          final nextOt = allocate(otSoFar, roundedOt, overtime);
+          regular = nextRegular - allocatedRegular;
+          ot = nextOt - allocatedOt;
+          allocatedRegular = nextRegular;
+          allocatedOt = nextOt;
+        }
+        final value = WorkTotals(
+          gross: slice.gross,
+          net: slice.net,
+          regular: regular,
+          overtime: ot,
+        );
+        totals[slice.id] = totals[slice.id]! + value;
+        if (slice.eligible) {
+          daily[entry.key] = (daily[entry.key] ?? const WorkTotals()) + value;
+        }
+      }
+    }
+    return WorkLedger._(Map.unmodifiable(totals), Map.unmodifiable(daily));
+  }
+
+  static void _deduct(
+    Iterable<_WorkSlice> slices,
+    int amount, {
+    bool isBreak = false,
+  }) {
+    for (final slice in slices) {
+      if (amount == 0) break;
+      final applied = min(slice.net, amount);
+      slice.net -= applied;
+      if (isBreak) slice.breakTaken += applied;
+      amount -= applied;
+    }
+  }
+}
+
+class _WorkSlice {
+  _WorkSlice(this.id, this.gross, this.eligible, this.beforeCutoff)
+    : net = gross;
+  final String id;
+  final int gross;
+  final bool eligible, beforeCutoff;
+  int net, breakTaken = 0, overtime = 0;
+}

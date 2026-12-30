@@ -1,5 +1,11 @@
 # FrekiHub application audit
 
+## Session work hours and overtime
+
+Sessions keeps recorded timestamps and derives credited work and overtime through the saved hours policy. Selection review counts overlapping timestamps once. Batches keep their original policy, reference existing sessions and track their own status. Finance income requires explicit confirmation and saves the transaction and payment marker atomically. Version 3 databases upgrade in place, and portable backups include hours and batch metadata.
+
+Verification covered 41 focused Flutter checks across overtime calculations, narrow Sessions layouts, migrations, backups, rule fields and Finance writes. Static analysis passed. The Frxnance sync passed analysis and all 29 companion tests. Physical Android interaction and update installation remain device checks.
+
 ## Rule syntax compiler audit & Syntax builder UI/UX refinement — 2026-11-25
 
 Source-confirmed fixes and UX improvements across `lib/rule_language.dart`, `lib/rule_editor.dart`, `lib/syntax_builder.dart`, `android/.../Automation.kt`, `RULE_SYNTAX.md`, `docs/APP_DOCUMENTATION.md`, `test/rule_language_test.dart`, and `test/rule_editor_test.dart`:

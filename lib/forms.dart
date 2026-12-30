@@ -184,6 +184,15 @@ class _SessionFormState extends ConsumerState<SessionForm> {
               child: const Text('End now'),
             ),
           ),
+        if (widget.session case final Session recorded
+            when WorkLedger.complete(recorded))
+          spaced(
+            _HoursRow(
+              'Work hours',
+              _workDuration(widget.data.hoursFor(recorded.id)?.credited ?? 0),
+              onTap: () => panel(c, _SessionHoursSheet(widget.data, recorded)),
+            ),
+          ),
         spaced(
           TextField(
             controller: note,
@@ -213,12 +222,16 @@ class EntryForm extends ConsumerStatefulWidget {
   final AppData data;
   final String day, kind;
   final Entry? entry;
+  final String? overtimeBatchId;
+  final int? overtimeTotal;
   const EntryForm({
     super.key,
     required this.data,
     required this.day,
     required this.kind,
     this.entry,
+    this.overtimeBatchId,
+    this.overtimeTotal,
   });
   @override
   ConsumerState<EntryForm> createState() => _EntryFormState();
@@ -228,6 +241,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   late String category, method, kind, day;
   late TextEditingController amount, note;
   bool busy = false;
+  bool get overtimePayment => widget.overtimeBatchId != null;
+  bool get linkedPayment =>
+      widget.entry?.occurrence?.startsWith('overtime:') ?? false;
   @override
   void initState() {
     super.initState();
@@ -245,7 +261,9 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     amount = TextEditingController(
       text: e == null ? '' : editableMoney(e.amount, e.currency),
     );
-    note = TextEditingController(text: e?.note ?? '');
+    note = TextEditingController(
+      text: e?.note ?? (overtimePayment ? 'OT PAY' : ''),
+    );
   }
 
   @override
@@ -256,6 +274,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   }
 
   Future<void> save() async {
+    if (busy) return;
     try {
       final currency = widget.entry?.currency ?? widget.data.currency;
       final minor = parseMoney(amount.text, currency);
@@ -266,24 +285,23 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         busy = true;
       });
       final db = ref.read(databaseProvider);
+      final entry = Entry(
+        id: widget.entry?.id ?? newId(),
+        day: day,
+        kind: kind,
+        amount: minor,
+        currency: currency,
+        category: category,
+        method: method,
+        note: note.text.trim(),
+        occurrence: widget.entry?.occurrence,
+      );
       await saveWithLocation(
         context,
         db,
-        () => db
-            .into(db.entries)
-            .insertOnConflictUpdate(
-              Entry(
-                id: widget.entry?.id ?? newId(),
-                day: day,
-                kind: kind,
-                amount: minor,
-                currency: currency,
-                category: category,
-                method: method,
-                note: note.text.trim(),
-                occurrence: widget.entry?.occurrence,
-              ),
-            ),
+        () => overtimePayment
+            ? db.recordOvertimeIncome(widget.overtimeBatchId!, entry)
+            : db.into(db.entries).insertOnConflictUpdate(entry),
       );
       if (mounted) {
         dataToast(
@@ -302,6 +320,8 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         context,
         e is FormatException
             ? e.message
+            : e is StateError && overtimePayment
+            ? e.message.toString()
             : 'Unable to save transaction. Try again.',
         error: true,
       );
@@ -311,13 +331,21 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   @override
   Widget build(BuildContext c) => PanelContent(
     header: PanelHeading(
-      title: widget.entry == null ? 'Add $kind' : 'Edit transaction',
+      title: overtimePayment
+          ? 'Overtime compensation'
+          : widget.entry == null
+          ? 'Add $kind'
+          : 'Edit transaction',
     ),
     footer: PanelActions(
       children: [
-        AppButton(label: 'Save transaction', busy: busy, onPressed: save),
         AppButton(
-          label: 'Cancel',
+          label: overtimePayment ? 'Add as income' : 'Save transaction',
+          busy: busy,
+          onPressed: save,
+        ),
+        AppButton(
+          label: overtimePayment ? 'Dismiss' : 'Cancel',
           secondary: true,
           onPressed: () => Navigator.pop(c),
         ),
@@ -327,25 +355,42 @@ class _EntryFormState extends ConsumerState<EntryForm> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        spaced(
-          selectField('Type', kind, ['expense', 'income', 'savings'], (v) {
-            setState(() {
-              final previousDefault = kind == 'income'
-                  ? 'Salary'
-                  : kind == 'savings'
-                  ? 'Savings'
-                  : widget.data.categories.first;
-              kind = v;
-              if (widget.entry == null && category == previousDefault) {
-                category = v == 'income'
+        if (overtimePayment)
+          spaced(
+            _HoursRow(
+              _batchLabel(widget.overtimeBatchId!),
+              '${_workDuration(widget.overtimeTotal!)} OT',
+            ),
+          )
+        else if (linkedPayment)
+          spaced(
+            _HoursRow(
+              'Overtime income',
+              _batchLabel(
+                widget.entry!.occurrence!.substring('overtime:'.length),
+              ),
+            ),
+          )
+        else
+          spaced(
+            selectField('Type', kind, ['expense', 'income', 'savings'], (v) {
+              setState(() {
+                final previousDefault = kind == 'income'
                     ? 'Salary'
-                    : v == 'savings'
+                    : kind == 'savings'
                     ? 'Savings'
                     : widget.data.categories.first;
-              }
-            });
-          }),
-        ),
+                kind = v;
+                if (widget.entry == null && category == previousDefault) {
+                  category = v == 'income'
+                      ? 'Salary'
+                      : v == 'savings'
+                      ? 'Savings'
+                      : widget.data.categories.first;
+                }
+              });
+            }),
+          ),
         spaced(
           TextField(
             controller: amount,

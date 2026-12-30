@@ -574,6 +574,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 child: PageTitle('SESSIONS'),
                               ),
                             ),
+                            _HoursLink(
+                              'Hours',
+                              LucideIcons.clock,
+                              () => panel(c, _HoursOverview(widget.data)),
+                            ),
                             if (hasRules)
                               Tooltip(
                                 message: 'Automation rules saved · Review in Syntax builder',
@@ -611,7 +616,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 6),
                       ],
                     ),
                   ),
@@ -1045,6 +1050,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                             ),
                                           ),
                                           if (selected.isNotEmpty)
+                                            _HoursLink(
+                                              'Review hours',
+                                              LucideIcons.clock,
+                                              () async {
+                                                final created =
+                                                    await panel<bool>(
+                                                      c,
+                                                      _HoursSelection(
+                                                        widget.data,
+                                                        Set.of(selected),
+                                                      ),
+                                                    );
+                                                if (created == true &&
+                                                    mounted) {
+                                                  setState(() {
+                                                    selected.clear();
+                                                    selection = false;
+                                                  });
+                                                }
+                                              },
+                                            ),
+                                          if (selected.isNotEmpty)
                                             Material(
                                               color: colors.error,
                                               borderRadius:
@@ -1392,7 +1419,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         s.kind,
                         clockTime(widget.data, s.started),
                         running ? 'Running' : clockTime(widget.data, s.ended!),
-                        elapsed(durationOf(s)),
+                        [
+                          elapsed(durationOf(s)),
+                          if ((widget.data.hoursFor(s.id)?.overtime ?? 0) > 0)
+                            '${_workDuration(widget.data.hoursFor(s.id)!.overtime)} OT',
+                        ].join('\n'),
                         s.note.isEmpty ? '—' : s.note,
                       ];
                       return InkWell(
@@ -1801,6 +1832,7 @@ class _FlatSessionRow extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final running = session.ended == null;
+    final workHours = data.hoursFor(session.id);
     final accent = running
         ? (dark ? const Color(0xFF55C486) : const Color(0xFF1E8E5A))
         : sessionTypeColor(session.kind, dark);
@@ -1919,6 +1951,23 @@ class _FlatSessionRow extends StatelessWidget {
                               color: running ? accent : colors.onSurfaceVariant,
                             ),
                           ),
+                          if (workHours != null &&
+                              (workHours.credited !=
+                                      session.ended! - session.started ||
+                                  workHours.overtime > 0))
+                            Text(
+                              '${_workDuration(workHours.credited)} credited'
+                              '${workHours.overtime > 0 ? ' · ${_workDuration(workHours.overtime)} overtime' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: workHours.overtime > 0
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                         ],
                       ),
                       if (session.note.isNotEmpty)

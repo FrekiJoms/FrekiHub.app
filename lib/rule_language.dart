@@ -74,6 +74,10 @@ abstract final class RuleCatalog {
     'session.count': 'Total recorded sessions',
     'session.duration_seconds': 'Running duration in seconds',
     'session.today_seconds': 'Recorded time today',
+    'session.credited_seconds': 'Credited work time across completed sessions',
+    'session.overtime_seconds': 'Overtime across completed sessions',
+    'session.overtime_batch_count': 'Saved overtime batches',
+    'session.overtime_received_count': 'Overtime batches marked Received',
     'session.note': 'Running session note',
     'session.timer_available':
         'Native timer delivery state, refreshed on Android',
@@ -177,6 +181,10 @@ abstract final class RuleCatalog {
     final income = data.total('income', month: month),
         expenses = data.total('expense', month: month),
         savings = data.total('savings', month: month);
+    final work = data.workLedger.byDay.values.fold(
+      const WorkTotals(),
+      (sum, day) => sum + day,
+    );
     return {
       '_sampleTime': now.millisecondsSinceEpoch,
       '_runningId': current?.id ?? '',
@@ -188,6 +196,12 @@ abstract final class RuleCatalog {
           ? 0
           : math.max(0, (now.millisecondsSinceEpoch - current.started) ~/ 1000),
       'session.note': current?.note ?? '',
+      'session.credited_seconds': work.credited ~/ 1000,
+      'session.overtime_seconds': work.overtime ~/ 1000,
+      'session.overtime_batch_count': data.work.batches.length,
+      'session.overtime_received_count': data.work.batches
+          .where((b) => b.status == OvertimeStatus.received.name)
+          .length,
       'session.today_seconds': data.sessions
           .where((s) => s.day == dayKey(now))
           .fold<int>(

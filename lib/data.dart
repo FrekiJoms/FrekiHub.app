@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 part 'data.g.dart';
+part 'work_hours.dart';
+part 'work_hours_store.dart';
 
 const maxMoneyMinor = 9000000000000000;
 const maxRecordEpoch = 253402300799999;
@@ -160,12 +162,48 @@ class Preferences extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Sessions, Entries, Rules, Preferences])
+@DataClassName('OvertimeBatch')
+class OvertimeBatches extends Table {
+  TextColumn get id => text()();
+  IntColumn get created => integer()();
+  TextColumn get status => text()();
+  TextColumn get policy => text()();
+  BoolColumn get paymentRecorded =>
+      boolean().withDefault(const Constant(false))();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class SessionHours extends Table {
+  TextColumn get sessionId =>
+      text().references(Sessions, #id, onDelete: KeyAction.cascade)();
+  IntColumn get breakMinutes => integer().nullable()();
+  IntColumn get adjustmentMinutes => integer().withDefault(const Constant(0))();
+  TextColumn get status => text().withDefault(const Constant('pending'))();
+  TextColumn get batchId => text().nullable().references(
+    OvertimeBatches,
+    #id,
+    onDelete: KeyAction.setNull,
+  )();
+  @override
+  Set<Column> get primaryKey => {sessionId};
+}
+
+@DriftDatabase(
+  tables: [
+    Sessions,
+    Entries,
+    Rules,
+    Preferences,
+    OvertimeBatches,
+    SessionHours,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'frekihub'));
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -175,9 +213,14 @@ class AppDatabase extends _$AppDatabase {
       );
       await createActivityLogs();
     },
-    onUpgrade: (m, from, to) async {
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 3) await createActivityLogs();
-    },
+      if (from < 4) {
+        await m.createTable(overtimeBatches);
+        await m.createTable(sessionHours);
+      }
+    }),
+    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
   Future<void> createActivityLogs() async {
     await customStatement(
@@ -321,6 +364,7 @@ class AppDatabase extends _$AppDatabase {
     List<Entry>? entryRows;
     List<Rule>? ruleRows;
     Map<String, String>? prefs;
+    WorkHoursBook? work;
     Timer? openingDeadline;
     void queryError(Object error, StackTrace stack) {
       openingDeadline?.cancel();
@@ -331,9 +375,12 @@ class AppDatabase extends _$AppDatabase {
       if (sessionRows != null &&
           entryRows != null &&
           ruleRows != null &&
-          prefs != null) {
+          prefs != null &&
+          work != null) {
         openingDeadline?.cancel();
-        stream.add(AppData(sessionRows!, entryRows!, ruleRows!, prefs!));
+        stream.add(
+          AppData(sessionRows!, entryRows!, ruleRows!, prefs!, work: work!),
+        );
       }
     }
 
@@ -368,6 +415,12 @@ class AppDatabase extends _$AppDatabase {
         subscriptions.add(
           select(preferences).watch().listen((rows) {
             prefs = {for (final p in rows) p.key: p.value};
+            emit();
+          }, onError: queryError),
+        );
+        subscriptions.add(
+          watchWorkHours().listen((value) {
+            work = value;
             emit();
           }, onError: queryError),
         );
@@ -408,12 +461,14 @@ class AppDatabase extends _$AppDatabase {
       select(entries).get(),
       select(rules).get(),
       readPreferences(),
+      readWorkHours(),
     ]);
     return AppData(
       rows[0] as List<Session>,
       rows[1] as List<Entry>,
       rows[2] as List<Rule>,
       rows[3] as Map<String, String>,
+      work: rows[4] as WorkHoursBook,
     );
   }
 
@@ -454,6 +509,7 @@ class AppDatabase extends _$AppDatabase {
     await customStatement('DELETE FROM activity_logs');
     await delete(entries).go();
     await delete(sessions).go();
+    await delete(overtimeBatches).go();
     await delete(rules).go();
     await delete(preferences).go();
   });
@@ -519,14 +575,12 @@ class AppDatabase extends _$AppDatabase {
         'Source and destination wallets must be different.',
       );
     }
-    final prefix =
-        transferPrefix(existingOccurrence) ?? 'transfer:${newId()}:';
+    final prefix = transferPrefix(existingOccurrence) ?? 'transfer:${newId()}:';
     await transaction(() async {
       if (existingOccurrence != null) {
         await (delete(
           entries,
-        )..where((t) => t.occurrence.like('$prefix%')))
-            .go();
+        )..where((t) => t.occurrence.like('$prefix%'))).go();
       }
       await into(entries).insert(
         Entry(
@@ -561,11 +615,13 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteTransfer(String occurrence) {
     final prefix = transferPrefix(occurrence);
     if (prefix == null) {
-      return (delete(entries)..where((t) => t.occurrence.equals(occurrence)))
-          .go();
+      return (delete(
+        entries,
+      )..where((t) => t.occurrence.equals(occurrence))).go();
     }
     return (delete(entries)..where((t) => t.occurrence.like('$prefix%'))).go();
   }
+
   Future<String> backup() async {
     final payload = await transaction(() async {
       final d = await readAll();
@@ -575,6 +631,8 @@ class AppDatabase extends _$AppDatabase {
         'sessions': d.sessions.map((s) => s.toJson()).toList(),
         'entries': d.entries.map((e) => e.toJson()).toList(),
         'rules': d.rules.map((r) => r.toJson()).toList(),
+        'sessionHours': d.work.sessions.values.map((s) => s.toJson()).toList(),
+        'overtimeBatches': d.work.batches.map((b) => b.toJson()).toList(),
         'preferences': {
           for (final entry in d.prefs.entries)
             if (!walletImagePreference(entry.key)) entry.key: entry.value,
@@ -604,6 +662,7 @@ class AppDatabase extends _$AppDatabase {
         .map((e) => Rule.fromJson(e as Map<String, dynamic>))
         .toList();
     final pp = Map<String, String>.from(raw['preferences'] as Map);
+    final work = WorkHoursBook.restore(raw, ss, ee, pp);
     final logs = <Map<String, dynamic>>[];
     final logIds = <String>{};
     for (final item in raw['activityLogs'] as List? ?? const []) {
@@ -773,6 +832,10 @@ class AppDatabase extends _$AppDatabase {
       for (final e in ee) {
         await into(entries).insert(e);
       }
+      await batch((writer) {
+        writer.insertAll(overtimeBatches, work.batches);
+        writer.insertAll(sessionHours, work.sessions.values);
+      });
       for (final r in rr) {
         await into(rules).insert(r);
       }
@@ -801,7 +864,37 @@ class AppData {
   final List<Entry> entries;
   final List<Rule> rules;
   final Map<String, String> prefs;
-  AppData(this.sessions, this.entries, this.rules, this.prefs);
+  final WorkHoursBook work;
+  AppData(
+    this.sessions,
+    this.entries,
+    this.rules,
+    this.prefs, {
+    this.work = const WorkHoursBook(),
+  });
+  late final workPolicy = WorkPolicy.decode(prefs[WorkPolicy.preference]);
+  late final workLedger = WorkLedger.calculate(
+    sessions,
+    work.sessions,
+    workPolicy,
+  );
+  final _batchLedgers = <String, WorkLedger>{};
+  late final batchesById = {for (final batch in work.batches) batch.id: batch};
+
+  WorkLedger batchLedger(OvertimeBatch batch) => _batchLedgers.putIfAbsent(
+    batch.policy,
+    () => WorkLedger.calculate(
+      sessions,
+      work.sessions,
+      WorkPolicy.decode(batch.policy),
+    ),
+  );
+
+  WorkTotals? hoursFor(String id) {
+    final batch = batchesById[work.sessions[id]?.batchId];
+    return (batch == null ? workLedger : batchLedger(batch)).bySession[id];
+  }
+
   String get currency => prefs['currency'] ?? 'PHP';
   List<String> get categories => list('categories', [
     'Food',
@@ -919,11 +1012,7 @@ class AppData {
       }
       final name = byLower[lower] ?? raw;
       final signed = entryBalanceDelta(e);
-      result.update(
-        name,
-        (value) => value + signed,
-        ifAbsent: () => signed,
-      );
+      result.update(name, (value) => value + signed, ifAbsent: () => signed);
     }
     return result;
   }
@@ -975,7 +1064,11 @@ class AppData {
       final name = _canonicalWalletName(e.method);
       final lower = name.toLowerCase();
       if (_isMessagingMethod(name) || hidden.contains(lower)) continue;
-      result.update(name, (value) => value + e.amount, ifAbsent: () => e.amount);
+      result.update(
+        name,
+        (value) => value + e.amount,
+        ifAbsent: () => e.amount,
+      );
     }
     return result;
   }
