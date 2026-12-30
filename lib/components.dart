@@ -10,9 +10,9 @@ class PageTitle extends StatelessWidget {
     child: Text(
       title.replaceFirst(RegExp(r'\.+$'), '').toUpperCase(),
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-        fontSize: 28,
+        fontSize: 24,
         fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
+        letterSpacing: 0.4,
       ),
     ),
   );
@@ -404,7 +404,14 @@ class PanelHeading extends StatelessWidget {
       Expanded(
         child: Semantics(
           header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+            ),
+          ),
         ),
       ),
       ?trailing,
@@ -474,39 +481,46 @@ class Surface extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
     this.floating = false,
   });
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      borderRadius: borderRadius,
-      border: Border.all(
-        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: .035),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0),
+        ),
+        boxShadow: floating
+            ? FloatingDepth.shadows(context)
+            : dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
-      boxShadow: floating
-          ? FloatingDepth.shadows(context)
-          : [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .018),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
-    ),
-    child: Material(
-      type: MaterialType.transparency,
-      borderRadius: borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
-    ),
-  );
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
 }
 
 /// Shared Liquid Glass material tokens derived from the bottom PillNavigation.
 abstract final class LiquidGlassStyle {
-  static const double defaultRadius = 28.0;
+  static const double defaultRadius = 22.0;
 
   static List<BoxShadow> shadows(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -535,10 +549,12 @@ abstract final class LiquidGlassStyle {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
       borderRadius: BorderRadius.circular(radius),
-      color: scheme.surface.withValues(alpha: dark ? .52 : .62),
+      color: scheme.surface.withValues(alpha: dark ? .78 : .82),
       border: Border.all(
-        color: Colors.white.withValues(alpha: dark ? .12 : .55),
-        width: 0.8,
+        color: dark
+            ? scheme.outlineVariant.withValues(alpha: .95)
+            : Colors.white.withValues(alpha: .82),
+        width: 0.9,
       ),
     );
   }
@@ -668,10 +684,8 @@ Future<T?> showChoiceMenu<T>(
     elevation: FloatingDepth.elevation,
     shadowColor: FloatingDepth.color(anchor),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(24),
-      side: BorderSide(
-        color: theme.colorScheme.onSurface.withValues(alpha: .08),
-      ),
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
     ),
     popUpAnimationStyle: AnimationStyle(
       duration: Motion.duration(anchor, 150),
@@ -682,22 +696,36 @@ Future<T?> showChoiceMenu<T>(
       for (final entry in choices.entries)
         PopupMenuItem<T>(
           value: entry.key,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(10),
               color: entry.key == selected
-                  ? theme.colorScheme.onSurface.withValues(alpha: .08)
+                  ? theme.colorScheme.primaryContainer
                   : Colors.transparent,
             ),
             child: Row(
               children: [
                 Expanded(
-                  child: Text(entry.value, style: theme.textTheme.bodyMedium),
+                  child: Text(
+                    entry.value,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: entry.key == selected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: entry.key == selected
+                          ? theme.colorScheme.onPrimaryContainer
+                          : theme.colorScheme.onSurface,
+                    ),
+                  ),
                 ),
                 if (entry.key == selected)
-                  const Icon(Icons.check_rounded, size: 16),
+                  Icon(
+                    LucideIcons.check,
+                    size: 16,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
               ],
             ),
           ),

@@ -54,22 +54,22 @@ class _SelectionFieldState extends State<_SelectionField> {
         child: TextButton(
           onPressed: widget.values.isEmpty ? null : choose,
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(48, 64)),
+            minimumSize: const WidgetStatePropertyAll(Size(48, 56)),
             padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),
             backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
             foregroundColor: WidgetStatePropertyAll(colors.onSurface),
             alignment: Alignment.centerLeft,
             shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             side: WidgetStateProperty.resolveWith(
               (states) => BorderSide(
                 color: open || states.contains(WidgetState.focused)
-                    ? colors.primary.withValues(alpha: .55)
-                    : Colors.transparent,
-                width: 1.5,
+                    ? colors.primary
+                    : colors.outlineVariant,
+                width: open || states.contains(WidgetState.focused) ? 1.5 : 1,
               ),
             ),
           ),
@@ -83,9 +83,10 @@ class _SelectionFieldState extends State<_SelectionField> {
                     Text(
                       widget.label,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 10.5,
+                        letterSpacing: 0.4,
                         color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -190,7 +191,14 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
                     color: selected
                         ? colors.primaryContainer
                         : colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: selected
+                            ? colors.primary
+                            : colors.outlineVariant,
+                      ),
+                    ),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
                       contentPadding: const EdgeInsets.symmetric(

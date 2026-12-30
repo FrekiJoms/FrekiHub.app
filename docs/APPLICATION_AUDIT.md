@@ -1,5 +1,12 @@
 # FrekiHub application audit
 
+## Phase 1 UI overhaul — Crisp OLED dark / pure paper light & emerald accent — 2026-12-31
+
+Source-confirmed redesign of the core design system and Home screen (`lib/design.dart`, `lib/components.dart`, `lib/sheets.dart`, `lib/controls.dart`, `lib/flip_clock.dart`, `lib/today.dart`, `lib/settings.dart`, and mirrored `design.dart` + synced shared files in `..\Frekihub - Frxnance.app`):
+- **Palette & surfaces (`lib/design.dart`)**: Replaced the olive-grey/beige gradient and grain noise with pure OLED black (`#000000`) / cool paper light (`#F6F7F9`), crisp `#0D0F12` / `#FFFFFF` surfaces with `1 px` `outlineVariant` borders (`#232832` / `#E2E6ED`), and one signature emerald accent (`#10B981` dark / `#059669` light). Tightened button, input, chip, dialog, and bottom-sheet radii (`12–24 px`), switched `PillNavigation`'s active underline and toast check icons to `colorScheme.primary`, and updated `SectionHeading` weight/tracking.
+- **Shared components & sheets (`lib/components.dart`, `lib/sheets.dart`, `lib/controls.dart`, `lib/flip_clock.dart`)**: Tightened `PageTitle` (`24 px`, `0.4` tracking), `PanelHeading` (`19 px`, `-0.4` tracking), `Surface` (`18 px` radius, crisp `1 px` border, no muddy dark shadow), `LiquidGlassStyle` (`.78`/`.82` opacity with sharp rim), `showChoiceMenu` (emerald `primaryContainer` selected row with `LucideIcons.check`), `_PanelSheet` (`24 px` top radius + hairline border, `1 px` header divider), `_SelectionField` / `_ChoiceSheet` (bordered `12 px` controls), and `_FlapDigit` (`8 px` bordered split-flap tiles).
+- **Home (`lib/today.dart`)**: Added crisp rimmed circular dial with cardinal 12/3/6/9 ticks and emerald sweep second hand + center pin, emerald balance icon with bold mono figure, emerald running status pill, and high-contrast destructive **Clock out** button (`error` / `onError`) when active. Kept the `11 px` live-time caption and `_HomeBalanceDock` scroll geometry intact.
+
 ## Long-press all-day OT shortcut & row badges — 2026-12-31
 
 Source-confirmed addition across `lib/work_hours_store.dart`, `lib/history.dart`, `lib/hours_sheets.dart`, `test/history_test.dart`, and `test/work_hours_test.dart`:

@@ -33,7 +33,7 @@ class PanelContent extends StatelessWidget {
     this.header,
     this.footer,
     this.scrollable = false,
-    this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 24),
+    this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 20),
   });
 
   @override
@@ -46,8 +46,15 @@ class PanelContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (header != null)
-            Padding(padding: const EdgeInsets.only(bottom: 16), child: header),
+          if (header != null) ...[
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: header),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            const SizedBox(height: 14),
+          ],
           Expanded(
             key: scope?.bodyKey,
             child: KeyboardFocusRevealer(
@@ -360,8 +367,13 @@ class _PanelSheetState extends State<_PanelSheet> {
                   elevation: FloatingDepth.elevation,
                   shadowColor: FloatingDepth.color(context),
                   color: Theme.of(context).colorScheme.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(32),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(24),
+                    ),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: LayoutBuilder(

@@ -24,56 +24,63 @@ abstract final class Motion {
 }
 
 abstract final class Design {
-  static const radius = 28.0;
+  static const radius = 18.0;
   static const space = 24.0;
   static const chart = [
-    Color(0xff8b9d88),
-    Color(0xffa8a0ba),
-    Color(0xffb9a084),
-    Color(0xff839dac),
-    Color(0xffbc8b8b),
-    Color(0xff9b9b9b),
+    Color(0xff10b981),
+    Color(0xff3b82f6),
+    Color(0xfff59e0b),
+    Color(0xff8b5cf6),
+    Color(0xfff43f5e),
+    Color(0xff64748b),
   ];
   static ThemeData theme(bool dark) {
-    final foreground = dark ? const Color(0xfff3f2ef) : const Color(0xff202120);
-    final surface = dark ? const Color(0xff222523) : const Color(0xfffcfcfa);
+    final foreground = dark ? const Color(0xfff8fafc) : const Color(0xff0b0d10);
+    final surface = dark ? const Color(0xff0d0f12) : const Color(0xffffffff);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: foreground,
+          seedColor: dark ? const Color(0xff10b981) : const Color(0xff059669),
           brightness: dark ? Brightness.dark : Brightness.light,
         ).copyWith(
-          primary: foreground,
-          onPrimary: surface,
+          primary: dark ? const Color(0xff10b981) : const Color(0xff059669),
+          onPrimary: dark ? const Color(0xff04150e) : const Color(0xffffffff),
+          primaryContainer: dark
+              ? const Color(0xff0b291e)
+              : const Color(0xffecfdf5),
+          onPrimaryContainer: dark
+              ? const Color(0xff6ee7b7)
+              : const Color(0xff065f46),
           surface: surface,
           onSurface: foreground,
           onSurfaceVariant: dark
-              ? const Color(0xffadb4ae)
-              : const Color(0xff616861),
+              ? const Color(0xff8e97a4)
+              : const Color(0xff5c6573),
           surfaceContainerLow: dark
-              ? const Color(0xff1c201d)
-              : const Color(0xfff5f6f2),
+              ? const Color(0xff14171c)
+              : const Color(0xfff2f4f7),
           surfaceContainer: dark
-              ? const Color(0xff262b27)
-              : const Color(0xffeef0ea),
+              ? const Color(0xff1a1e25)
+              : const Color(0xffeaedf2),
           surfaceContainerHigh: dark
-              ? const Color(0xff2c312d)
-              : const Color(0xffe8ece4),
-          outline: dark ? const Color(0xff738077) : const Color(0xff7b857c),
-          outlineVariant: dark
-              ? const Color(0xff3c443e)
-              : const Color(0xffd9dfd6),
+              ? const Color(0xff222730)
+              : const Color(0xffe2e6ed),
           surfaceContainerHighest: dark
-              ? const Color(0xff303331)
-              : const Color(0xffe9ebe6),
-          error: dark ? const Color(0xffe7a19d) : const Color(0xffac3c35),
+              ? const Color(0xff2a303b)
+              : const Color(0xffd8dee7),
+          outline: dark ? const Color(0xff525a69) : const Color(0xff717a88),
+          outlineVariant: dark
+              ? const Color(0xff232832)
+              : const Color(0xffe2e6ed),
+          error: dark ? const Color(0xfff87171) : const Color(0xffdc2626),
+          onError: dark ? const Color(0xff2b0707) : const Color(0xffffffff),
         );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: 'Geist',
       scaffoldBackgroundColor: dark
-          ? const Color(0xff161917)
-          : const Color(0xfff1f2ee),
+          ? const Color(0xff000000)
+          : const Color(0xfff6f7f9),
       textTheme: TextTheme(
         displayLarge: TextStyle(
           fontSize: 56,
@@ -189,54 +196,60 @@ abstract final class Design {
         filled: true,
         fillColor: scheme.surfaceContainerLow,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+          horizontal: 14,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: scheme.primary.withValues(alpha: .45),
-            width: 1.5,
-          ),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.error),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          shape: const StadiumBorder(),
+          minimumSize: const Size(48, 50),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: 'Geist',
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
           side: BorderSide(color: scheme.outlineVariant),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.primaryContainer,
         checkmarkColor: scheme.onPrimaryContainer,
-        shape: const StadiumBorder(),
-        side: BorderSide.none,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .7)),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
@@ -258,20 +271,24 @@ abstract final class Design {
           height: 1.5,
           color: scheme.onSurfaceVariant,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        dragHandleColor: scheme.onSurface.withValues(alpha: .18),
+        dragHandleColor: scheme.onSurface.withValues(alpha: .22),
         dragHandleSize: const Size(36, 4),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       dividerTheme: DividerThemeData(
-        color: foreground.withValues(alpha: .08),
-        space: 28,
+        color: scheme.outlineVariant,
+        thickness: 1,
+        space: 24,
       ),
     );
   }
@@ -280,50 +297,8 @@ abstract final class Design {
 class CanvasBackground extends StatelessWidget {
   const CanvasBackground({super.key});
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(-.65, -.75),
-          radius: 1.6,
-          colors: dark
-              ? [
-                  const Color(0xff323832),
-                  const Color(0xff161917),
-                  const Color(0xff101211),
-                ]
-              : [
-                  const Color(0xfffbfcf8),
-                  const Color(0xffeff1eb),
-                  const Color(0xffe1e5de),
-                ],
-        ),
-      ),
-      child: CustomPaint(painter: _Grain(dark), child: const SizedBox.expand()),
-    );
-  }
-}
-
-class _Grain extends CustomPainter {
-  final bool dark;
-  _Grain(this.dark);
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()
-      ..color = (dark ? Colors.white : Colors.black).withValues(alpha: .035);
-    final random = math.Random(42);
-    for (var i = 0; i < s.width * s.height / 100; i++) {
-      c.drawCircle(
-        Offset(random.nextDouble() * s.width, random.nextDouble() * s.height),
-        .45,
-        p,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Grain old) => dark != old.dark;
+  Widget build(BuildContext context) =>
+      ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
 }
 
 class Entrance extends StatelessWidget {
@@ -515,7 +490,16 @@ class SectionHeading extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(2, 6, 2, 2),
     child: Row(
       children: [
-        Expanded(child: Text(text, style: Theme.of(c).textTheme.titleLarge)),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(c).textTheme.titleMedium?.copyWith(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+            ),
+          ),
+        ),
         ?trailing,
       ],
     ),
@@ -1469,7 +1453,7 @@ class _PillNavigationState extends State<PillNavigation>
                                 width: underlineWidth,
                                 height: underlineHeight,
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF34C759),
+                                  color: Theme.of(c).colorScheme.primary,
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
@@ -1714,8 +1698,8 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
         child: Surface(
           key: const ValueKey('top-toast-pill'),
           floating: true,
-          borderRadius: BorderRadius.circular(40),
-          padding: const EdgeInsets.all(10),
+          borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Semantics(
             liveRegion: true,
             child: Row(
@@ -1728,7 +1712,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
                   size: 20,
                   color: widget.error
                       ? Theme.of(c).colorScheme.error
-                      : Theme.of(c).colorScheme.onSurface,
+                      : Theme.of(c).colorScheme.primary,
                 ),
                 const SizedBox(width: 10),
                 Flexible(

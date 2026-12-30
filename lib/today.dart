@@ -250,7 +250,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 Icon(
                   LucideIcons.wallet,
                   size: 15,
-                  color: Theme.of(c).colorScheme.onSurfaceVariant,
+                  color: Theme.of(c).colorScheme.primary,
                 ),
                 Text(
                   'Balance',
@@ -264,7 +264,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   style: const TextStyle(
                     fontFamily: 'Geist Mono',
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -337,7 +337,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     final colors = Theme.of(c).colorScheme;
                     final isRunning = running != null;
                     final dotColor = isRunning
-                        ? const Color(0xFF2E9E5B)
+                        ? colors.primary
                         : colors.onSurfaceVariant.withValues(alpha: .55);
                     return Container(
                       padding: const EdgeInsets.symmetric(
@@ -346,13 +346,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                       ),
                       decoration: BoxDecoration(
                         color: isRunning
-                            ? const Color(0xFF2E9E5B).withValues(alpha: .12)
+                            ? colors.primary.withValues(alpha: .12)
                             : colors.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color: isRunning
-                              ? const Color(0xFF2E9E5B).withValues(alpha: .28)
-                              : colors.outlineVariant.withValues(alpha: .45),
+                              ? colors.primary.withValues(alpha: .32)
+                              : colors.outlineVariant,
                         ),
                       ),
                       child: Row(
@@ -379,7 +379,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                                 letterSpacing: 1.6,
                                 fontWeight: FontWeight.w600,
                                 color: isRunning
-                                    ? const Color(0xFF2E9E5B)
+                                    ? colors.primary
                                     : colors.onSurfaceVariant,
                               ),
                             ),
@@ -393,6 +393,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
+                    style: running == null
+                        ? null
+                        : FilledButton.styleFrom(
+                            backgroundColor: Theme.of(c).colorScheme.error,
+                            foregroundColor: Theme.of(c).colorScheme.onError,
+                          ),
                     onPressed: withFeedback(busy || confirming ? null : clock),
                     icon: Icon(
                       running == null ? LucideIcons.play : LucideIcons.square,
@@ -712,53 +718,70 @@ class _AnalogClockState extends State<AnalogClock>
   }
 
   @override
-  Widget build(BuildContext c) => Semantics(
-    label: 'Current time ${DateFormat('HH:mm').format(widget.now)}',
-    child: SizedBox(
-      width: 164,
-      height: 164,
-      child: CustomPaint(
-        painter: _ClockPainter(
-          controller,
-          Theme.of(c).colorScheme.onSurface,
-          Theme.of(c).colorScheme.surfaceContainerHighest,
-          widget.now,
-          MediaQuery.disableAnimationsOf(c) ? null : widget.clockNow,
+  Widget build(BuildContext c) {
+    final colors = Theme.of(c).colorScheme;
+    return Semantics(
+      label: 'Current time ${DateFormat('HH:mm').format(widget.now)}',
+      child: SizedBox(
+        width: 164,
+        height: 164,
+        child: CustomPaint(
+          painter: _ClockPainter(
+            controller,
+            colors.onSurface,
+            colors.surfaceContainerLow,
+            colors.outlineVariant,
+            colors.primary,
+            widget.now,
+            MediaQuery.disableAnimationsOf(c) ? null : widget.clockNow,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ClockPainter extends CustomPainter {
-  final Color ink, muted;
+  final Color ink, face, rim, accent;
   final DateTime sampledTime;
   final DateTime Function()? clockNow;
   _ClockPainter(
     Listenable animation,
     this.ink,
-    this.muted,
+    this.face,
+    this.rim,
+    this.accent,
     this.sampledTime,
     this.clockNow,
   ) : super(repaint: animation);
   @override
   void paint(Canvas c, Size s) {
     final center = s.center(Offset.zero), radius = s.width / 2;
-    c.drawCircle(center, radius, Paint()..color = muted.withValues(alpha: .35));
+    c.drawCircle(center, radius - .5, Paint()..color = face);
+    c.drawCircle(
+      center,
+      radius - .5,
+      Paint()
+        ..color = rim
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
     for (var i = 0; i < 60; i++) {
+      final cardinal = i % 15 == 0;
+      final hourTick = i % 5 == 0;
       final angle = i * math.pi / 30 - math.pi / 2;
       final outer =
-          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 13);
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 11);
       final inner =
           center +
           Offset(math.cos(angle), math.sin(angle)) *
-              (radius - (i % 5 == 0 ? 26 : 18));
+              (radius - (cardinal ? 25 : (hourTick ? 21 : 16)));
       c.drawLine(
         inner,
         outer,
         Paint()
-          ..color = ink.withValues(alpha: i % 5 == 0 ? .7 : .2)
-          ..strokeWidth = i % 5 == 0 ? 2 : 1
+          ..color = cardinal ? ink : ink.withValues(alpha: hourTick ? .62 : .22)
+          ..strokeWidth = cardinal ? 2.4 : (hourTick ? 1.8 : 1)
           ..strokeCap = StrokeCap.round,
       );
     }
@@ -787,18 +810,20 @@ class _ClockPainter extends CustomPainter {
       now.hour % 12 + (now.minute + seconds / 60) / 60,
       12,
       radius * .46,
-      5,
+      4.5,
       ink,
     );
-    hand(now.minute + seconds / 60, 60, radius * .67, 3, ink);
-    hand(seconds, 60, radius * .77, 1.2, ink.withValues(alpha: .5));
-    c.drawCircle(center, 4, Paint()..color = ink);
+    hand(now.minute + seconds / 60, 60, radius * .67, 2.8, ink);
+    hand(seconds, 60, radius * .78, 1.5, accent);
+    c.drawCircle(center, 4.2, Paint()..color = accent);
   }
 
   @override
   bool shouldRepaint(_ClockPainter old) =>
       ink != old.ink ||
-      muted != old.muted ||
+      face != old.face ||
+      rim != old.rim ||
+      accent != old.accent ||
       sampledTime != old.sampledTime ||
       clockNow != old.clockNow;
 }

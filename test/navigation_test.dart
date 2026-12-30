@@ -451,7 +451,7 @@ void main() {
         tester.element(finder),
         radius: 19,
       );
-      expect(lightDeco.color!.a, closeTo(.62, .001));
+      expect(lightDeco.color!.a, closeTo(.82, .001));
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(tapped, isTrue);
@@ -474,7 +474,7 @@ void main() {
         tester.element(finder),
         radius: 19,
       );
-      expect(darkDeco.color!.a, closeTo(.52, .001));
+      expect(darkDeco.color!.a, closeTo(.78, .001));
       expect(tester.takeException(), isNull);
     },
   );

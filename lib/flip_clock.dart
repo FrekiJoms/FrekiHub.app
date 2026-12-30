@@ -84,8 +84,13 @@ class _FlapDigitState extends State<_FlapDigit>
 
   @override
   Widget build(BuildContext c) {
-    final colors = Theme.of(c).colorScheme;
+    final theme = Theme.of(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final height = widget.size * 1.5;
+    final cardColor = dark
+        ? colors.surfaceContainer
+        : colors.surfaceContainerLow;
     Widget half(String digit, bool top) => SizedBox(
       height: height / 2,
       child: ClipRect(
@@ -95,7 +100,7 @@ class _FlapDigitState extends State<_FlapDigit>
           maxHeight: height,
           child: Container(
             height: height,
-            color: colors.surfaceContainerHighest,
+            color: cardColor,
             alignment: Alignment.center,
             child: Text(
               digit,
@@ -117,11 +122,15 @@ class _FlapDigitState extends State<_FlapDigit>
         ..rotateX(angle),
       child: child,
     );
-    return SizedBox(
+    return Container(
       width: widget.size * .75,
       height: height,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.outlineVariant),
+      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(8),
         child: AnimatedBuilder(
           animation: controller,
           builder: (c, _) {
@@ -169,7 +178,9 @@ class _FlapDigitState extends State<_FlapDigit>
                   child: IgnorePointer(
                     child: Container(
                       height: 1,
-                      color: colors.surface.withValues(alpha: .8),
+                      color: theme.scaffoldBackgroundColor.withValues(
+                        alpha: .75,
+                      ),
                     ),
                   ),
                 ),
