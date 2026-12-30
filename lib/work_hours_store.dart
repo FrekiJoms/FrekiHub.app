@@ -7,6 +7,7 @@ class WorkHoursBook {
   final List<OvertimeBatch> batches;
 
   static String paymentKey(String id) => 'overtime:$id';
+  static String nameKey(String id) => 'overtimeBatchName:$id';
 
   Iterable<Session> members(String id, Iterable<Session> records) =>
       records.where((s) => sessions[s.id]?.batchId == id);
@@ -151,7 +152,32 @@ extension WorkHoursStorage on AppDatabase {
     );
   });
 
-  Future<String> createOvertimeBatch(Set<String> ids) => transaction(() async {
+  Future<void> renameOvertimeBatch(String id, String name) =>
+      transaction(() async {
+        await _overtimeBatch(id);
+        final trimmed = name.trim();
+        if (trimmed.length > 60) {
+          throw const FormatException(
+            'Batch name must be 60 characters or fewer.',
+          );
+        }
+        if (trimmed.isEmpty) {
+          await (delete(
+            preferences,
+          )..where((p) => p.key.equals(WorkHoursBook.nameKey(id)))).go();
+        } else {
+          await pref(WorkHoursBook.nameKey(id), trimmed);
+        }
+      });
+
+  Future<String> createOvertimeBatch(
+    Set<String> ids, {
+    String? name,
+  }) => transaction(() async {
+    final trimmedName = name?.trim();
+    if (trimmedName != null && trimmedName.length > 60) {
+      throw const FormatException('Batch name must be 60 characters or fewer.');
+    }
     final all = await readAll();
     if (ids.isEmpty ||
         ids.any(
@@ -171,6 +197,9 @@ extension WorkHoursStorage on AppDatabase {
         paymentRecorded: false,
       ),
     );
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      await pref(WorkHoursBook.nameKey(id), trimmedName);
+    }
     await batch((writer) {
       for (final sessionId in ids) {
         writer.insert(
@@ -206,6 +235,9 @@ extension WorkHoursStorage on AppDatabase {
       const SessionHoursCompanion(batchId: Value(null)),
     );
     await (delete(overtimeBatches)..where((b) => b.id.equals(id))).go();
+    await (delete(
+      preferences,
+    )..where((p) => p.key.equals(WorkHoursBook.nameKey(id)))).go();
   });
 
   Future<OvertimeBatch> _overtimeBatch(String id) async {

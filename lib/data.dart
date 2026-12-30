@@ -895,9 +895,15 @@ class AppData {
     return (batch == null ? workLedger : batchLedger(batch)).bySession[id];
   }
 
-  int overtimeForDate(String day) {
+  String batchName(String id) {
+    final saved = prefs[WorkHoursBook.nameKey(id)]?.trim();
+    if (saved != null && saved.isNotEmpty) return saved;
+    return 'Batch #${id.split('-').last}';
+  }
+
+  int overtimeForDate(String day, {WorkLedger? currentLedger}) {
     var total = 0;
-    final daily = workLedger._sessionOvertimeByDay[day];
+    final daily = (currentLedger ?? workLedger)._sessionOvertimeByDay[day];
     if (daily == null) return total;
     for (final entry in daily.entries) {
       final batch = batchesById[work.sessions[entry.key]?.batchId];
@@ -906,6 +912,25 @@ class AppData {
           : batchLedger(batch)._sessionOvertimeByDay[day]?[entry.key] ?? 0;
     }
     return total;
+  }
+
+  int previewOvertimeForDate(OvertimeDate candidate) {
+    final base = workPolicy;
+    final previewPolicy = WorkPolicy(
+      standard: base.standard,
+      cutoff: base.cutoff,
+      breakMinutes: base.breakMinutes,
+      eligibility: base.eligibility,
+      basis: base.basis,
+      grace: base.grace,
+      threshold: base.threshold,
+      rounding: base.rounding,
+      hourlyRate: base.hourlyRate,
+      hourlyRateCurrency: base.hourlyRateCurrency,
+      overtimeDates: {...base.overtimeDates, candidate.day: candidate},
+    );
+    final ledger = WorkLedger.calculate(sessions, work.sessions, previewPolicy);
+    return overtimeForDate(candidate.day, currentLedger: ledger);
   }
 
   String get currency => prefs['currency'] ?? 'PHP';

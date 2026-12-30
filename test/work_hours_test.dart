@@ -80,8 +80,10 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     final record = shift('holiday', 17 * 60, 19 * 60, day: 23);
+    final dec24 = shift('dec24', 18 * 60, 20 * 60, day: 24);
     final data = (await tester.runAsync(() async {
       await db.into(db.sessions).insert(record);
+      await db.into(db.sessions).insert(dec24);
       await db.pref('clockFormat', '12');
       await db.saveOvertimeDate(
         OvertimeDate(record.day, startMinute: 960, endMinute: 1232),
@@ -111,27 +113,32 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Overtime'));
     await tester.pumpAndSettle();
+    expect(find.text('Dates'), findsOneWidget);
+    expect(find.text('Batches'), findsOneWidget);
+    expect(find.text('Policy'), findsOneWidget);
     expect(find.text('2 dates'), findsOneWidget);
     expect(find.text('4:00 PM–8:32 PM · 4h 32m window'), findsOneWidget);
     expect(find.text('2h OT'), findsNWidgets(2));
     expect(find.text('All day · Based on worked hours'), findsOneWidget);
+    expect(find.text('No recorded work'), findsOneWidget);
     expect(find.text('0m OT'), findsOneWidget);
-    expect(find.text('Batches'), findsOneWidget);
-    expect(find.text('Policy'), findsOneWidget);
 
     await tester.tap(find.text('Add date'));
     await tester.pumpAndSettle();
     expect(find.text('Add overtime date'), findsOneWidget);
-    expect(
-      find.text('Recorded work on this date counts as overtime.'),
-      findsOneWidget,
-    );
+    // Only unconfigured dates with existing completed sessions are selectable.
+    expect(find.text('24 Dec 2026'), findsOneWidget);
+    expect(find.text('23 Dec 2026'), findsNothing);
+    expect(find.text('25 Dec 2026'), findsNothing);
+    expect(find.text('Recorded work counts as overtime.'), findsOneWidget);
     await tester.tap(find.text('Time range'));
     await tester.pumpAndSettle();
     expect(find.text('Window length'), findsOneWidget);
     expect(find.text('1h'), findsOneWidget);
-    await tester.ensureVisible(find.text('Ends'));
+    // 1-tap quick duration chip updates window length without opening a wheel.
+    await tester.tap(find.text('+2h'));
     await tester.pumpAndSettle();
+    expect(find.text('2h'), findsOneWidget);
     await tester.tap(find.text('Ends'));
     await tester.pumpAndSettle();
     final minuteWheel = tester.widget<CupertinoPicker>(
@@ -142,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(find.text('1h 01m'), findsOneWidget);
+    expect(find.text('2h 01m'), findsOneWidget);
     await tester.tap(find.text('Save date'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -150,12 +157,14 @@ void main() {
     await tester.pumpAndSettle();
     final updated = await tester.runAsync(db.readAll);
     expect(updated!.workPolicy.overtimeDates, hasLength(3));
-    expect(find.text('4:00 PM–5:01 PM · 1h 01m window'), findsOneWidget);
+    expect(find.text('4:00 PM–6:01 PM · 2h 01m window'), findsOneWidget);
 
-    // Edit the newly saved date and verify live validation for an invalid range.
+    // Edit the newly saved date and verify pinned Remove date works without scrolling.
     await tester.tap(find.byTooltip('Dismiss message'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('4:00 PM–5:01 PM · 1h 01m window'));
+    await tester.ensureVisible(find.text('4:00 PM–6:01 PM · 2h 01m window'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4:00 PM–6:01 PM · 2h 01m window'));
     await tester.pumpAndSettle();
     expect(find.text('Edit overtime date'), findsOneWidget);
     await tester.tap(find.text('All day'));
@@ -165,14 +174,20 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('All day · Based on worked hours'), findsNWidgets(2));
+    final afterEdit = await tester.runAsync(db.readAll);
+    expect(
+      afterEdit!.workPolicy.overtimeDates.values.where((d) => d.allDay),
+      hasLength(2),
+    );
+    expect(
+      find.text('All day · Based on worked hours'),
+      findsAtLeastNWidgets(1),
+    );
     await tester.tap(find.byTooltip('Dismiss message'));
     await tester.pumpAndSettle();
 
-    // Remove the edited date via confirmation.
+    // Remove the edited date via pinned footer button + confirmation.
     await tester.tap(find.text('All day · Based on worked hours').first);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Remove date'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove date'));
     await tester.pumpAndSettle();
@@ -201,6 +216,136 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
   });
+
+  testWidgets(
+    'creates named batch with table format, green received receipt and hourly rate policy',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final otSession = shift('ot-1', 16 * 60, 18 * 60, day: 23);
+      final data = (await tester.runAsync(() async {
+        await db.into(db.sessions).insert(otSession);
+        await db.pref('clockFormat', '12');
+        await db.saveOvertimeDate(OvertimeDate('2026-12-25'));
+        return db.readAll();
+      }))!;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(body: HistoryScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overtime'));
+      await tester.pumpAndSettle();
+
+      // Configure hourly rate and policy directly from Policy tab.
+      await tester.tap(find.text('Policy'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '200');
+      await tester.tap(find.text('7h'));
+      await tester.tap(find.text('30m'));
+      await tester.tap(find.text('Save policy'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final afterPolicy = (await tester.runAsync(db.readAll))!;
+      expect(afterPolicy.workPolicy.hourlyRate, 20000);
+      expect(afterPolicy.workPolicy.hourlyRateCurrency, 'PHP');
+      expect(afterPolicy.workPolicy.standard, 420);
+      expect(afterPolicy.workPolicy.breakMinutes, 30);
+      expect(afterPolicy.workPolicy.overtimeDates, hasLength(1));
+      expect(
+        RuleCatalog.snapshot(afterPolicy)['session.overtime_hourly_rate'],
+        200.0,
+      );
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Create batch directly from Batches tab.
+      await tester.tap(find.text('Batches'));
+      await tester.pumpAndSettle();
+      expect(find.text('READY TO BATCH'), findsOneWidget);
+      await tester.tap(find.text('Select all ready (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create batch (1) · 2h OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('SAVED BATCHES'), findsOneWidget);
+      expect(find.text('(1 session)'), findsOneWidget);
+      expect(find.text('DATE'), findsOneWidget);
+      expect(find.text('TIME IN'), findsOneWidget);
+      expect(find.text('TIME OUT'), findsOneWidget);
+      expect(find.text('TOTAL HRS'), findsOneWidget);
+      expect(find.text('Total · Est. ₱400.00'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Rename batch inline from card action.
+      await tester.tap(find.byTooltip('Rename batch'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'December OT');
+      await tester.tap(find.text('Save name'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('December OT'), findsOneWidget);
+      final renamed = (await tester.runAsync(db.readAll))!;
+      final batchId = renamed.work.batches.single.id;
+      expect(
+        RuleCatalog.snapshot(renamed).keys
+            .any((k) => k.startsWith('settings.overtimeBatchName:')),
+        isFalse,
+      );
+      expect(renamed.batchName(batchId), 'December OT');
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Open batch, mark Received, confirm prefilled income, verify receipt.
+      await tester.tap(find.text('December OT'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Status'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Received').last);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Overtime compensation'), findsOneWidget);
+      expect(find.text('December OT'), findsWidgets);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        '400.00',
+      );
+      await tester.tap(find.text('Add as income').last);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Income received · ₱400.00'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    },
+  );
 
   testWidgets(
     'Overtime Back preserves Sessions scroll, filter and selection with animations',
@@ -577,4 +722,33 @@ void main() {
       expect((await db.readWorkHours()).batches.single.id, id);
     },
   );
+
+  test('hourly rate encodes cleanly and rename clears on dissolve', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    const policy = WorkPolicy(hourlyRate: 18550, hourlyRateCurrency: 'PHP');
+    expect(policy.estimatedPay(90 * minute), 27825);
+    final decoded = WorkPolicy.decode(policy.encode());
+    expect(decoded.hourlyRate, 18550);
+    expect(decoded.hourlyRateCurrency, 'PHP');
+    await db.saveWorkPolicy(policy);
+    final s = shift('late', 16 * 60, 18 * 60, day: 12);
+    await db.into(db.sessions).insert(s);
+    final id = await db.createOvertimeBatch({s.id}, name: 'Week 2 OT');
+    await db.restore(await db.backup());
+    final restored = await db.readAll();
+    expect(restored.workPolicy.hourlyRate, 18550);
+    expect(restored.batchName(id), 'Week 2 OT');
+    expect(
+      RuleCatalog.snapshot(restored)['session.overtime_hourly_rate'],
+      185.5,
+    );
+    await db.renameOvertimeBatch(id, 'Renamed OT');
+    expect((await db.readAll()).batchName(id), 'Renamed OT');
+    await db.dissolveOvertimeBatch(id);
+    expect(
+      (await db.readAll()).prefs.containsKey(WorkHoursBook.nameKey(id)),
+      isFalse,
+    );
+  });
 }

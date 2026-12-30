@@ -80,14 +80,31 @@ class WorkPolicy {
     this.grace = 0,
     this.threshold = 0,
     this.rounding = 1,
+    this.hourlyRate = 0,
+    this.hourlyRateCurrency,
     this.overtimeDates = const {},
   });
 
   static const preference = 'workHoursPolicy';
-  final int standard, cutoff, breakMinutes, grace, threshold, rounding;
+  final int standard,
+      cutoff,
+      breakMinutes,
+      grace,
+      threshold,
+      rounding,
+      hourlyRate;
+  final String? hourlyRateCurrency;
   final WorkEligibility eligibility;
   final OvertimeBasis basis;
   final Map<String, OvertimeDate> overtimeDates;
+
+  int estimatedPay(int overtimeMilliseconds) {
+    if (hourlyRate <= 0 || overtimeMilliseconds <= 0) return 0;
+    return ((BigInt.from(hourlyRate) * BigInt.from(overtimeMilliseconds) +
+                BigInt.from(Duration.millisecondsPerHour ~/ 2)) ~/
+            BigInt.from(Duration.millisecondsPerHour))
+        .toInt();
+  }
 
   bool includes(String kind) => switch (eligibility) {
     WorkEligibility.workAndOjt => kind == 'OJT' || kind == 'Work',
@@ -107,6 +124,11 @@ class WorkPolicy {
       'grace': grace,
       'threshold': threshold,
       'rounding': rounding,
+      if (hourlyRate > 0) 'hourlyRate': hourlyRate,
+      if (hourlyRate > 0 &&
+          hourlyRateCurrency != null &&
+          hourlyRateCurrency!.isNotEmpty)
+        'hourlyRateCurrency': hourlyRateCurrency,
       if (saved.isNotEmpty)
         'overtimeDates': [
           for (final day in saved.keys.toList()..sort()) saved[day]!.toJson(),
@@ -126,6 +148,17 @@ class WorkPolicy {
       return value;
     }
 
+    final rawRate = raw['hourlyRate'];
+    if (rawRate != null &&
+        (rawRate is! int || rawRate < 0 || rawRate > 9000000000000000)) {
+      throw const FormatException('Invalid hourly overtime rate.');
+    }
+    final rawRateCurrency = raw['hourlyRateCurrency'];
+    if (rawRateCurrency != null &&
+        (rawRateCurrency is! String || rawRateCurrency.trim().isEmpty)) {
+      throw const FormatException('Invalid hourly overtime rate currency.');
+    }
+
     T choice<T extends Enum>(List<T> values, String key) => values.firstWhere(
       (value) => value.name == raw[key],
       orElse: () => throw const FormatException('Invalid overtime rule.'),
@@ -137,6 +170,8 @@ class WorkPolicy {
       grace: minutes('grace', 0, 1440),
       threshold: minutes('threshold', 0, 1440),
       rounding: minutes('rounding', 1, 60),
+      hourlyRate: rawRate as int? ?? 0,
+      hourlyRateCurrency: rawRateCurrency as String?,
       eligibility: choice(WorkEligibility.values, 'eligibility'),
       basis: choice(OvertimeBasis.values, 'basis'),
       overtimeDates: OvertimeDate._decode(raw['overtimeDates']),

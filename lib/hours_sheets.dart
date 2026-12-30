@@ -82,43 +82,384 @@ class _HoursTotals extends StatelessWidget {
   );
 }
 
-class _OvertimeBatchesSheet extends ConsumerWidget {
-  const _OvertimeBatchesSheet(this.initial);
-  final AppData initial;
+class _BatchPalette {
+  const _BatchPalette({
+    required this.background,
+    required this.border,
+    required this.accent,
+    required this.label,
+    required this.icon,
+  });
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(dataProvider).value ?? initial;
-    return PanelContent(
-      header: const PanelHeading(title: 'Overtime batches'),
-      scrollable: data.work.batches.isNotEmpty,
-      child: data.work.batches.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Text(
-                'Select sessions and tap Review hours to create a batch.',
-              ),
-            )
-          : ListView.separated(
-              primary: true,
-              itemCount: data.work.batches.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final batch = data.work.batches[index];
-                return _HoursRow(
-                  displayDate(
-                    data,
-                    DateTime.fromMillisecondsSinceEpoch(batch.created),
-                  ),
-                  '${_workDuration(data.batchLedger(batch).combined(data.work.members(batch.id, data.sessions)).overtime)} OT · '
-                  '${OvertimeStatus.values.byName(batch.status).label}',
-                  onTap: () =>
-                      panel(context, _OvertimeBatchSheet(data, batch.id)),
-                );
-              },
-            ),
+  final Color background, border, accent;
+  final String label;
+  final IconData icon;
+}
+
+_BatchPalette _batchPalette(
+  BuildContext context,
+  OvertimeStatus status,
+  bool paymentRecorded,
+) {
+  final colors = Theme.of(context).colorScheme;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  if (status == OvertimeStatus.received && paymentRecorded) {
+    return _BatchPalette(
+      background: dark ? const Color(0xFF172C20) : const Color(0xFFE9F7EE),
+      border: const Color(0xFF2E9E5B).withValues(alpha: dark ? .55 : .40),
+      accent: dark ? const Color(0xFF55C486) : const Color(0xFF1B7F46),
+      label: 'Income received',
+      icon: LucideIcons.circleCheck,
     );
   }
+  if (status == OvertimeStatus.received) {
+    return _BatchPalette(
+      background: dark ? const Color(0xFF262A1B) : const Color(0xFFF6F8E8),
+      border: const Color(0xFF84A93C).withValues(alpha: .45),
+      accent: dark ? const Color(0xFFB5D66B) : const Color(0xFF577318),
+      label: 'Received · Add income',
+      icon: LucideIcons.banknote,
+    );
+  }
+  return switch (status) {
+    OvertimeStatus.filed => _BatchPalette(
+      background: dark ? const Color(0xFF192434) : const Color(0xFFEFF5FF),
+      border: const Color(0xFF3B82F6).withValues(alpha: .40),
+      accent: dark ? const Color(0xFF7CB2FF) : const Color(0xFF1D4ED8),
+      label: 'Filed',
+      icon: LucideIcons.fileCheck,
+    ),
+    OvertimeStatus.submitted => _BatchPalette(
+      background: dark ? const Color(0xFF2D2518) : const Color(0xFFFFF7E6),
+      border: const Color(0xFFD97706).withValues(alpha: .42),
+      accent: dark ? const Color(0xFFF5B851) : const Color(0xFFB45309),
+      label: 'Submitted',
+      icon: LucideIcons.send,
+    ),
+    _ => _BatchPalette(
+      background: colors.surfaceContainerLow,
+      border: colors.outlineVariant.withValues(alpha: .65),
+      accent: colors.onSurfaceVariant,
+      label: 'Pending',
+      icon: LucideIcons.clock,
+    ),
+  };
+}
+
+class _BatchSessionsTable extends StatelessWidget {
+  const _BatchSessionsTable({
+    required this.data,
+    required this.members,
+    required this.ledger,
+    required this.totalOvertimeMs,
+    this.estimatedPay = 0,
+    this.currency,
+    this.maxRows,
+    this.accent,
+  });
+
+  final AppData data;
+  final List<Session> members;
+  final WorkLedger ledger;
+  final int totalOvertimeMs;
+  final int estimatedPay;
+  final String? currency;
+  final int? maxRows;
+  final Color? accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final visible = maxRows != null && members.length > maxRows!
+        ? members.take(maxRows!).toList()
+        : members;
+    final hidden = members.length - visible.length;
+    final headerStyle = TextStyle(
+      fontSize: 9.5,
+      letterSpacing: 0.7,
+      fontWeight: FontWeight.w600,
+      color: colors.onSurfaceVariant,
+    );
+    final cellStyle = theme.textTheme.bodySmall?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: colors.onSurface,
+    );
+    Widget cell(
+      String text,
+      int flex, {
+      TextAlign align = TextAlign.left,
+      TextStyle? style,
+      Alignment boxAlign = Alignment.centerLeft,
+    }) => Expanded(
+      flex: flex,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Align(
+          alignment: boxAlign,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: boxAlign,
+            child: Text(text, maxLines: 1, textAlign: align, style: style),
+          ),
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Row(
+            children: [
+              cell('DATE', 26, style: headerStyle),
+              cell('TIME IN', 24, style: headerStyle),
+              cell('TIME OUT', 24, style: headerStyle),
+              cell(
+                'TOTAL HRS',
+                26,
+                align: TextAlign.right,
+                boxAlign: Alignment.centerRight,
+                style: headerStyle,
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: colors.outlineVariant.withValues(alpha: .45)),
+        for (var i = 0; i < visible.length; i++) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                cell(
+                  DateFormat('d MMM').format(calendarDate(visible[i].day)),
+                  26,
+                  style: cellStyle?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                cell(
+                  clockTime(data, visible[i].started),
+                  24,
+                  style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
+                ),
+                cell(
+                  visible[i].ended == null
+                      ? '—'
+                      : clockTime(data, visible[i].ended!),
+                  24,
+                  style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
+                ),
+                cell(
+                  _workDuration(ledger.bySession[visible[i].id]?.overtime ?? 0),
+                  26,
+                  align: TextAlign.right,
+                  boxAlign: Alignment.centerRight,
+                  style: cellStyle?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: accent ?? colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (i < visible.length - 1)
+            Divider(
+              height: 1,
+              color: colors.outlineVariant.withValues(alpha: .28),
+            ),
+        ],
+        if (hidden > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              '+$hidden more ${hidden == 1 ? 'session' : 'sessions'} · Tap to view all',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        Divider(height: 1, color: colors.outlineVariant.withValues(alpha: .55)),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  estimatedPay > 0 && currency != null
+                      ? 'Total · Est. ${money(estimatedPay, currency!)}'
+                      : 'Total',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _workDuration(totalOvertimeMs),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: accent ?? colors.primary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BatchReceiptCard extends StatelessWidget {
+  const _BatchReceiptCard({
+    required this.data,
+    required this.payment,
+    required this.palette,
+    this.compact = false,
+  });
+
+  final AppData data;
+  final Entry? payment;
+  final _BatchPalette palette;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final entry = payment;
+    final body = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 12,
+        vertical: compact ? 8 : 10,
+      ),
+      decoration: BoxDecoration(
+        color: palette.accent.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.accent.withValues(alpha: .28)),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.receiptText, size: 16, color: palette.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  entry == null
+                      ? 'Income received · Recorded'
+                      : 'Income received · ${money(entry.amount, entry.currency)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: palette.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (entry != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${walletMethodName(entry.method)} · ${entry.category} · ${displayDate(data, calendarDate(entry.day))}'
+                    '${!compact && entry.note.isNotEmpty ? '\n${entry.note}' : ''}',
+                    maxLines: compact ? 1 : 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (entry != null) ...[
+            const SizedBox(width: 6),
+            Text(
+              'Receipt',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: palette.accent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 14, color: palette.accent),
+          ],
+        ],
+      ),
+    );
+    if (entry == null) return body;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: withFeedback(
+        () => panel(
+          context,
+          EntryForm(data: data, day: entry.day, kind: 'income', entry: entry),
+        ),
+      ),
+      child: body,
+    );
+  }
+}
+
+class _RenameBatchSheet extends ConsumerStatefulWidget {
+  const _RenameBatchSheet(this.data, this.batchId);
+  final AppData data;
+  final String batchId;
+
+  @override
+  ConsumerState<_RenameBatchSheet> createState() => _RenameBatchSheetState();
+}
+
+class _RenameBatchSheetState extends ConsumerState<_RenameBatchSheet> {
+  late final _controller = TextEditingController(
+    text: widget.data.prefs[WorkHoursBook.nameKey(widget.batchId)] ?? '',
+  );
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await guarded(context, () async {
+      await ref
+          .read(databaseProvider)
+          .renameOvertimeBatch(widget.batchId, _controller.text);
+      if (!mounted) return;
+      dataToast(context, 'Batch name', DataAction.updated);
+      Navigator.pop(context);
+    });
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => PanelContent(
+    header: const PanelHeading(title: 'Rename batch'),
+    footer: AppButton(label: 'Save name', busy: _busy, onPressed: _save),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          maxLength: 60,
+          textCapitalization: TextCapitalization.sentences,
+          onSubmitted: (_) => _save(),
+          decoration: InputDecoration(
+            labelText: 'Batch name',
+            hintText: 'e.g. December OT',
+            helperText: 'Leave blank to use ${_batchLabel(widget.batchId)}.',
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _HoursSelection extends ConsumerStatefulWidget {
@@ -204,7 +545,7 @@ class _OvertimeBatchSheet extends ConsumerStatefulWidget {
 class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
   bool busy = false;
 
-  void _income(AppData data, WorkTotals totals) => panel(
+  void _income(AppData data, WorkTotals totals, int estimatedAmount) => panel(
     context,
     EntryForm(
       data: data,
@@ -212,12 +553,14 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
       kind: 'income',
       overtimeBatchId: widget.id,
       overtimeTotal: totals.overtime,
+      overtimeEstimatedAmount: estimatedAmount > 0 ? estimatedAmount : null,
     ),
   );
 
   Future<void> _setStatus(
     AppData data,
     WorkTotals totals,
+    int estimatedAmount,
     OvertimeStatus status,
   ) async {
     if (busy) return;
@@ -228,7 +571,7 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
           .setOvertimeBatchStatus(widget.id, status);
       if (!mounted) return;
       dataToast(context, 'Overtime batch', DataAction.updated);
-      if (prompt) _income(data, totals);
+      if (prompt) _income(data, totals, estimatedAmount);
     });
     if (mounted) setState(() => busy = false);
   }
@@ -263,12 +606,33 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
       ..sort((a, b) => a.started.compareTo(b.started));
     final ledger = data.batchLedger(batch);
     final totals = ledger.combined(members);
+    final batchPolicy = WorkPolicy.decode(batch.policy);
+    final rateCurrency = batchPolicy.hourlyRateCurrency ?? data.currency;
+    final estimated =
+        batchPolicy.hourlyRate > 0 && rateCurrency == data.currency
+        ? batchPolicy.estimatedPay(totals.overtime)
+        : 0;
     final status = OvertimeStatus.values.byName(batch.status);
+    final palette = _batchPalette(context, status, batch.paymentRecorded);
     final payment = data.entries
         .where((e) => e.occurrence == WorkHoursBook.paymentKey(batch.id))
         .firstOrNull;
+    final countText =
+        '(${members.length} ${members.length == 1 ? 'session' : 'sessions'})';
+    final theme = Theme.of(context);
     return PanelContent(
-      header: PanelHeading(title: _batchLabel(batch.id)),
+      header: PanelHeading(
+        title: data.batchName(batch.id),
+        trailing: IconButton(
+          tooltip: 'Rename batch',
+          onPressed: busy
+              ? null
+              : withFeedback(
+                  () => panel(context, _RenameBatchSheet(data, batch.id)),
+                ),
+          icon: const Icon(LucideIcons.pencil, size: 18),
+        ),
+      ),
       footer: payment != null
           ? AppButton(
               label: 'View income',
@@ -286,13 +650,62 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
           ? null
           : AppButton(
               label: 'Add as income',
-              onPressed: busy ? null : () => _income(data, totals),
+              onPressed: busy ? null : () => _income(data, totals, estimated),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _HoursTotals(totals),
-          const SizedBox(height: 8),
+          AnimatedContainer(
+            duration: Motion.duration(context, 200),
+            curve: Motion.curve,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: palette.background,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: palette.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(palette.icon, size: 15, color: palette.accent),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        palette.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: palette.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      countText,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _HoursTotals(totals),
+                if (!batch.paymentRecorded && batchPolicy.hourlyRate > 0) ...[
+                  const SizedBox(height: 6),
+                  _HoursRow(
+                    'Est. pay · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
+                    money(
+                      batchPolicy.estimatedPay(totals.overtime),
+                      rateCurrency,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           SkeletonValue(
             loading: busy,
             semanticsLabel: 'Updating overtime batch',
@@ -305,29 +718,34 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
                 _setStatus(
                   data,
                   totals,
+                  estimated,
                   OvertimeStatus.values.firstWhere((s) => s.label == value),
                 );
               },
             ),
           ),
-          if (batch.paymentRecorded)
-            _HoursRow(
-              'Income',
-              payment == null
-                  ? 'Recorded'
-                  : money(payment.amount, payment.currency),
-            ),
-          for (final s in members)
-            _HoursRow(
-              '${sessionDate(data, s)} · ${clockTime(data, s.started)}',
-              '${_workDuration(ledger.bySession[s.id]?.overtime ?? 0)} OT',
-            ),
-          if (!batch.paymentRecorded)
+          if (batch.paymentRecorded) ...[
+            const SizedBox(height: 10),
+            _BatchReceiptCard(data: data, payment: payment, palette: palette),
+          ],
+          const SizedBox(height: 12),
+          _BatchSessionsTable(
+            data: data,
+            members: members,
+            ledger: ledger,
+            totalOvertimeMs: totals.overtime,
+            estimatedPay: !batch.paymentRecorded ? estimated : 0,
+            currency: data.currency,
+            accent: palette.accent,
+          ),
+          if (!batch.paymentRecorded) ...[
+            const SizedBox(height: 6),
             AppButton(
               label: 'Ungroup',
               quiet: true,
               onPressed: busy ? null : _dissolve,
             ),
+          ],
         ],
       ),
     );
@@ -422,7 +840,7 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
           if (batch != null)
             _HoursRow(
               'Overtime batch',
-              _batchLabel(batch.id),
+              data.batchName(batch.id),
               onTap: () => panel(context, _OvertimeBatchSheet(data, batch.id)),
             ),
           const SizedBox(height: 8),
@@ -471,144 +889,6 @@ class _MinutesField extends StatelessWidget {
       labelText: label,
       hintText: hint,
       isDense: true,
-    ),
-  );
-}
-
-class _HoursPolicySheet extends ConsumerStatefulWidget {
-  const _HoursPolicySheet(this.data);
-  final AppData data;
-
-  @override
-  ConsumerState<_HoursPolicySheet> createState() => _HoursPolicySheetState();
-}
-
-class _HoursPolicySheetState extends ConsumerState<_HoursPolicySheet> {
-  late final policy = widget.data.workPolicy;
-  late final standard = TextEditingController(text: policy.standard.toString());
-  late final breakInput = TextEditingController(
-    text: policy.breakMinutes.toString(),
-  );
-  late final grace = TextEditingController(text: policy.grace.toString());
-  late final threshold = TextEditingController(
-    text: policy.threshold.toString(),
-  );
-  late var cutoff = TimeOfDay(
-    hour: policy.cutoff ~/ 60,
-    minute: policy.cutoff % 60,
-  );
-  late var eligibility = policy.eligibility;
-  late var basis = policy.basis;
-  late var rounding = policy.rounding;
-  bool busy = false, advanced = false;
-
-  static const eligibilityLabels = {
-    WorkEligibility.workAndOjt: 'Work and OJT',
-    WorkEligibility.workOnly: 'Work only',
-    WorkEligibility.all: 'All session types',
-    WorkEligibility.off: 'Off',
-  };
-  static const basisLabels = {
-    OvertimeBasis.both: 'Cutoff or daily hours',
-    OvertimeBasis.cutoff: 'After cutoff',
-    OvertimeBasis.daily: 'Over daily hours',
-  };
-
-  @override
-  void dispose() {
-    standard.dispose();
-    breakInput.dispose();
-    grace.dispose();
-    threshold.dispose();
-    super.dispose();
-  }
-
-  Future<void> save() async {
-    if (busy) return;
-    setState(() => busy = true);
-    await guarded(context, () async {
-      final next = WorkPolicy(
-        standard: _minutes(standard, 1, 1440),
-        cutoff: cutoff.hour * 60 + cutoff.minute,
-        breakMinutes: _minutes(breakInput, 0, 1440),
-        eligibility: eligibility,
-        basis: basis,
-        grace: _minutes(grace, 0, 1440, fallback: 0),
-        threshold: _minutes(threshold, 0, 1440, fallback: 0),
-        rounding: rounding,
-      );
-      await ref.read(databaseProvider).saveWorkPolicy(next);
-      if (!mounted) return;
-      dataToast(context, 'Working hours policy', DataAction.updated);
-      Navigator.pop(context);
-    });
-    if (mounted) setState(() => busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => PanelContent(
-    header: const PanelHeading(title: 'Working hours policy'),
-    footer: AppButton(label: 'Save policy', busy: busy, onPressed: save),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        selectField(
-          'Eligible sessions',
-          eligibilityLabels[eligibility]!,
-          eligibilityLabels.values.toList(),
-          (value) => setState(
-            () => eligibility = eligibilityLabels.entries
-                .firstWhere((e) => e.value == value)
-                .key,
-          ),
-        ),
-        _HoursRow(
-          'Regular cutoff',
-          cutoff.format(context),
-          onTap: () async {
-            final time = await showWheelTimePicker(
-              context: context,
-              initialTime: cutoff,
-            );
-            if (time != null && mounted) setState(() => cutoff = time);
-          },
-        ),
-        const SizedBox(height: 8),
-        _MinutesField('Daily standard (min)', standard),
-        const SizedBox(height: 8),
-        _MinutesField('Default break (min)', breakInput),
-        _HoursLink(
-          advanced ? 'Hide overtime rules' : 'Overtime rules',
-          advanced ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-          () => setState(() => advanced = !advanced),
-        ),
-        if (advanced) ...[
-          selectField(
-            'Overtime starts',
-            basisLabels[basis]!,
-            basisLabels.values.toList(),
-            (value) => setState(
-              () => basis = basisLabels.entries
-                  .firstWhere((e) => e.value == value)
-                  .key,
-            ),
-          ),
-          selectField(
-            'Rounding',
-            rounding == 1 ? 'Exact' : '$rounding min',
-            ['Exact', '5 min', '10 min', '15 min', '30 min', '60 min'],
-            (value) => setState(
-              () => rounding = value == 'Exact'
-                  ? 1
-                  : int.parse(value.split(' ').first),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _MinutesField('Grace period (min)', grace),
-          const SizedBox(height: 8),
-          _MinutesField('Minimum overtime per day (min)', threshold),
-        ],
-      ],
     ),
   );
 }

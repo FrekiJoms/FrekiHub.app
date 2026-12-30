@@ -224,6 +224,7 @@ class EntryForm extends ConsumerStatefulWidget {
   final Entry? entry;
   final String? overtimeBatchId;
   final int? overtimeTotal;
+  final int? overtimeEstimatedAmount;
   const EntryForm({
     super.key,
     required this.data,
@@ -232,6 +233,7 @@ class EntryForm extends ConsumerStatefulWidget {
     this.entry,
     this.overtimeBatchId,
     this.overtimeTotal,
+    this.overtimeEstimatedAmount,
   });
   @override
   ConsumerState<EntryForm> createState() => _EntryFormState();
@@ -259,7 +261,13 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             : widget.data.categories.first);
     method = e?.method ?? widget.data.methods.first;
     amount = TextEditingController(
-      text: e == null ? '' : editableMoney(e.amount, e.currency),
+      text: e != null
+          ? editableMoney(e.amount, e.currency)
+          : overtimePayment &&
+                widget.overtimeEstimatedAmount != null &&
+                widget.overtimeEstimatedAmount! > 0
+          ? editableMoney(widget.overtimeEstimatedAmount!, widget.data.currency)
+          : '',
     );
     note = TextEditingController(
       text: e?.note ?? (overtimePayment ? 'OT PAY' : ''),
@@ -358,7 +366,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         if (overtimePayment)
           spaced(
             _HoursRow(
-              _batchLabel(widget.overtimeBatchId!),
+              widget.data.batchName(widget.overtimeBatchId!),
               '${_workDuration(widget.overtimeTotal!)} OT',
             ),
           )
@@ -366,7 +374,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           spaced(
             _HoursRow(
               'Overtime income',
-              _batchLabel(
+              widget.data.batchName(
                 widget.entry!.occurrence!.substring('overtime:'.length),
               ),
             ),
