@@ -273,7 +273,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     final month = dayKey(period).substring(0, 7);
     final last = DateTime(period.year, period.month + 1, 0);
     final eligible = d.eligibleWalletKeys(wallet: wallet);
-    final eligibleAll = d.eligibleWalletKeys();
     final plannedForPeriod = project(d, period, last);
     final planned = plannedForPeriod
         .where(
@@ -283,29 +282,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         .toList();
     final summary = financeMonth(d, period, wallet, planned);
     final committed = walletCommitments(plannedForPeriod);
-    final goal = int.tryParse(d.prefs['savingsGoal:${d.currency}'] ?? '') ?? 0;
-    final saved = d
-        .scopedEntries(wallet: wallet)
-        .where((e) => e.kind == 'savings')
-        .fold(0, (sum, e) => sum + e.amount);
-    final savingsEntries =
-        d.savingsByWallet.entries
-            .where((e) => eligibleAll.contains(e.key.toLowerCase()))
-            .toList()
-          ..sort((a, b) => b.value.compareTo(a.value));
-    final breakdown = <String, int>{};
-    for (final e
-        in d
-            .scopedEntries(wallet: wallet, month: month)
-            .where((e) => e.kind == 'expense')) {
-      breakdown.update(
-        e.category,
-        (v) => v + e.amount,
-        ifAbsent: () => e.amount,
-      );
-    }
-    final categories = breakdown.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
     final timelineRows = <_TimelineItem>[];
     if (summary.opening != 0) {
       timelineRows.add(
@@ -435,10 +411,33 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               onPeriod: (next) =>
                   setState(() => period = DateTime(next.year, next.month)),
               onWallet: (name) => setState(() => wallet = name),
-              belowMonthCard: Chrome(
+              belowMonthCard: Surface(
                 padding: const EdgeInsets.all(6),
+                borderRadius: BorderRadius.circular(22),
                 child: Row(
                   children: [
+                    Expanded(
+                      child: _CompactPillButton(
+                        label: 'Transfer',
+                        icon: LucideIcons.arrowLeftRight,
+                        tooltip: 'Transfer money',
+                        onTap: () {
+                          if (accounts.length < 2) {
+                            toast(
+                              c,
+                              'Add another wallet first to transfer money.',
+                              error: true,
+                            );
+                            return;
+                          }
+                          panel(
+                            c,
+                            WalletTransferSheet(data: d, initialFrom: wallet),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: _CompactPillButton(
                         label: 'Plan',
@@ -508,135 +507,198 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                         icon: LucideIcons.chartPie,
                         onTap: () => panel(
                           c,
-                          PanelContent(
-                            header: PanelHeading(
-                              title: 'Analytics',
-                              trailing: _scopeTag(c),
-                            ),
-                            child: categories.isEmpty
-                                ? EmptyState(
-                                    'No spending this month.',
-                                    wallet == null
-                                        ? 'Expenses will show here by category.'
-                                        : 'No expenses assigned to $wallet this month.',
-                                    LucideIcons.chartPie,
-                                  )
-                                : Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        height: 180,
-                                        child: Semantics(
-                                          label:
-                                              'Category spending total ${money(summary.expenses, d.currency)} for ${wallet ?? 'all wallets'}',
-                                          child: PieChart(
-                                            PieChartData(
-                                              centerSpaceRadius: 48,
-                                              sectionsSpace: 4,
-                                              sections: List.generate(
-                                                categories.length,
-                                                (i) => PieChartSectionData(
-                                                  value: categories[i].value
-                                                      .toDouble(),
-                                                  color:
-                                                      Design.chart[i %
-                                                          Design.chart.length],
-                                                  radius: 26,
-                                                  showTitle: false,
-                                                ),
-                                              ),
-                                              pieTouchData: PieTouchData(
-                                                enabled: true,
-                                              ),
-                                            ),
-                                            duration: Motion.duration(c),
-                                          ),
+                          Consumer(
+                            builder: (c, ref, _) {
+                              final live = ref.watch(dataProvider).value ?? d;
+                              final liveMonth = dayKey(period).substring(0, 7);
+                              final liveLast = DateTime(
+                                period.year,
+                                period.month + 1,
+                                0,
+                              );
+                              final liveEligible = live.eligibleWalletKeys(
+                                wallet: wallet,
+                              );
+                              final livePlanned =
+                                  project(live, period, liveLast)
+                                      .where(
+                                        (p) => liveEligible.contains(
+                                          walletMethodName(p.rule.method)
+                                              .toLowerCase(),
                                         ),
-                                      ),
-                                      const SizedBox(height: 16),
-                                      ...List.generate(
-                                        categories.length,
-                                        (i) => Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 12,
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Container(
-                                                    width: 8,
-                                                    height: 8,
-                                                    decoration: BoxDecoration(
+                                      )
+                                      .toList();
+                              final liveSummary = financeMonth(
+                                live,
+                                period,
+                                wallet,
+                                livePlanned,
+                              );
+                              final liveBreakdown = <String, int>{};
+                              for (final e
+                                  in live
+                                      .scopedEntries(
+                                        wallet: wallet,
+                                        month: liveMonth,
+                                      )
+                                      .where((e) => e.kind == 'expense')) {
+                                liveBreakdown.update(
+                                  e.category,
+                                  (v) => v + e.amount,
+                                  ifAbsent: () => e.amount,
+                                );
+                              }
+                              final liveCategories =
+                                  liveBreakdown.entries.toList()..sort(
+                                    (a, b) => b.value.compareTo(a.value),
+                                  );
+                              return PanelContent(
+                                header: PanelHeading(
+                                  title: 'Analytics',
+                                  trailing: _scopeTag(c),
+                                ),
+                                child: liveCategories.isEmpty
+                                    ? EmptyState(
+                                        'No spending this month.',
+                                        wallet == null
+                                            ? 'Expenses will show here by category.'
+                                            : 'No expenses assigned to $wallet this month.',
+                                        LucideIcons.chartPie,
+                                      )
+                                    : Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          SizedBox(
+                                            height: 180,
+                                            child: Semantics(
+                                              label:
+                                                  'Category spending total ${money(liveSummary.expenses, live.currency)} for ${wallet ?? 'all wallets'}',
+                                              child: PieChart(
+                                                PieChartData(
+                                                  centerSpaceRadius: 48,
+                                                  sectionsSpace: 4,
+                                                  sections: List.generate(
+                                                    liveCategories.length,
+                                                    (i) => PieChartSectionData(
+                                                      value: liveCategories[i]
+                                                          .value
+                                                          .toDouble(),
                                                       color:
                                                           Design.chart[i %
                                                               Design
                                                                   .chart
                                                                   .length],
-                                                      shape: BoxShape.circle,
+                                                      radius: 26,
+                                                      showTitle: false,
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 10),
-                                                  Expanded(
-                                                    child: Text(
-                                                      categories[i].key,
-                                                    ),
+                                                  pieTouchData: PieTouchData(
+                                                    enabled: true,
                                                   ),
-                                                  if (summary.expenses > 0)
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.only(
-                                                            right: 8,
-                                                          ),
-                                                      child: Text(
-                                                        '${(categories[i].value * 100 / summary.expenses).round()}%',
-                                                        style: TextStyle(
-                                                          fontFamily:
-                                                              'Geist Mono',
-                                                          fontSize: 11,
-                                                          color: Theme.of(c)
-                                                              .colorScheme
-                                                              .onSurfaceVariant,
+                                                ),
+                                                duration: Motion.duration(c),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 16),
+                                          ...List.generate(
+                                            liveCategories.length,
+                                            (i) => Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: 12,
+                                              ),
+                                              child: Column(
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Container(
+                                                        width: 8,
+                                                        height: 8,
+                                                        decoration: BoxDecoration(
+                                                          color:
+                                                              Design.chart[i %
+                                                                  Design
+                                                                      .chart
+                                                                      .length],
+                                                          shape:
+                                                              BoxShape.circle,
                                                         ),
                                                       ),
-                                                    ),
-                                                  Text(
-                                                    money(
-                                                      categories[i].value,
-                                                      d.currency,
-                                                    ),
-                                                    style: const TextStyle(
-                                                      fontFamily: 'Geist Mono',
-                                                      fontSize: 12,
+                                                      const SizedBox(width: 10),
+                                                      Expanded(
+                                                        child: Text(
+                                                          liveCategories[i].key,
+                                                        ),
+                                                      ),
+                                                      if (liveSummary.expenses >
+                                                          0)
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets.only(
+                                                                right: 8,
+                                                              ),
+                                                          child: Text(
+                                                            '${(liveCategories[i].value * 100 / liveSummary.expenses).round()}%',
+                                                            style: TextStyle(
+                                                              fontFamily:
+                                                                  'Geist Mono',
+                                                              fontSize: 11,
+                                                              color: Theme.of(c)
+                                                                  .colorScheme
+                                                                  .onSurfaceVariant,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      Text(
+                                                        money(
+                                                          liveCategories[i]
+                                                              .value,
+                                                          live.currency,
+                                                        ),
+                                                        style: const TextStyle(
+                                                          fontFamily:
+                                                              'Geist Mono',
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    child: LinearProgressIndicator(
+                                                      value:
+                                                          liveSummary
+                                                                  .expenses <=
+                                                              0
+                                                          ? 0
+                                                          : liveCategories[i]
+                                                                    .value /
+                                                                liveSummary
+                                                                    .expenses,
+                                                      minHeight: 4,
+                                                      color:
+                                                          Design.chart[i %
+                                                              Design
+                                                                  .chart
+                                                                  .length],
+                                                      backgroundColor: Theme.of(c)
+                                                          .colorScheme
+                                                          .surfaceContainerHighest,
                                                     ),
                                                   ),
                                                 ],
                                               ),
-                                              const SizedBox(height: 8),
-                                              ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                                child: LinearProgressIndicator(
-                                                  value: summary.expenses <= 0
-                                                      ? 0
-                                                      : categories[i].value /
-                                                            summary.expenses,
-                                                  minHeight: 4,
-                                                  color:
-                                                      Design.chart[i %
-                                                          Design.chart.length],
-                                                  backgroundColor: Theme.of(c)
-                                                      .colorScheme
-                                                      .surfaceContainerHighest,
-                                                ),
-                                              ),
-                                            ],
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -646,126 +708,191 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       child: _CompactPillButton(
                         label: 'Savings',
                         icon: LucideIcons.piggyBank,
-                        onTap: () => panel(
-                          c,
-                          PanelContent(
-                            header: PanelHeading(
-                              title: 'Savings',
-                              trailing: IconButton(
-                                tooltip: 'Set savings goal',
-                                onPressed: withFeedback(() => savingsGoal(c)),
-                                icon: const Icon(
-                                  LucideIcons.pencilLine,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  wallet == null
-                                      ? 'SAVED · ALL WALLETS'
-                                      : 'SAVED · ${wallet!.toUpperCase()}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    letterSpacing: 1.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                NumberValue(money(saved, d.currency), size: 28),
-                                const SizedBox(height: 12),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: LinearProgressIndicator(
-                                    value: goal <= 0
-                                        ? 0
-                                        : (saved / goal).clamp(0, 1),
-                                    minHeight: 7,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  goal <= 0
-                                      ? 'Set a goal to see your progress.'
-                                      : 'of ${money(goal, d.currency)} · ${math.min(100, (saved * 100 / goal).round())}% saved${wallet == null ? '' : ' from this wallet'}',
-                                ),
-                                if (goal > 0 && wallet != null)
-                                  Text(
-                                    'The goal is shared across all wallets.',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Theme.of(c)
-                                          .colorScheme
-                                          .onSurfaceVariant,
+                        onTap: () {
+                          var localWallet = wallet;
+                          panel(
+                            c,
+                            StatefulBuilder(
+                              builder: (sheetCtx, setSheet) => Consumer(
+                                builder: (sheetCtx, ref, _) {
+                                  final live =
+                                      ref.watch(dataProvider).value ?? d;
+                                  final liveEligibleAll = live
+                                      .eligibleWalletKeys();
+                                  final liveGoal =
+                                      int.tryParse(
+                                        live.prefs['savingsGoal:${live.currency}'] ??
+                                            '',
+                                      ) ??
+                                      0;
+                                  final liveSaved = live
+                                      .scopedEntries(wallet: localWallet)
+                                      .where((e) => e.kind == 'savings')
+                                      .fold(0, (sum, e) => sum + e.amount);
+                                  final liveSavingsEntries =
+                                      live.savingsByWallet.entries
+                                          .where(
+                                            (e) => liveEligibleAll.contains(
+                                              e.key.toLowerCase(),
+                                            ),
+                                          )
+                                          .toList()
+                                        ..sort(
+                                          (a, b) => b.value.compareTo(a.value),
+                                        );
+                                  return PanelContent(
+                                    header: PanelHeading(
+                                      title: 'Savings',
+                                      trailing: IconButton(
+                                        tooltip: 'Set savings goal',
+                                        onPressed: withFeedback(
+                                          () => savingsGoal(sheetCtx),
+                                        ),
+                                        icon: const Icon(
+                                          LucideIcons.pencilLine,
+                                          size: 18,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                if (savingsEntries.isNotEmpty) ...[
-                                  const Divider(),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'BY WALLET',
-                                          style: TextStyle(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          localWallet == null
+                                              ? 'SAVED · ALL WALLETS'
+                                              : 'SAVED · ${localWallet!.toUpperCase()}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
                                             fontSize: 10,
                                             letterSpacing: 1.6,
-                                            fontWeight: FontWeight.w600,
-                                            color: Theme.of(c)
-                                                .colorScheme
-                                                .onSurfaceVariant,
                                           ),
                                         ),
-                                      ),
-                                      if (wallet != null)
-                                        TextButton(
-                                          onPressed: withFeedback(
-                                            () => setState(() => wallet = null),
+                                        const SizedBox(height: 8),
+                                        NumberValue(
+                                          money(liveSaved, live.currency),
+                                          size: 28,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
                                           ),
-                                          child: const Text('All wallets'),
+                                          child: LinearProgressIndicator(
+                                            value: liveGoal <= 0
+                                                ? 0
+                                                : (liveSaved / liveGoal).clamp(
+                                                    0,
+                                                    1,
+                                                  ),
+                                            minHeight: 7,
+                                          ),
                                         ),
-                                    ],
-                                  ),
-                                  for (final entry in savingsEntries)
-                                    ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                      visualDensity: VisualDensity.compact,
-                                      title: Text(entry.key),
-                                      subtitle: Text(
-                                        goal <= 0
-                                            ? 'Saved'
-                                            : '${math.min(100, (entry.value * 100 / goal).round())}% of the shared goal',
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                      trailing: Text(
-                                        money(entry.value, d.currency),
-                                        style: const TextStyle(
-                                          fontFamily: 'Geist Mono',
-                                          fontSize: 11,
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          liveGoal <= 0
+                                              ? 'Set a goal to see your progress.'
+                                              : 'of ${money(liveGoal, live.currency)} · ${math.min(100, (liveSaved * 100 / liveGoal).round())}% saved${localWallet == null ? '' : ' from this wallet'}',
                                         ),
-                                      ),
-                                      onTap: withFeedback(
-                                        () => setState(
-                                          () => wallet = wallet == entry.key
-                                              ? null
-                                              : entry.key,
-                                        ),
-                                      ),
+                                        if (liveGoal > 0 && localWallet != null)
+                                          Text(
+                                            'The goal is shared across all wallets.',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(sheetCtx)
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        if (liveSavingsEntries.isNotEmpty) ...[
+                                          const Divider(),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  'BY WALLET',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    letterSpacing: 1.6,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Theme.of(sheetCtx)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (localWallet != null)
+                                                TextButton(
+                                                  onPressed: withFeedback(() {
+                                                    setState(
+                                                      () => wallet = null,
+                                                    );
+                                                    setSheet(
+                                                      () => localWallet = null,
+                                                    );
+                                                  }),
+                                                  child: const Text(
+                                                    'All wallets',
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          for (final entry
+                                              in liveSavingsEntries)
+                                            ListTile(
+                                              contentPadding: EdgeInsets.zero,
+                                              dense: true,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              selected:
+                                                  localWallet == entry.key,
+                                              title: Text(entry.key),
+                                              subtitle: Text(
+                                                liveGoal <= 0
+                                                    ? 'Saved'
+                                                    : '${math.min(100, (entry.value * 100 / liveGoal).round())}% of the shared goal',
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                              trailing: Text(
+                                                money(
+                                                  entry.value,
+                                                  live.currency,
+                                                ),
+                                                style: const TextStyle(
+                                                  fontFamily: 'Geist Mono',
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                              onTap: withFeedback(() {
+                                                final next =
+                                                    localWallet == entry.key
+                                                    ? null
+                                                    : entry.key;
+                                                setState(() => wallet = next);
+                                                setSheet(
+                                                  () => localWallet = next,
+                                                );
+                                              }),
+                                            ),
+                                        ],
+                                      ],
                                     ),
-                                ],
-                              ],
+                                  );
+                                },
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 8),
             SectionHeading(
               'History',
               trailing: Row(
@@ -1177,34 +1304,45 @@ class _TimelineRow extends StatelessWidget {
         : masked
         ? walletMaskedAmount(currency)
         : '$sign${money(item.amount, currency)}';
+    final IconData badgeIcon;
+    final Color badgeColor;
+    if (item.planned) {
+      badgeIcon = LucideIcons.calendarClock;
+      badgeColor = const Color(0xFF1E88E5);
+    } else if (isCarryover) {
+      badgeIcon = LucideIcons.cornerDownRight;
+      badgeColor = scheme.onSurfaceVariant;
+    } else if (isTransfer) {
+      badgeIcon = LucideIcons.arrowLeftRight;
+      badgeColor = scheme.onSurfaceVariant;
+    } else if (isSavings) {
+      badgeIcon = LucideIcons.piggyBank;
+      badgeColor = const Color(0xFF2E7D32);
+    } else if (isIncome) {
+      badgeIcon = LucideIcons.arrowDownLeft;
+      badgeColor = const Color(0xFF2E7D32);
+    } else {
+      badgeIcon = LucideIcons.arrowUpRight;
+      badgeColor = const Color(0xFFC62828);
+    }
     return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: item.onTap == null ? null : withFeedback(item.onTap!),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (item.planned)
-              Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.only(right: 8),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1E88E5),
-                  shape: BoxShape.circle,
-                ),
-              )
-            else if (isCarryover)
-              Padding(
-                padding: const EdgeInsets.only(right: 4),
-                child: Icon(
-                  LucideIcons.cornerDownRight,
-                  size: 12,
-                  color: scheme.onSurfaceVariant,
-                ),
-              )
-            else
-              const SizedBox(width: 16),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: badgeColor.withValues(alpha: .10),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(badgeIcon, size: 15, color: badgeColor),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1215,29 +1353,29 @@ class _TimelineRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     showDay ? '${item.day} · ${item.detail}' : item.detail,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Text(
               amountText,
               style: TextStyle(
                 fontFamily: 'Geist Mono',
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: item.error != null
                     ? scheme.onSurfaceVariant
@@ -1254,44 +1392,51 @@ class _TimelineRow extends StatelessWidget {
 class _CompactPillButton extends StatelessWidget {
   final String label;
   final IconData icon;
+  final String? tooltip;
   final VoidCallback onTap;
   const _CompactPillButton({
     required this.label,
     required this.icon,
+    this.tooltip,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest
-          .withValues(alpha: .5),
-      borderRadius: BorderRadius.circular(20),
+    final colors = Theme.of(context).colorScheme;
+    final button = Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: withFeedback(onTap),
-        borderRadius: BorderRadius.circular(20),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 15),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+        borderRadius: BorderRadius.circular(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: colors.onSurface),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }

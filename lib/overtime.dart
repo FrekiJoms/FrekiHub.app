@@ -381,6 +381,7 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
   late int _grace;
   late int _threshold;
   late final TextEditingController _rateController;
+  String? _rateCurrency;
   bool _policyDirty = false;
   bool _savingPolicy = false;
   bool _showMorePolicy = false;
@@ -402,11 +403,11 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
     _rounding = policy.rounding;
     _grace = policy.grace;
     _threshold = policy.threshold;
+    _rateCurrency = policy.hourlyRate > 0
+        ? (policy.hourlyRateCurrency ?? currency)
+        : currency;
     _rateController.text = policy.hourlyRate > 0
-        ? editableMoney(
-            policy.hourlyRate,
-            policy.hourlyRateCurrency ?? currency,
-          )
+        ? editableMoney(policy.hourlyRate, _rateCurrency!)
         : '';
     _syncedPolicyJson = policy.encode();
     _policyDirty = false;
@@ -441,11 +442,48 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
     if (mounted) setState(() => _creatingBatch = false);
   }
 
+  Future<void> _setBatchStatus(
+    AppData data,
+    OvertimeBatch batch,
+    OvertimeStatus status,
+  ) async {
+    final members = data.work.members(batch.id, data.sessions).toList()
+      ..sort((a, b) => a.started.compareTo(b.started));
+    final totals = data.batchLedger(batch).combined(members);
+    final batchPolicy = WorkPolicy.decode(batch.policy);
+    final rateCurrency = batchPolicy.hourlyRateCurrency ?? data.currency;
+    final rawEstimated = batchPolicy.hourlyRate > 0
+        ? batchPolicy.estimatedPay(totals.overtime)
+        : 0;
+    final estimated = rateCurrency == data.currency ? rawEstimated : 0;
+    await guarded(context, () async {
+      final prompt = await ref
+          .read(databaseProvider)
+          .setOvertimeBatchStatus(batch.id, status);
+      if (!mounted) return;
+      dataToast(context, 'Overtime batch', DataAction.updated);
+      if (prompt) {
+        await panel(
+          context,
+          EntryForm(
+            data: data,
+            day: dayKey(DateTime.now()),
+            kind: 'income',
+            overtimeBatchId: batch.id,
+            overtimeTotal: totals.overtime,
+            overtimeEstimatedAmount: estimated > 0 ? estimated : null,
+          ),
+        );
+      }
+    });
+  }
+
   Future<void> _savePolicy(AppData data) async {
     if (_savingPolicy) return;
     setState(() => _savingPolicy = true);
     await guarded(context, () async {
-      final rateCurrency = data.workPolicy.hourlyRateCurrency ?? data.currency;
+      final rateCurrency =
+          _rateCurrency ?? data.workPolicy.hourlyRateCurrency ?? data.currency;
       final rawRate = _rateController.text.trim();
       final rateMinor = rawRate.isEmpty ? 0 : parseMoney(rawRate, rateCurrency);
       final next = WorkPolicy(
@@ -463,6 +501,7 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
       await ref.read(databaseProvider).saveWorkPolicy(next);
       if (!mounted) return;
       setState(() {
+        _rateCurrency = rateMinor > 0 ? rateCurrency : data.currency;
         _syncedPolicyJson = next.encode(dates: data.workPolicy.overtimeDates);
         _policyDirty = false;
       });
@@ -652,10 +691,16 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                             _selectedSessionIds.addAll(unbatchedIds);
                           }
                         }),
+                        onStatusChanged: (batch, status) =>
+                            _setBatchStatus(data, batch, status),
                       ),
                       _OvertimeTab.policy => _OvertimePolicyTab(
                         key: const ValueKey('policy'),
                         data: data,
+                        rateCurrency:
+                            _rateCurrency ??
+                            data.workPolicy.hourlyRateCurrency ??
+                            data.currency,
                         eligibility: _eligibility,
                         cutoff: _cutoff,
                         standard: _standard,
@@ -668,9 +713,15 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                         showMore: _showMorePolicy,
                         onToggleMore: () =>
                             setState(() => _showMorePolicy = !_showMorePolicy),
-                        onRateChanged: () => _markPolicyDirty(() {}),
-                        onClearRate: () =>
-                            _markPolicyDirty(() => _rateController.clear()),
+                        onRateChanged: () => _markPolicyDirty(() {
+                          if (_rateController.text.trim().isEmpty) {
+                            _rateCurrency = data.currency;
+                          }
+                        }),
+                        onClearRate: () => _markPolicyDirty(() {
+                          _rateController.clear();
+                          _rateCurrency = data.currency;
+                        }),
                         onEligibilityChanged: (v) =>
                             _markPolicyDirty(() => _eligibility = v),
                         onCutoffChanged: (v) =>
@@ -990,6 +1041,7 @@ class _OvertimeBatchesTab extends StatelessWidget {
     required this.nameController,
     required this.onToggleSession,
     required this.onSelectAll,
+    required this.onStatusChanged,
   });
 
   final AppData data;
@@ -998,6 +1050,8 @@ class _OvertimeBatchesTab extends StatelessWidget {
   final TextEditingController nameController;
   final ValueChanged<String> onToggleSession;
   final VoidCallback onSelectAll;
+  final void Function(OvertimeBatch batch, OvertimeStatus status)
+  onStatusChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1223,7 +1277,11 @@ class _OvertimeBatchesTab extends StatelessWidget {
                 child: Text('SAVED BATCHES', style: sectionStyle),
               ),
               for (final batch in batches) ...[
-                _OvertimeBatchCard(data: data, batch: batch),
+                _OvertimeBatchCard(
+                  data: data,
+                  batch: batch,
+                  onStatusChanged: (status) => onStatusChanged(batch, status),
+                ),
                 const SizedBox(height: 10),
               ],
             ],
@@ -1236,9 +1294,14 @@ class _OvertimeBatchesTab extends StatelessWidget {
 }
 
 class _OvertimeBatchCard extends StatelessWidget {
-  const _OvertimeBatchCard({required this.data, required this.batch});
+  const _OvertimeBatchCard({
+    required this.data,
+    required this.batch,
+    required this.onStatusChanged,
+  });
   final AppData data;
   final OvertimeBatch batch;
+  final ValueChanged<OvertimeStatus> onStatusChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1250,10 +1313,10 @@ class _OvertimeBatchCard extends StatelessWidget {
     final totals = ledger.combined(members);
     final batchPolicy = WorkPolicy.decode(batch.policy);
     final rateCurrency = batchPolicy.hourlyRateCurrency ?? data.currency;
-    final estimated =
-        batchPolicy.hourlyRate > 0 && rateCurrency == data.currency
+    final rawEstimated = batchPolicy.hourlyRate > 0
         ? batchPolicy.estimatedPay(totals.overtime)
         : 0;
+    final estimated = rateCurrency == data.currency ? rawEstimated : 0;
     final status = OvertimeStatus.values.byName(batch.status);
     final palette = _batchPalette(context, status, batch.paymentRecorded);
     final payment = data.entries
@@ -1329,28 +1392,60 @@ class _OvertimeBatchCard extends StatelessWidget {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.accent.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(palette.icon, size: 12, color: palette.accent),
-                        const SizedBox(width: 4),
-                        Text(
-                          palette.label,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.accent,
-                            fontWeight: FontWeight.w700,
+                  Builder(
+                    builder: (anchor) => Semantics(
+                      button: true,
+                      label: 'Change batch status, currently ${palette.label}',
+                      child: Material(
+                        color: palette.accent.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(999),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(999),
+                          onTap: withFeedback(() async {
+                            final next = await showChoiceMenu<OvertimeStatus>(
+                              anchor,
+                              choices: {
+                                for (final option in OvertimeStatus.values)
+                                  option: option.label,
+                              },
+                              selected: status,
+                            );
+                            if (next != null && next != status) {
+                              onStatusChanged(next);
+                            }
+                          }),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  palette.icon,
+                                  size: 12,
+                                  color: palette.accent,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  palette.label,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: palette.accent,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  LucideIcons.chevronDown,
+                                  size: 11,
+                                  color: palette.accent,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   if (!batch.paymentRecorded && batchPolicy.hourlyRate > 0)
@@ -1381,10 +1476,10 @@ class _OvertimeBatchCard extends StatelessWidget {
                   palette: palette,
                   compact: true,
                 ),
-              ] else if (batchPolicy.hourlyRate > 0 && estimated == 0) ...[
+              ] else if (rawEstimated > 0 && estimated == 0) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Est. ${money(batchPolicy.estimatedPay(totals.overtime), rateCurrency)} · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
+                  'Est. ${money(rawEstimated, rateCurrency)} · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -1402,6 +1497,7 @@ class _OvertimePolicyTab extends StatelessWidget {
   const _OvertimePolicyTab({
     super.key,
     required this.data,
+    required this.rateCurrency,
     required this.eligibility,
     required this.cutoff,
     required this.standard,
@@ -1426,6 +1522,7 @@ class _OvertimePolicyTab extends StatelessWidget {
   });
 
   final AppData data;
+  final String rateCurrency;
   final WorkEligibility eligibility;
   final int cutoff, standard, breakMinutes, rounding, grace, threshold;
   final OvertimeBasis basis;
@@ -1493,7 +1590,6 @@ class _OvertimePolicyTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     int? parsedRate;
-    final rateCurrency = data.workPolicy.hourlyRateCurrency ?? data.currency;
     final rawRate = rateController.text.trim();
     if (rawRate.isNotEmpty) {
       try {
@@ -1537,7 +1633,9 @@ class _OvertimePolicyTab extends StatelessWidget {
             if (parsedRate != null && parsedRate > 0) ...[
               const SizedBox(height: 4),
               Text(
-                '1h OT = ${money(parsedRate, data.currency)} (prefills income when batch is marked Received)',
+                rateCurrency == data.currency
+                    ? '1h OT = ${money(parsedRate, rateCurrency)} (prefills income when batch is marked Received)'
+                    : '1h OT = ${money(parsedRate, rateCurrency)} (saved in $rateCurrency; income prefill applies when currency matches)',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: colors.onSurfaceVariant,
                 ),
@@ -2018,11 +2116,20 @@ class _OvertimeDateSheet extends ConsumerStatefulWidget {
   ConsumerState<_OvertimeDateSheet> createState() => _OvertimeDateSheetState();
 }
 
+String _firstAvailableDay(AppData data) {
+  final configured = data.workPolicy.overtimeDates;
+  var candidate = DateTime.now();
+  while (configured.containsKey(dayKey(candidate))) {
+    candidate = calendarOffset(candidate, 1);
+  }
+  return dayKey(candidate);
+}
+
 class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
   late String day =
       widget.date?.day ??
       _recordedDateOptions(widget.data).firstOrNull?.day ??
-      dayKey(DateTime.now());
+      _firstAvailableDay(widget.data);
   late var allDay = widget.date?.allDay ?? true;
   late var start = widget.date?.startMinute ?? widget.data.workPolicy.cutoff;
   late var end = widget.date?.endMinute ?? math.min(start + 60, 1440);
@@ -2148,10 +2255,15 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
               '${previewPay > 0 ? ' (${money(previewPay, rateCurrency)})' : ''}'
         : 'Preview · 0m OT';
 
+    final alreadyConfigured =
+        widget.date?.day != day &&
+        liveData.workPolicy.overtimeDates.containsKey(day);
     final saveButton = AppButton(
       label: 'Save date',
       busy: saving,
-      onPressed: busy || !allDay && !validRange ? null : _save,
+      onPressed: busy || alreadyConfigured || !allDay && !validRange
+          ? null
+          : _save,
     );
 
     return PanelContent(
@@ -2209,15 +2321,69 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
             ],
           ),
           const SizedBox(height: 3),
-          Text(
-            selectedOption.summary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontSize: 11,
-              color: colors.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  selectedOption.summary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (selectedOption.count == 0) ...[
+                const SizedBox(width: 6),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: busy
+                      ? null
+                      : withFeedback(
+                          () => panel(
+                            context,
+                            SessionForm(data: liveData, day: day),
+                          ),
+                        ),
+                  icon: const Icon(LucideIcons.plus, size: 13),
+                  label: const Text(
+                    'Add session',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ],
           ),
+          if (alreadyConfigured) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: colors.error.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.circleAlert, size: 15, color: colors.error),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'This date already has an overtime rule. Open it to edit.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           IgnorePointer(
             ignoring: busy,

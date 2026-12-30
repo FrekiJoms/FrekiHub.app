@@ -608,10 +608,10 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
     final totals = ledger.combined(members);
     final batchPolicy = WorkPolicy.decode(batch.policy);
     final rateCurrency = batchPolicy.hourlyRateCurrency ?? data.currency;
-    final estimated =
-        batchPolicy.hourlyRate > 0 && rateCurrency == data.currency
+    final rawEstimated = batchPolicy.hourlyRate > 0
         ? batchPolicy.estimatedPay(totals.overtime)
         : 0;
+    final estimated = rateCurrency == data.currency ? rawEstimated : 0;
     final status = OvertimeStatus.values.byName(batch.status);
     final palette = _batchPalette(context, status, batch.paymentRecorded);
     final payment = data.entries
@@ -692,14 +692,11 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
                 ),
                 const SizedBox(height: 8),
                 _HoursTotals(totals),
-                if (!batch.paymentRecorded && batchPolicy.hourlyRate > 0) ...[
+                if (!batch.paymentRecorded && rawEstimated > 0) ...[
                   const SizedBox(height: 6),
                   _HoursRow(
                     'Est. pay · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
-                    money(
-                      batchPolicy.estimatedPay(totals.overtime),
-                      rateCurrency,
-                    ),
+                    money(rawEstimated, rateCurrency),
                   ),
                 ],
               ],

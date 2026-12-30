@@ -443,10 +443,10 @@ class PageBody extends StatelessWidget {
       final bottomPad = 126 + MediaQuery.paddingOf(c).bottom;
       final content = <Widget>[
         if (leading != null)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: leading),
+          Padding(padding: const EdgeInsets.only(bottom: 14), child: leading),
         for (var i = 0; i < children.length; i++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Entrance(index: i + 1, child: children[i]),
           ),
         KeyboardScrollSpacer(baseBottom: bottomPad),
@@ -511,11 +511,14 @@ class SectionHeading extends StatelessWidget {
   final Widget? trailing;
   const SectionHeading(this.text, {super.key, this.trailing});
   @override
-  Widget build(BuildContext c) => Row(
-    children: [
-      Expanded(child: Text(text, style: Theme.of(c).textTheme.titleLarge)),
-      ?trailing,
-    ],
+  Widget build(BuildContext c) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 6, 2, 2),
+    child: Row(
+      children: [
+        Expanded(child: Text(text, style: Theme.of(c).textTheme.titleLarge)),
+        ?trailing,
+      ],
+    ),
   );
 }
 

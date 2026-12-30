@@ -309,8 +309,8 @@ Widget sessionTile(
         child: ListTile(
           horizontalTitleGap: 12,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 6,
+            horizontal: 15,
+            vertical: 7,
           ),
           onTap: withFeedback(
             onTapOverride ??
@@ -342,11 +342,11 @@ Widget sessionTile(
                       : null,
                 )
               : Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: accent.withValues(alpha: .18)),
                   ),
                   child: Icon(

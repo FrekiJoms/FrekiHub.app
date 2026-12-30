@@ -293,9 +293,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               ),
             ),
           Surface(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
             child: Column(
               children: [
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 RepaintBoundary(
                   child: ValueListenableBuilder<DateTime>(
                     valueListenable: tick,
@@ -303,7 +304,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         AnalogClock(now: now, clockNow: widget.clockNow),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 ValueListenableBuilder<DateTime>(
                   valueListenable: tick,
                   builder: (c, now, _) => Text(
@@ -331,17 +332,64 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
-                  running == null
-                      ? 'READY WHEN YOU ARE'
-                      : 'YOUR SESSION IS RUNNING',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 2,
-                    color: Theme.of(c).colorScheme.onSurfaceVariant,
-                  ),
+                Builder(
+                  builder: (c) {
+                    final colors = Theme.of(c).colorScheme;
+                    final isRunning = running != null;
+                    final dotColor = isRunning
+                        ? const Color(0xFF2E9E5B)
+                        : colors.onSurfaceVariant.withValues(alpha: .55);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isRunning
+                            ? const Color(0xFF2E9E5B).withValues(alpha: .12)
+                            : colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isRunning
+                              ? const Color(0xFF2E9E5B).withValues(alpha: .28)
+                              : colors.outlineVariant.withValues(alpha: .45),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: dotColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              isRunning
+                                  ? 'YOUR SESSION IS RUNNING'
+                                  : 'READY WHEN YOU ARE',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                letterSpacing: 1.6,
+                                fontWeight: FontWeight.w600,
+                                color: isRunning
+                                    ? const Color(0xFF2E9E5B)
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -359,7 +407,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 RepaintBoundary(
                   child: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: note,

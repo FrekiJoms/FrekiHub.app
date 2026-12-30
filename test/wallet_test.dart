@@ -1274,4 +1274,168 @@ void main() {
       await tester.runAsync(() => db.close());
     },
   );
+
+  testWidgets(
+    'WalletTransferSheet picks wallets inline with auto-swap, avoids nested sheet, and edit preview does not double-count',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final today = dayKey(DateTime.now());
+      final initial = await tester.runAsync(() async {
+        await db.pref('methods', jsonEncode(['GCash', 'Cash', 'Maya']));
+        await db
+            .into(db.entries)
+            .insert(dated('inc', today, 'income', 100000, 'GCash'));
+        await db.saveTransfer(
+          day: today,
+          amount: 20000,
+          currency: 'PHP',
+          fromMethod: 'GCash',
+          toMethod: 'Cash',
+        );
+        return db.readAll();
+      });
+
+      final existingOcc = initial!.entries
+          .firstWhere((e) => e.kind == 'transfer_out')
+          .occurrence!;
+
+      // 1. New transfer via inline wallet picker (auto-swap when picking the opposite wallet).
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: WalletTransferSheet(
+                data: initial,
+                initialFrom: 'GCash',
+                initialTo: 'Cash',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('FROM'));
+      await tester.pumpAndSettle();
+      expect(find.text('SELECT SOURCE WALLET'), findsOneWidget);
+      expect(find.byType(DraggableScrollableSheet), findsNothing);
+      await tester.tap(find.text('Maya').last);
+      await tester.pumpAndSettle();
+      expect(find.text('SELECT SOURCE WALLET'), findsNothing);
+      expect(find.text('Maya'), findsOneWidget);
+
+      // Picking Cash for FROM auto-swaps TO to Maya.
+      await tester.tap(find.text('FROM'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cash').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Cash'), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+
+      // 2. Edit existing 200.00 GCash -> Cash transfer (balances are 800.00 & 200.00).
+      // Preview must show 800.00 / 200.00 (NOT 600.00 / 400.00 double-counted!).
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: WalletTransferSheet(
+                key: const ValueKey('edit-transfer'),
+                data: initial,
+                existingOccurrence: existingOcc,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('₱800.00'), findsOneWidget);
+      expect(find.text('₱200.00'), findsOneWidget);
+      expect(find.text('₱600.00'), findsNothing);
+      expect(find.text('₱400.00'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => db.close());
+    },
+  );
+
+  testWidgets(
+    'Finance Transfer quick action opens transfer sheet and Savings wallet tap updates both sheet and page scope',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final today = dayKey(DateTime.now());
+      final data = AppData(
+        const [],
+        [
+          dated('i', today, 'income', 100000, 'GCash'),
+          dated('s1', today, 'savings', 15000, 'GCash'),
+          dated('s2', today, 'savings', 5000, 'Maya'),
+        ],
+        const [],
+        {
+          'methods': jsonEncode(['GCash', 'Maya']),
+          'savingsGoal:PHP': '50000',
+        },
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            dataProvider.overrideWith((ref) => Stream.value(data)),
+          ],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(body: BudgetScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Quick action "Transfer" opens WalletTransferSheet.
+      await tester.ensureVisible(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Transfer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transfer money'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Transfer money'))).pop();
+      await tester.pumpAndSettle();
+
+      // Tapping Maya inside Savings sheet updates BOTH the sheet and BudgetScreen scope.
+      await tester.ensureVisible(find.text('Savings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Savings'));
+      await tester.pumpAndSettle();
+      expect(find.text('SAVED · ALL WALLETS'), findsOneWidget);
+      final sheetMaya = find.descendant(
+        of: find.byType(PanelContent),
+        matching: find.text('Maya'),
+      );
+      await tester.ensureVisible(sheetMaya);
+      await tester.tap(sheetMaya);
+      await tester.pumpAndSettle();
+      expect(find.text('SAVED · MAYA'), findsOneWidget);
+      Navigator.of(tester.element(find.text('SAVED · MAYA'))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('AVAILABLE · MAYA'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => db.close());
+    },
+  );
 }

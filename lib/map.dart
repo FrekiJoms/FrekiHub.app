@@ -1126,10 +1126,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             ),
                             child: Chrome(
                               key: const ValueKey('map-date-pill'),
-                              borderRadius: 24,
+                              borderRadius: 26,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
+                                horizontal: 12,
+                                vertical: 5,
                               ),
                               child: IntrinsicWidth(
                                 child: Column(
@@ -1138,14 +1138,14 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     SizedBox(
-                                      height: 28,
+                                      height: 34,
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
                                             tooltip: 'Previous timeline',
                                             style: IconButton.styleFrom(
-                                              minimumSize: const Size(24, 28),
+                                              minimumSize: const Size(32, 34),
                                               tapTargetSize:
                                                   MaterialTapTargetSize
                                                       .shrinkWrap,
@@ -1157,13 +1157,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                                 : withFeedback(() => shift(-1)),
                                             constraints:
                                                 const BoxConstraints.tightFor(
-                                                  width: 24,
-                                                  height: 28,
+                                                  width: 32,
+                                                  height: 34,
                                                 ),
                                             padding: EdgeInsets.zero,
                                             icon: const Icon(
                                               LucideIcons.chevronLeft,
-                                              size: 14,
+                                              size: 16,
                                             ),
                                           ),
                                           Expanded(
@@ -1254,11 +1254,11 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                                 () => openPeriodMenu(anchor),
                                               ),
                                               child: SizedBox(
-                                                width: 18,
-                                                height: 28,
+                                                width: 24,
+                                                height: 34,
                                                 child: Icon(
                                                   LucideIcons.chevronDown,
-                                                  size: 11,
+                                                  size: 13,
                                                   color:
                                                       scheme.onSurfaceVariant,
                                                 ),
@@ -1268,7 +1268,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                           IconButton(
                                             tooltip: 'Next timeline',
                                             style: IconButton.styleFrom(
-                                              minimumSize: const Size(24, 28),
+                                              minimumSize: const Size(32, 34),
                                               tapTargetSize:
                                                   MaterialTapTargetSize
                                                       .shrinkWrap,
@@ -1280,13 +1280,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                                 : withFeedback(() => shift(1)),
                                             constraints:
                                                 const BoxConstraints.tightFor(
-                                                  width: 24,
-                                                  height: 28,
+                                                  width: 32,
+                                                  height: 34,
                                                 ),
                                             padding: EdgeInsets.zero,
                                             icon: const Icon(
                                               LucideIcons.chevronRight,
-                                              size: 14,
+                                              size: 16,
                                             ),
                                           ),
                                         ],
@@ -1299,7 +1299,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                         button: true,
                                         hint: 'Open timeline logs',
                                         child: Opacity(
-                                          opacity: .55,
+                                          opacity: .72,
                                           child: SkeletonValue(
                                             loading: loading,
                                             semanticsLabel:
@@ -1314,8 +1314,8 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
                                               style: const TextStyle(
-                                                fontSize: 9,
-                                                height: 1.3,
+                                                fontSize: 10.5,
+                                                height: 1.35,
                                               ),
                                             ),
                                           ),
@@ -1331,15 +1331,15 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Align(
                     alignment: Alignment.topCenter,
                     child: Chrome(
                       key: const ValueKey('map-legends'),
-                      borderRadius: 22,
+                      borderRadius: 24,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 3,
+                        horizontal: 6,
+                        vertical: 4,
                       ),
                       child: ShaderMask(
                         blendMode: BlendMode.dstIn,

@@ -151,13 +151,17 @@ class WorkPolicy {
 
     final rawRate = raw['hourlyRate'];
     if (rawRate != null &&
-        (rawRate is! int || rawRate < 0 || rawRate > 9000000000000000)) {
+        (rawRate is! int || rawRate < 0 || rawRate > maxMoneyMinor)) {
       throw const FormatException('Invalid hourly overtime rate.');
     }
     final rawRateCurrency = raw['hourlyRateCurrency'];
-    if (rawRateCurrency != null &&
-        (rawRateCurrency is! String || rawRateCurrency.trim().isEmpty)) {
-      throw const FormatException('Invalid hourly overtime rate currency.');
+    String? hourlyRateCurrency;
+    if (rawRateCurrency != null) {
+      if (rawRateCurrency is! String ||
+          !currencyDigits.containsKey(rawRateCurrency.trim())) {
+        throw const FormatException('Invalid hourly overtime rate currency.');
+      }
+      hourlyRateCurrency = rawRateCurrency.trim();
     }
 
     T choice<T extends Enum>(List<T> values, String key) => values.firstWhere(
@@ -172,7 +176,7 @@ class WorkPolicy {
       threshold: minutes('threshold', 0, 1440),
       rounding: minutes('rounding', 1, 60),
       hourlyRate: rawRate as int? ?? 0,
-      hourlyRateCurrency: rawRateCurrency as String?,
+      hourlyRateCurrency: hourlyRateCurrency,
       eligibility: choice(WorkEligibility.values, 'eligibility'),
       basis: choice(OvertimeBasis.values, 'basis'),
       overtimeDates: OvertimeDate._decode(raw['overtimeDates']),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -297,6 +299,9 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
     },
   );
 
@@ -843,4 +848,128 @@ void main() {
       isFalse,
     );
   });
+
+  test('WorkPolicy.decode validates hourlyRateCurrency and maxMoneyMinor', () {
+    final validJson = const WorkPolicy(
+      hourlyRate: maxMoneyMinor,
+      hourlyRateCurrency: ' USD ',
+    ).encode();
+    final decoded = WorkPolicy.decode(validJson);
+    expect(decoded.hourlyRate, maxMoneyMinor);
+    expect(decoded.hourlyRateCurrency, 'USD');
+
+    final badCurrency = jsonEncode({
+      ...jsonDecode(validJson) as Map<String, dynamic>,
+      'hourlyRateCurrency': 'XYZ',
+    });
+    expect(() => WorkPolicy.decode(badCurrency), throwsFormatException);
+
+    final tooLarge = jsonEncode({
+      ...jsonDecode(validJson) as Map<String, dynamic>,
+      'hourlyRate': maxMoneyMinor + 1,
+    });
+    expect(() => WorkPolicy.decode(tooLarge), throwsFormatException);
+  });
+
+  testWidgets(
+    'policy helper uses rateCurrency, clear switches currency in one save, batch card hides zero/overflow est and updates status inline',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final todayStr = dayKey(DateTime.now());
+      final otSession = shift('ot-inline', 16 * 60, 18 * 60, day: 20);
+      final data = (await tester.runAsync(() async {
+        await db.into(db.sessions).insert(otSession);
+        await db.pref('currency', 'JPY');
+        await db.saveOvertimeDate(OvertimeDate(todayStr));
+        await db.saveWorkPolicy(
+          const WorkPolicy(
+            hourlyRate: maxMoneyMinor,
+            hourlyRateCurrency: 'USD',
+          ),
+        );
+        await db.createOvertimeBatch({otSession.id}, name: 'Overflow Batch');
+        return db.readAll();
+      }))!;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(body: HistoryScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overtime'));
+      await tester.pumpAndSettle();
+
+      // #3: Add date skips already-configured today when no unconfigured recorded dates are available.
+      await tester.tap(find.text('Add date'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This date already has an overtime rule. Open it to edit.'),
+        findsNothing,
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // #2 & #8: Batch card hides overflowed $0.00 estimate and supports inline status switching.
+      await tester.tap(find.text('Batches'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Est. \$0.00'), findsNothing);
+      await tester.tap(find.text('Pending'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Filed'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        (await tester.runAsync(db.readAll))!.work.batches.single.status,
+        OvertimeStatus.filed.name,
+      );
+      expect(find.text('Filed'), findsOneWidget);
+      if (find.byTooltip('Dismiss message').evaluate().isNotEmpty) {
+        await tester.tap(find.byTooltip('Dismiss message'));
+        await tester.pumpAndSettle();
+      }
+
+      // #1 & #7: Policy helper uses rateCurrency (USD, not JPY), and clearing rate switches to JPY in 1 save.
+      await tester.tap(find.text('Policy'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1h OT = \$'), findsOneWidget);
+      expect(find.textContaining('1h OT = ¥'), findsNothing);
+      await tester.tap(find.byTooltip('Clear rate'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hourly rate · JPY'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '1500');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1h OT = ¥1,500'), findsOneWidget);
+      await tester.tap(find.text('Save policy'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final savedPolicy = (await tester.runAsync(db.readAll))!.workPolicy;
+      expect(savedPolicy.hourlyRate, 1500);
+      expect(savedPolicy.hourlyRateCurrency, 'JPY');
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    },
+  );
 }

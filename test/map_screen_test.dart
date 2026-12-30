@@ -242,11 +242,11 @@ void main() {
       expect(
         tester.getRect(find.byTooltip('Previous timeline')).left -
             pillRect.left,
-        closeTo(10.8, 0.05),
+        closeTo(12.8, 0.05),
       );
       expect(
         pillRect.right - tester.getRect(find.byTooltip('Next timeline')).right,
-        closeTo(10.8, 0.05),
+        closeTo(12.8, 0.05),
       );
       expect(find.text('Month'), findsNothing);
 
@@ -518,12 +518,12 @@ void main() {
               find.ancestor(of: counts, matching: find.byType(Opacity)).first,
             )
             .opacity,
-        .55,
+        .72,
       );
 
       expect(
         tester.getRect(find.byTooltip('Previous timeline')).top,
-        closeTo(19.8, 0.05),
+        closeTo(21.8, 0.05),
       );
       expect(tester.getRect(find.byTooltip('Zoom in')).height, 44);
       final toolsRail = tester.getRect(
@@ -681,7 +681,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester.getRect(find.byTooltip('Previous timeline')).top,
-        closeTo(19.8, 0.05),
+        closeTo(21.8, 0.05),
       );
       await tester.tap(find.byTooltip('Map options'));
       await tester.pumpAndSettle();

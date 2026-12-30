@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.5.5', versionCode: 1);
+          const AppVersionInfo(versionName: '1.6.6', versionCode: 11);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -325,94 +325,123 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext c) {
     final d = widget.data;
     final theme = d.prefs['theme'] ?? 'system';
+    final divider = Divider(
+      height: 1,
+      indent: 40,
+      color: Theme.of(c).colorScheme.outlineVariant.withValues(alpha: .45),
+    );
+    Widget groupLabel(String text) => Padding(
+      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10.5,
+          letterSpacing: 1.5,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(c).colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
     return PageBody(
       title: 'SETTINGS',
       subtitle: 'Preferences & storage',
       children: [
-        Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.activity),
-                title: const Text('Activity logs'),
-                subtitle: const Text('Time, location and recorded actions'),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(() => panel(c, const LogsSheet())),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('WORKSPACE'),
+            Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.activity, size: 20),
+                    title: const Text('Activity logs'),
+                    subtitle: const Text('Time, location and recorded actions'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(() => panel(c, const LogsSheet())),
+                  ),
+                  divider,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.workflow, size: 20),
+                    title: const Text('Syntax builder'),
+                    subtitle: const Text('Conditions, rules & automation'),
+                    trailing: const Icon(LucideIcons.arrowUpRight, size: 18),
+                    onTap: withFeedback(() => openSyntaxBuilder(c)),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(LucideIcons.workflow),
-            title: const Text('Syntax builder'),
-            subtitle: const Text('Conditions, rules & automation'),
-            trailing: const Icon(LucideIcons.arrowUpRight, size: 18),
-            onTap: withFeedback(() => openSyntaxBuilder(c)),
-          ),
-        ),
-        Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.bell),
-                title: const Text('Saved-transaction notifications'),
-                subtitle: const Text(
-                  'Confirm amounts and merchants after saving',
-                ),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(
-                  () => guarded(c, () async {
-                    final allowed = await PermissionHints.request<bool>(
-                      c,
-                      'receiptNotificationPermission',
-                      manage: true,
-                    );
-                    if (allowed == null) return;
-                    if (allowed == true) {
-                      await AutomationSync.reconcile(
-                        ref.read(databaseProvider),
-                      );
-                      if (c.mounted) {
-                        toast(c, 'Saved-transaction notifications enabled');
-                      }
-                    } else if (c.mounted) {
-                      toast(
-                        c,
-                        'Allow FrekiHub notifications in Android settings',
-                      );
-                    }
-                  }),
-                ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('NOTIFICATIONS & OVERLAYS'),
+            Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.bell, size: 20),
+                    title: const Text('Saved-transaction notifications'),
+                    subtitle: const Text(
+                      'Confirm amounts and merchants after saving',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(
+                      () => guarded(c, () async {
+                        final allowed = await PermissionHints.request<bool>(
+                          c,
+                          'receiptNotificationPermission',
+                          manage: true,
+                        );
+                        if (allowed == null) return;
+                        if (allowed == true) {
+                          await AutomationSync.reconcile(
+                            ref.read(databaseProvider),
+                          );
+                          if (c.mounted) {
+                            toast(c, 'Saved-transaction notifications enabled');
+                          }
+                        } else if (c.mounted) {
+                          toast(
+                            c,
+                            'Allow FrekiHub notifications in Android settings',
+                          );
+                        }
+                      }),
+                    ),
+                  ),
+                  divider,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.volume2, size: 20),
+                    title: const Text('Notification sounds'),
+                    subtitle: const Text(
+                      'Choose a tone or Silent for each notification type',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(notificationSounds),
+                  ),
+                  divider,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.layers, size: 20),
+                    title: const Text('Confirm over other apps'),
+                    subtitle: const Text(
+                      'Review your session before clocking out from Dynamic Island',
+                    ),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(overlayPermission),
+                  ),
+                ],
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.volume2),
-                title: const Text('Notification sounds'),
-                subtitle: const Text(
-                  'Choose a tone or Silent for each notification type',
-                ),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(notificationSounds),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.layers),
-                title: const Text('Confirm over other apps'),
-                subtitle: const Text(
-                  'Review your session before clocking out from Dynamic Island',
-                ),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(overlayPermission),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         Surface(
           child: Column(
@@ -463,51 +492,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
-        Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.tags, size: 20),
-                title: const Text('Categories'),
-                subtitle: Text('${d.categories.length} categories'),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(() => manage('categories', d.categories)),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons.creditCard, size: 20),
-                title: const Text('Payment methods'),
-                subtitle: Text('${d.methods.length} ways to pay'),
-                trailing: const Icon(LucideIcons.chevronRight, size: 18),
-                onTap: withFeedback(() => manage('methods', d.methods)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(LucideIcons.volume2, size: 20),
-                title: const Text('Sound effects'),
-                subtitle: const Text(
-                  'Soft clicks, transitions, and timer cues',
-                ),
-                value: d.prefs['sound'] == 'true',
-                onChanged: (v) async {
-                  ActionFeedback.tap();
-                  await guarded(
-                    c,
-                    () async {
-                      await ref.read(databaseProvider).pref('sound', v);
-                      ActionFeedback.soundEnabled = v;
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            groupLabel('DATA & FEEDBACK'),
+            Surface(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.tags, size: 20),
+                    title: const Text('Categories'),
+                    subtitle: Text('${d.categories.length} categories'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(
+                      () => manage('categories', d.categories),
+                    ),
+                  ),
+                  divider,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons.creditCard, size: 20),
+                    title: const Text('Payment methods'),
+                    subtitle: Text('${d.methods.length} ways to pay'),
+                    trailing: const Icon(LucideIcons.chevronRight, size: 18),
+                    onTap: withFeedback(() => manage('methods', d.methods)),
+                  ),
+                  divider,
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(LucideIcons.volume2, size: 20),
+                    title: const Text('Sound effects'),
+                    subtitle: const Text(
+                      'Soft clicks, transitions, and timer cues',
+                    ),
+                    value: d.prefs['sound'] == 'true',
+                    onChanged: (v) async {
+                      ActionFeedback.tap();
+                      await guarded(
+                        c,
+                        () async {
+                          await ref.read(databaseProvider).pref('sound', v);
+                          ActionFeedback.soundEnabled = v;
+                        },
+                        success: 'Sound effects ${v ? 'enabled' : 'disabled'}',
+                        successIcon: v
+                            ? DataAction.enabled.icon
+                            : DataAction.disabled.icon,
+                      );
                     },
-                    success: 'Sound effects ${v ? 'enabled' : 'disabled'}',
-                    successIcon: v
-                        ? DataAction.enabled.icon
-                        : DataAction.disabled.icon,
-                  );
-                },
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         Surface(
           child: Column(
@@ -560,10 +599,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
         Surface(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
           child: ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(LucideIcons.refreshCw),
+            leading: const Icon(LucideIcons.refreshCw, size: 20),
             title: SkeletonValue(
               loading: busy && busyAction == 'update',
               semanticsLabel: 'Checking for updates',
@@ -588,7 +627,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.5.5'} · Local storage · No account',
+                'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.6'} · Local storage · No account',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.7,

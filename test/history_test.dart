@@ -200,8 +200,8 @@ void main() {
       final firstRowTop = tester.getTopLeft(find.text('To remove')).dy;
       expect(summaryTop - headerTop, lessThanOrEqualTo(125));
       expect(searchTop - summaryTop, lessThanOrEqualTo(140));
-      expect(toolbarTop - searchTop, lessThanOrEqualTo(60));
-      expect(firstRowTop, lessThan(420));
+      expect(toolbarTop - searchTop, lessThanOrEqualTo(72));
+      expect(firstRowTop, lessThan(460));
 
       // Change clock format via Date & time option inside Filters sheet.
       await tester.tap(find.byTooltip('Filters'));

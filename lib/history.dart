@@ -616,7 +616,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 10),
                       ],
                     ),
                   ),
@@ -624,7 +624,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                 // 2. Inline Summary (~120px, no card container)
                 SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: horizontal),
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 12),
                   sliver: SliverToBoxAdapter(
                     child: _InlineSessionSummary(
                       filtered: hasActiveQuery,
@@ -649,7 +649,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                 // 3. Search Bar (~52px, integrated filter access)
                 SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 6),
+                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 10),
                   sliver: SliverToBoxAdapter(
                     child: TextField(
                       controller: search,
@@ -666,7 +666,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         fillColor: colors.surfaceContainerLow,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
-                          vertical: 11,
+                          vertical: 13,
                         ),
                         prefixIconConstraints: const BoxConstraints(
                           minWidth: 40,
@@ -767,7 +767,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 38),
+                          constraints: const BoxConstraints(minHeight: 42),
                           child: Row(
                             children: [
                               Expanded(
@@ -838,8 +838,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     }),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 8,
+                                        horizontal: 10,
+                                        vertical: 10,
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -852,7 +852,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                               color: colors.onSurface,
                                             ),
                                           ),
-                                          const SizedBox(width: 3),
+                                          const SizedBox(width: 4),
                                           Icon(
                                             LucideIcons.chevronDown,
                                             size: 13,
@@ -864,6 +864,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 4),
                               Tooltip(
                                 message: ascending
                                     ? 'Ascending; switch to descending'
@@ -874,26 +875,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       ? 'Ascending; switch to descending'
                                       : 'Descending; switch to ascending',
                                   child: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(10),
                                     onTap: withFeedback(
                                       () => setState(
                                         () => ascending = !ascending,
                                       ),
                                     ),
                                     child: SizedBox(
-                                      width: 34,
-                                      height: 36,
+                                      width: 40,
+                                      height: 40,
                                       child: Icon(
                                         ascending
                                             ? LucideIcons.arrowUp
                                             : LucideIcons.arrowDown,
-                                        size: 15,
+                                        size: 16,
                                         color: colors.onSurface,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 4),
                               Builder(
                                 builder: (anchor) => Tooltip(
                                   message: 'View and selection options',
@@ -901,7 +903,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     button: true,
                                     label: 'View and selection options',
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(10),
                                       onTap: withFeedback(() async {
                                         final choices =
                                             <_HistoryMenuAction?, String>{
@@ -953,11 +955,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         }
                                       }),
                                       child: SizedBox(
-                                        width: 34,
-                                        height: 36,
+                                        width: 40,
+                                        height: 40,
                                         child: Icon(
                                           LucideIcons.ellipsis,
-                                          size: 16,
+                                          size: 17,
                                           color: colors.onSurfaceVariant,
                                         ),
                                       ),

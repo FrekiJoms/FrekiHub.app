@@ -320,9 +320,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 6),
-          const PageTitle('CALENDAR'),
-          const SizedBox(height: 16),
+          const SizedBox(
+            height: 48,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 56),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: PageTitle('CALENDAR'),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -411,38 +421,40 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               ),
               const SizedBox(width: 8),
               Chrome(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
                       tooltip: 'Previous $modeUnit',
                       constraints: const BoxConstraints.tightFor(
-                        width: 34,
-                        height: 34,
+                        width: 38,
+                        height: 38,
                       ),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       onPressed: withFeedback(() => shift(-1)),
                       icon: const Icon(LucideIcons.chevronLeft, size: 17),
                     ),
+                    const SizedBox(width: 2),
                     IconButton(
                       tooltip: 'Next $modeUnit',
                       constraints: const BoxConstraints.tightFor(
-                        width: 34,
-                        height: 34,
+                        width: 38,
+                        height: 38,
                       ),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       onPressed: withFeedback(() => shift(1)),
                       icon: const Icon(LucideIcons.chevronRight, size: 17),
                     ),
+                    const SizedBox(width: 2),
                     Builder(
                       builder: (anchor) => IconButton(
                         tooltip: 'Calendar options',
                         constraints: const BoxConstraints.tightFor(
-                          width: 34,
-                          height: 34,
+                          width: 38,
+                          height: 38,
                         ),
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
@@ -478,7 +490,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _CalendarModeControl(
             index: mode,
             onChanged: (next) {
@@ -491,7 +503,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               });
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Expanded(
             child: AnimatedSwitcher(
               duration: Motion.duration(c),
