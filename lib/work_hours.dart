@@ -100,10 +100,11 @@ class WorkPolicy {
 
   int estimatedPay(int overtimeMilliseconds) {
     if (hourlyRate <= 0 || overtimeMilliseconds <= 0) return 0;
-    return ((BigInt.from(hourlyRate) * BigInt.from(overtimeMilliseconds) +
-                BigInt.from(Duration.millisecondsPerHour ~/ 2)) ~/
-            BigInt.from(Duration.millisecondsPerHour))
-        .toInt();
+    final estimate =
+        (BigInt.from(hourlyRate) * BigInt.from(overtimeMilliseconds) +
+            BigInt.from(Duration.millisecondsPerHour ~/ 2)) ~/
+        BigInt.from(Duration.millisecondsPerHour);
+    return estimate > BigInt.from(maxMoneyMinor) ? 0 : estimate.toInt();
   }
 
   bool includes(String kind) => switch (eligibility) {

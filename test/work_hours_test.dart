@@ -126,7 +126,8 @@ void main() {
     await tester.tap(find.text('Add date'));
     await tester.pumpAndSettle();
     expect(find.text('Add overtime date'), findsOneWidget);
-    // Only unconfigured dates with existing completed sessions are selectable.
+    // Unconfigured dates with completed work are available as shortcuts.
+    expect(find.text('Choose date'), findsOneWidget);
     expect(find.text('24 Dec 2026'), findsOneWidget);
     expect(find.text('23 Dec 2026'), findsNothing);
     expect(find.text('25 Dec 2026'), findsNothing);
@@ -215,6 +216,97 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
+  });
+
+  testWidgets(
+    'saves a future holiday without sessions and preserves rate currency',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final data = (await tester.runAsync(() async {
+        await db.pref('currency', 'JPY');
+        await db.saveWorkPolicy(
+          const WorkPolicy(hourlyRate: 20001, hourlyRateCurrency: 'USD'),
+        );
+        return db.readAll();
+      }))!;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            home: Scaffold(body: HistoryScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Overtime'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose date'));
+      await tester.pumpAndSettle();
+      final yearWheel = tester.widget<CupertinoPicker>(
+        find.byType(CupertinoPicker).at(2),
+      );
+      final controller = yearWheel.scrollController!;
+      final nextYear = controller.selectedItem + 1;
+      controller.jumpToItem(nextYear);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Preview · 0m OT'), findsOneWidget);
+      await tester.tap(find.text('Save date'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final saved = (await tester.runAsync(db.readAll))!;
+      expect(
+        saved.workPolicy.overtimeDates.values.single.day,
+        startsWith('$nextYear-'),
+      );
+      expect(saved.workPolicy.overtimeDates.values.single.allDay, isTrue);
+      expect(
+        saved.overtimeForDate(saved.workPolicy.overtimeDates.keys.single),
+        0,
+      );
+      expect(find.text('No recorded work'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Policy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hourly rate · USD'), findsOneWidget);
+      await tester.ensureVisible(find.text('Work only'));
+      await tester.tap(find.text('Work only'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save policy'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      final policy = (await tester.runAsync(db.readAll))!.workPolicy;
+      expect(policy.eligibility, WorkEligibility.workOnly);
+      expect(policy.hourlyRateCurrency, 'USD');
+      expect(policy.hourlyRate, 20001);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  test('hourly estimates stay inside the Finance amount limit', () {
+    const policy = WorkPolicy(
+      hourlyRate: maxMoneyMinor,
+      hourlyRateCurrency: 'USD',
+    );
+    expect(policy.estimatedPay(hour), maxMoneyMinor);
+    expect(policy.estimatedPay(hour + minute), 0);
   });
 
   testWidgets(
