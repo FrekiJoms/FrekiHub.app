@@ -293,7 +293,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
               ),
             ),
           Surface(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+            padding: Design.styleOf(c).isCompact
+                ? const EdgeInsets.fromLTRB(16, 14, 16, 14)
+                : const EdgeInsets.fromLTRB(22, 22, 22, 20),
             child: Column(
               children: [
                 const SizedBox(height: 4),
@@ -304,19 +306,24 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         AnalogClock(now: now, clockNow: widget.clockNow),
                   ),
                 ),
-                const SizedBox(height: 18),
-                ValueListenableBuilder<DateTime>(
-                  valueListenable: tick,
-                  builder: (c, now, _) => Text(
-                    'Current time · ${DateFormat(d.prefs['clockFormat'] == '12' ? 'hh:mm:ss a' : 'HH:mm:ss').format(now)}',
-                    style: TextStyle(
-                      fontFamily: 'Geist Mono',
-                      fontSize: 11,
-                      color: Theme.of(c).colorScheme.onSurfaceVariant,
+                if (running != null || d.prefs['clockFormat'] == '12') ...[
+                  SizedBox(height: Design.styleOf(c).isCompact ? 10 : 16),
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: tick,
+                    builder: (c, now, _) => Text(
+                      running != null
+                          ? 'Current time · ${DateFormat(d.prefs['clockFormat'] == '12' ? 'hh:mm:ss a' : 'HH:mm:ss').format(now)}'
+                          : DateFormat('a').format(now),
+                      style: TextStyle(
+                        fontFamily: 'Geist Mono',
+                        fontSize: 11,
+                        letterSpacing: running != null ? 0 : 1.2,
+                        color: Theme.of(c).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
+                ],
+                SizedBox(height: Design.styleOf(c).isCompact ? 12 : 16),
                 ValueListenableBuilder<DateTime>(
                   valueListenable: tick,
                   builder: (c, now, _) => FlipClock(
@@ -464,8 +471,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 LucideIcons.clock3,
               ),
             )
-          else
-            ...recent.take(3).map((s) => sessionTile(c, ref, d, s)),
+          else ...[
+            for (var i = 0; i < math.min(3, recent.length); i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: Design.styleOf(c).borderWidth,
+                  color: Theme.of(c).colorScheme.outlineVariant.withValues(
+                    alpha: Theme.of(c).brightness == Brightness.dark
+                        ? .70
+                        : .80,
+                  ),
+                ),
+              sessionTile(c, ref, d, recent[i], horizontal: 4),
+            ],
+          ],
         ],
       ),
     );
@@ -793,7 +813,68 @@ class _ClockPainter extends CustomPainter {
         _paintCupertino(c, center, radius, hourValue, minuteValue, seconds);
       case UiStyle.atelier:
         _paintAtelier(c, center, radius, hourValue, minuteValue, seconds);
+      case UiStyle.liquidGlass:
+        _paintLiquidGlass(c, center, radius, hourValue, minuteValue, seconds);
     }
+  }
+
+  void _paintLiquidGlass(
+    Canvas c,
+    Offset center,
+    double radius,
+    double hourValue,
+    double minuteValue,
+    double seconds,
+  ) {
+    c.drawCircle(
+      center,
+      radius - 6,
+      Paint()
+        ..color = Colors.white.withValues(alpha: .14)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    c.drawCircle(
+      center,
+      radius - 20,
+      Paint()
+        ..color = accent.withValues(alpha: .18)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8,
+    );
+    for (var i = 0; i < 12; i++) {
+      final cardinal = i % 3 == 0;
+      final angle = i * math.pi / 6 - math.pi / 2;
+      final outer =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 10);
+      final inner =
+          center +
+          Offset(math.cos(angle), math.sin(angle)) *
+              (radius - (cardinal ? 22 : 16));
+      c.drawLine(
+        inner,
+        outer,
+        Paint()
+          ..color = cardinal ? accent : ink.withValues(alpha: .52)
+          ..strokeWidth = cardinal ? 2.4 : 1.5
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    _drawTaperedHand(c, center, hourValue, 12, radius * .44, 3.0, 1.4, ink);
+    _drawTaperedHand(c, center, minuteValue, 60, radius * .67, 2.2, 1.0, ink);
+    _drawHand(
+      c,
+      center,
+      seconds,
+      60,
+      radius * .80,
+      1.5,
+      accent,
+      tail: 16,
+      cap: StrokeCap.round,
+    );
+    c.drawCircle(center, 4.8, Paint()..color = accent);
+    c.drawCircle(center, 2.0, Paint()..color = Colors.white);
   }
 
   void _paintObsidian(

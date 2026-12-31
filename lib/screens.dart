@@ -118,7 +118,7 @@ Widget selectField(
   changed: changed,
 );
 Widget spaced(Widget child) =>
-    Padding(padding: const EdgeInsets.only(bottom: 16), child: child);
+    Padding(padding: const EdgeInsets.only(bottom: 10), child: child);
 String sessionDate(AppData d, Session s) {
   return displayDate(d, calendarDate(s.day));
 }
@@ -276,257 +276,25 @@ Widget sessionTile(
   Session s, {
   bool selecting = false,
   bool selected = false,
+  double horizontal = 4,
   VoidCallback? onTapOverride,
 }) {
-  final theme = Theme.of(c);
-  final colors = theme.colorScheme;
-  final dark = theme.brightness == Brightness.dark;
-  final tokens = Design.styleOf(c);
-  final cardRadius = BorderRadius.circular(tokens.cardRadius);
-  final badgeRadius = (tokens.controlRadius - 1).clamp(4.0, 14.0).toDouble();
-  final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 12.0).toDouble();
-  final running = s.ended == null;
-  final accent = running
-      ? colors.primary
-      : switch (s.kind) {
-          'OJT' => tokens.savingsColor,
-          'Work' => tokens.positiveColor,
-          _ => sessionTypeColor(s.kind, dark),
-        };
   final conditionName = s.note.startsWith('Automatic · ')
       ? s.note.substring('Automatic · '.length)
       : null;
 
-  return AnimatedContainer(
-    duration: Motion.duration(c, 160),
-    curve: Motion.curve,
-    decoration: BoxDecoration(
-      borderRadius: cardRadius,
-      border: selecting && selected
-          ? Border.all(
-              color: colors.primary,
-              width: math.max(1.5, tokens.borderWidth + 0.5),
-            )
-          : null,
-    ),
-    child: Surface(
-      padding: EdgeInsets.zero,
-      borderRadius: cardRadius,
-      child: Material(
-        color: selecting && selected
-            ? colors.primary.withValues(alpha: dark ? .12 : .06)
-            : Colors.transparent,
-        child: ListTile(
-          horizontalTitleGap: 12,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 7,
-          ),
-          onTap: withFeedback(
-            onTapOverride ??
-                () => panel(c, SessionForm(data: data, session: s, day: s.day)),
-          ),
-          onLongPress: !selecting && conditionName != null
-              ? withFeedback(
-                  () => openSyntaxBuilder(c, conditionName: conditionName),
-                )
-              : null,
-          leading: selecting
-              ? Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? colors.primary : Colors.transparent,
-                    border: Border.all(
-                      color: selected ? colors.primary : colors.outlineVariant,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: selected
-                      ? Icon(
-                          LucideIcons.check,
-                          size: 14,
-                          color: colors.onPrimary,
-                        )
-                      : null,
-                )
-              : Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: dark ? .14 : .10),
-                    borderRadius: BorderRadius.circular(badgeRadius),
-                    border: Border.all(
-                      width: tokens.borderWidth,
-                      color: accent.withValues(alpha: dark ? .28 : .22),
-                    ),
-                  ),
-                  child: Icon(
-                    sessionTypeIcon(s.kind, running: running),
-                    size: 17,
-                    color: accent,
-                  ),
-                ),
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  sessionDate(data, s),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -.2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                elapsed(durationOf(s)),
-                style: TextStyle(
-                  fontFamily: 'Geist Mono',
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: running ? accent : colors.onSurface,
-                ),
-              ),
-              if (!selecting) ...[
-                const SizedBox(width: 3),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 14,
-                  color: colors.onSurfaceVariant.withValues(alpha: .55),
-                ),
-              ],
-            ],
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: dark ? .14 : .10),
-                      borderRadius: BorderRadius.circular(chipRadius),
-                      border: Border.all(
-                        width: tokens.borderWidth,
-                        color: accent.withValues(alpha: dark ? .28 : .22),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (running) ...[
-                          Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          s.kind,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '${clockTime(data, s.started)} – ${running ? 'Running' : clockTime(data, s.ended!)}',
-                    style: TextStyle(
-                      fontFamily: 'Geist Mono',
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      fontSize: 12,
-                      color: running ? accent : colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              if (s.note.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    s.note,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.35,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              if (conditionName != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Material(
-                    color: accent.withValues(alpha: dark ? .14 : .09),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(chipRadius),
-                      side: BorderSide(
-                        width: tokens.borderWidth,
-                        color: accent.withValues(alpha: dark ? .28 : .22),
-                      ),
-                    ),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(chipRadius),
-                      onTap: withFeedback(
-                        () =>
-                            openSyntaxBuilder(c, conditionName: conditionName),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(LucideIcons.workflow, size: 12, color: accent),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                'Condition set',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ),
+  return _FlatSessionRow(
+    data: data,
+    session: s,
+    horizontal: horizontal,
+    selecting: selecting,
+    selected: selected,
+    onTap:
+        onTapOverride ??
+        () => panel(c, SessionForm(data: data, session: s, day: s.day)),
+    onLongPress: !selecting && conditionName != null
+        ? withFeedback(() => openSyntaxBuilder(c, conditionName: conditionName))
+        : null,
   );
 }
 

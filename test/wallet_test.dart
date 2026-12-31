@@ -301,8 +301,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('AVAILABLE BALANCE'), findsOneWidget);
-    await tester.tap(find.text('All wallets'));
+    expect(find.text('BALANCE'), findsAtLeastNWidgets(1));
+    await tester.tap(find.bySemanticsLabel(RegExp('Finance scope')));
     await tester.pumpAndSettle();
     expect(find.text('Finance scope'), findsOneWidget);
     final gcash = find.text('GCash');
@@ -375,9 +375,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('AVAILABLE BALANCE'), findsOneWidget);
+    expect(find.text('BALANCE'), findsAtLeastNWidgets(1));
 
-    await tester.tap(find.text('All wallets'));
+    await tester.tap(find.bySemanticsLabel(RegExp('Finance scope')));
     await tester.pumpAndSettle();
     final gcash = find.text('GCash');
     await tester.ensureVisible(gcash);
@@ -385,7 +385,7 @@ void main() {
     await tester.tap(gcash);
     await tester.pumpAndSettle();
 
-    expect(find.text('AVAILABLE · GCASH'), findsOneWidget);
+    expect(find.text('BALANCE · GCASH'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Savings'));
     await tester.pumpAndSettle();
@@ -669,7 +669,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Unified overview card starts synchronized for all wallets.
-      expect(find.text('AVAILABLE BALANCE'), findsOneWidget);
+      expect(find.text('BALANCE'), findsAtLeastNWidgets(1));
       expect(find.text('₱1,000.00'), findsWidgets);
 
       // 2. Add a new wallet/payment method from Finance "+" button.
@@ -700,9 +700,11 @@ void main() {
       expect(find.text('₱750.00'), findsWidgets);
 
       // 4. Scope Finance to Maya and verify BOTH Total Balance and Month Net cards scope to Maya.
-      await tester.ensureVisible(find.text('All wallets').first);
+      await tester.ensureVisible(
+        find.bySemanticsLabel(RegExp('Finance scope')).first,
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('All wallets').first);
+      await tester.tap(find.bySemanticsLabel(RegExp('Finance scope')).first);
       await tester.pumpAndSettle();
       final mayaChoice = find.text('Maya').last;
       await tester.ensureVisible(mayaChoice);
@@ -710,7 +712,7 @@ void main() {
       await tester.tap(mayaChoice);
       await tester.pumpAndSettle();
 
-      expect(find.text('AVAILABLE · MAYA'), findsOneWidget);
+      expect(find.text('BALANCE · MAYA'), findsOneWidget);
       expect(find.text(money(-25000, 'PHP')), findsWidgets);
 
       // 5. Card design preference updates immediately via dataProvider.
@@ -904,9 +906,9 @@ void main() {
 
       await tester.longPress(gcashCard);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Remove wallet'));
+      await tester.ensureVisible(find.byTooltip('Remove wallet'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove wallet'));
+      await tester.tap(find.byTooltip('Remove wallet'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pump();
@@ -1031,6 +1033,83 @@ void main() {
       expect(afterFailure!.methods, contains('Maya'));
       expect(afterFailure.prefs['wallet:Maya:package'], 'com.paymaya');
       expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => db.close());
+    },
+  );
+
+  testWidgets(
+    'Add wallet blocks duplicate installed app package under a different name',
+    (tester) async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(NativeSession.channel, null),
+      );
+      messenger.setMockMethodCallHandler(NativeSession.channel, (call) async {
+        switch (call.method) {
+          case 'notificationApps':
+            return [
+              {'name': 'GoTyme Bank', 'package': 'ph.com.gotyme'},
+              {'name': 'Maya', 'package': 'com.paymaya'},
+            ];
+          case 'permissionStatus':
+            return {'notificationPermission': false};
+          default:
+            return null;
+        }
+      });
+
+      await tester.runAsync(() async {
+        await db.pref('methods', jsonEncode(['Cash', 'GoTymePH']));
+        await db.pref('walletOrder', jsonEncode(['Cash', 'GoTymePH']));
+        await db.pref('wallet:GoTymePH:package', 'ph.com.gotyme');
+      });
+      final initial = await tester.runAsync(() => db.readAll());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            dataProvider.overrideWith((ref) => Stream.value(initial!)),
+          ],
+          child: MaterialApp(
+            theme: Design.theme(false),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: WalletSection(
+                  data: initial!,
+                  accounts: walletAccounts(initial),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Add wallet'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Pick installed app'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pick installed app'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Already added as GoTymePH'), findsOneWidget);
+      await tester.tap(find.text('GoTyme Bank'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('already added as "GoTymePH"'),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -1234,9 +1313,9 @@ void main() {
       // Current month Available Balance carries forward ₱30 + ₱5,000 - 5*₱400 = ₱3,030.
       expect(find.text('₱3,030.00'), findsWidgets);
       // Overview card stays in full view without a collapse/dropdown toggle.
-      expect(find.text('Income'), findsOneWidget);
-      expect(find.text('Spent'), findsOneWidget);
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.byTooltip('Income'), findsOneWidget);
+      expect(find.byTooltip('Spent'), findsOneWidget);
+      expect(find.byTooltip('Saved'), findsOneWidget);
       expect(find.text('Show less'), findsNothing);
       expect(find.text('Show more'), findsNothing);
 
@@ -1256,7 +1335,7 @@ void main() {
 
       // Navigating back to previous month shows ₱30.00 Available Balance cleanly.
       await tester.scrollUntilVisible(
-        find.text('AVAILABLE BALANCE'),
+        find.text('BALANCE').first,
         -300,
         scrollable: scroller,
       );
@@ -1265,9 +1344,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('₱30.00'), findsWidgets);
       expect(find.text('Balance carried over'), findsNothing);
-      expect(find.text('Income'), findsOneWidget);
-      expect(find.text('Spent'), findsOneWidget);
-      expect(find.text('Saved'), findsOneWidget);
+      expect(find.byTooltip('Income'), findsOneWidget);
+      expect(find.byTooltip('Spent'), findsOneWidget);
+      expect(find.byTooltip('Saved'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -1431,7 +1510,7 @@ void main() {
       expect(find.text('SAVED · MAYA'), findsOneWidget);
       Navigator.of(tester.element(find.text('SAVED · MAYA'))).pop();
       await tester.pumpAndSettle();
-      expect(find.text('AVAILABLE · MAYA'), findsOneWidget);
+      expect(find.text('BALANCE · MAYA'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

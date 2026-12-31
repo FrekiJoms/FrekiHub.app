@@ -11,19 +11,24 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   static const _viewNames = ['year', 'month', 'week', 'day'];
   static const _hourHeight = 56.0;
   static const _timeGutter = 44.0;
+  static const _virtualCenter = 10000;
 
   late DateTime selected;
+  late DateTime _pageAnchor;
   late int mode;
   late bool collapsed;
   late bool labels;
   final sessionsByDay = <String, List<Session>>{};
   final entriesByDay = <String, List<Entry>>{};
-  final ScrollController _weekScroll = ScrollController();
+  late final List<PageController> _pageControllers = List.generate(
+    4,
+    (_) => PageController(initialPage: _virtualCenter),
+  );
 
   String? storedSelection;
-  String? _lastWeekScrollKey;
-  int _periodDir = 0;
-  int _agendaDir = 0;
+  String? _summaryCacheKey;
+  String _summaryCacheValue = '';
+  bool _syncingPage = false;
   double _collapseDragDy = 0;
   bool _collapseHandledInDrag = false;
 
@@ -34,6 +39,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       DateTime.tryParse(widget.data.prefs['calendarSelected'] ?? '') ??
           DateTime.now(),
     );
+    _pageAnchor = selected;
     final savedMode = _viewNames.indexOf(
       widget.data.prefs['calendarView'] ?? 'month',
     );
@@ -54,7 +60,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   @override
   void dispose() {
-    _weekScroll.dispose();
+    for (final controller in _pageControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -66,9 +74,57 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _weekStart(DateTime date) =>
       DateTime(date.year, date.month, date.day - (date.weekday % 7));
 
+  DateTime _dateForPage(int page, int viewMode) {
+    final offset = page - _virtualCenter;
+    if (viewMode == 0) {
+      final targetYear = _pageAnchor.year + offset;
+      final lastDay = DateTime(targetYear, _pageAnchor.month + 1, 0).day;
+      return DateTime(
+        targetYear,
+        _pageAnchor.month,
+        math.min(_pageAnchor.day, lastDay),
+      );
+    } else if (viewMode == 1) {
+      final rawMonth = DateTime(
+        _pageAnchor.year,
+        _pageAnchor.month + offset,
+        1,
+      );
+      final lastDay = DateTime(rawMonth.year, rawMonth.month + 1, 0).day;
+      return DateTime(
+        rawMonth.year,
+        rawMonth.month,
+        math.min(_pageAnchor.day, lastDay),
+      );
+    } else {
+      return DateTime(
+        _pageAnchor.year,
+        _pageAnchor.month,
+        _pageAnchor.day + offset * (viewMode == 2 ? 7 : 1),
+      );
+    }
+  }
+
+  void _resetPagerTo(DateTime target) {
+    _pageAnchor = _dayOnly(target);
+    _syncingPage = true;
+    final targetMode = mode;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        final controller = _pageControllers[targetMode];
+        if (controller.hasClients &&
+            controller.page?.round() != _virtualCenter) {
+          controller.jumpToPage(_virtualCenter);
+        }
+      }
+      _syncingPage = false;
+    });
+  }
+
   void indexRecords() {
     sessionsByDay.clear();
     entriesByDay.clear();
+    _summaryCacheKey = null;
     for (final s in widget.data.sessions) {
       sessionsByDay.putIfAbsent(s.day, () => []).add(s);
     }
@@ -95,26 +151,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   void _selectDate(DateTime next, {int? nextMode}) {
     final normalized = _dayOnly(next);
-    final dir = normalized.compareTo(_dayOnly(selected));
+    final targetMode = nextMode ?? mode;
+    final periodChanged =
+        nextMode != null && nextMode != mode ||
+        switch (targetMode) {
+          0 => normalized.year != selected.year,
+          1 =>
+            normalized.year != selected.year ||
+                normalized.month != selected.month,
+          2 => !_isSameDay(_weekStart(normalized), _weekStart(selected)),
+          _ => !_isSameDay(normalized, selected),
+        };
     setState(() {
-      _agendaDir = dir == 0 ? 0 : (dir > 0 ? 1 : -1);
-      if (nextMode != null && nextMode != mode) {
-        _periodDir = 0;
-        mode = nextMode;
-      } else {
-        _periodDir = _agendaDir;
-      }
+      mode = targetMode;
       selected = normalized;
+      if (periodChanged) {
+        _resetPagerTo(normalized);
+      }
     });
   }
 
   void _jumpToToday() {
     final now = _dayOnly(DateTime.now());
-    final dir = now.compareTo(_dayOnly(selected));
     setState(() {
-      _periodDir = dir == 0 ? 0 : (dir > 0 ? 1 : -1);
-      _agendaDir = _periodDir;
       selected = now;
+      _resetPagerTo(now);
     });
   }
 
@@ -130,72 +191,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     );
   }
 
-  void shift(int direction) => setState(() {
-    _periodDir = direction.sign;
-    _agendaDir = direction.sign;
-    if (mode == 0) {
-      final targetYear = selected.year + direction;
-      final lastDay = DateTime(targetYear, selected.month + 1, 0).day;
-      selected = DateTime(
-        targetYear,
-        selected.month,
-        math.min(selected.day, lastDay),
-      );
-    } else if (mode == 1) {
-      final rawMonth = DateTime(selected.year, selected.month + direction, 1);
-      final lastDay = DateTime(rawMonth.year, rawMonth.month + 1, 0).day;
-      selected = DateTime(
-        rawMonth.year,
-        rawMonth.month,
-        math.min(selected.day, lastDay),
-      );
-    } else {
-      selected = DateTime(
-        selected.year,
-        selected.month,
-        selected.day + direction * (mode == 2 ? 7 : 1),
-      );
-    }
-  });
-
-  void _handleHorizontalSwipe(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    if (velocity.abs() < 240) return;
+  void _onPageChanged(int page, int viewMode) {
+    if (_syncingPage || viewMode != mode) return;
+    final next = _dateForPage(page, viewMode);
+    if (_isSameDay(next, selected)) return;
     ActionFeedback.tap();
-    shift(velocity < 0 ? 1 : -1);
+    setState(() => selected = next);
   }
 
-  void _syncWeekScrollPosition(DateTime start) {
-    if (mode != 2) return;
-    final weekKey = dayKey(start);
-    if (_lastWeekScrollKey == weekKey) return;
-    _lastWeekScrollKey = weekKey;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || mode != 2 || !_weekScroll.hasClients) return;
-      int? earliestHour;
-      for (var i = 0; i < 7; i++) {
-        final d = DateTime(start.year, start.month, start.day + i);
-        for (final s in sessions(d)) {
-          final h = DateTime.fromMillisecondsSinceEpoch(s.started).hour;
-          if (earliestHour == null || h < earliestHour) earliestHour = h;
-        }
-      }
-      final targetHour = earliestHour == null
-          ? 7.0
-          : math.max(0.0, earliestHour - 1.0);
-      final maxExtent = _weekScroll.position.maxScrollExtent;
-      final offset = (targetHour * _hourHeight).clamp(0.0, maxExtent);
-      _weekScroll.jumpTo(offset);
-    });
-  }
-
-  String _periodTitle() => switch (mode) {
+  String _periodTitle(bool isTodaySelected) => switch (mode) {
     0 => '${selected.year}',
-    3 => DateFormat('MMMM yyyy').format(selected),
+    1 || 2 when !isTodaySelected => DateFormat('MMM yyyy').format(selected),
     _ => DateFormat('MMMM yyyy').format(selected),
   };
 
   String _periodSummary() {
+    final cacheKey = '$mode:${dayKey(selected)}';
+    if (_summaryCacheKey == cacheKey) return _summaryCacheValue;
     var sessionCount = 0;
     var totalSeconds = 0;
     var entryCount = 0;
@@ -229,64 +241,29 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     } else {
       addDay(selected);
     }
+    String result;
     if (sessionCount == 0 && entryCount == 0) {
-      return switch (mode) {
+      result = switch (mode) {
         0 => 'No records this year',
         1 => 'No records this month',
         2 => 'No records this week',
         _ => 'No records on this day',
       };
-    }
-    final parts = <String>[];
-    if (sessionCount > 0) {
-      parts.add(
-        '$sessionCount ${sessionCount == 1 ? 'session' : 'sessions'} · ${sessionDurationLabel(totalSeconds)}',
-      );
-    }
-    if (entryCount > 0) {
-      parts.add('$entryCount ${entryCount == 1 ? 'entry' : 'entries'}');
-    }
-    return parts.join('  •  ');
-  }
-
-  Widget _directionalSlideFade({
-    required BuildContext context,
-    required Key currentKey,
-    required int direction,
-    required Widget child,
-    double slideFraction = 0.12,
-  }) {
-    final dur = Motion.duration(context);
-    return AnimatedSwitcher(
-      duration: dur,
-      reverseDuration: Motion.duration(context, 180),
-      switchInCurve: Motion.curve,
-      switchOutCurve: Motion.curve,
-      layoutBuilder: (currentChild, previousChildren) => Stack(
-        alignment: Alignment.topCenter,
-        children: [...previousChildren, ?currentChild],
-      ),
-      transitionBuilder: (child, animation) {
-        if (dur == Duration.zero || direction == 0) {
-          return FadeTransition(opacity: animation, child: child);
-        }
-        final isCurrent = child.key == currentKey;
-        final dx = isCurrent
-            ? direction * slideFraction
-            : -direction * slideFraction;
-        return FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(dx, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
+    } else {
+      final parts = <String>[];
+      if (sessionCount > 0) {
+        parts.add(
+          '$sessionCount ${sessionCount == 1 ? 'session' : 'sessions'} · ${sessionDurationLabel(totalSeconds)}',
         );
-      },
-      child: child,
-    );
+      }
+      if (entryCount > 0) {
+        parts.add('$entryCount ${entryCount == 1 ? 'entry' : 'entries'}');
+      }
+      result = parts.join('  •  ');
+    }
+    _summaryCacheKey = cacheKey;
+    _summaryCacheValue = result;
+    return result;
   }
 
   @override
@@ -315,6 +292,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final today = _dayOnly(DateTime.now());
     final isTodaySelected = _isSameDay(selected, today);
     final modeUnit = ['year', 'month', 'week', 'day'][mode];
+    final _ = modeUnit;
     final viewKey = ValueKey('view:$mode');
 
     return Padding(
@@ -367,7 +345,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      _periodTitle(),
+                                      _periodTitle(isTodaySelected),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleLarge
@@ -444,106 +422,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(tokens.controlRadius),
-                  border: Border.all(
-                    color: colors.outlineVariant,
-                    width: tokens.borderWidth,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous $modeUnit',
-                      constraints: const BoxConstraints.tightFor(
-                        width: 38,
-                        height: 38,
-                      ),
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(navInner),
-                        ),
-                      ),
-                      onPressed: withFeedback(() => shift(-1)),
-                      icon: const Icon(LucideIcons.chevronLeft, size: 17),
-                    ),
-                    Container(
-                      width: tokens.borderWidth,
-                      height: 18,
-                      color: colors.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                    IconButton(
-                      tooltip: 'Next $modeUnit',
-                      constraints: const BoxConstraints.tightFor(
-                        width: 38,
-                        height: 38,
-                      ),
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      style: IconButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(navInner),
-                        ),
-                      ),
-                      onPressed: withFeedback(() => shift(1)),
-                      icon: const Icon(LucideIcons.chevronRight, size: 17),
-                    ),
-                    Container(
-                      width: tokens.borderWidth,
-                      height: 18,
-                      color: colors.outlineVariant.withValues(alpha: 0.7),
-                    ),
-                    Builder(
-                      builder: (anchor) => IconButton(
-                        tooltip: 'Calendar options',
-                        constraints: const BoxConstraints.tightFor(
-                          width: 38,
-                          height: 38,
-                        ),
-                        padding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        style: IconButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(navInner),
-                          ),
-                        ),
-                        onPressed: withFeedback(() async {
-                          final option = await showChoiceMenu<String>(
-                            anchor,
-                            choices: {
-                              'today': 'Go to today',
-                              'labels': labels
-                                  ? 'Show record dots'
-                                  : 'Show record labels',
-                            },
-                            selected: '',
-                          );
-                          if (!mounted || option == null) return;
-                          if (option == 'today') {
-                            _jumpToToday();
-                          } else if (option == 'labels') {
-                            setState(() => labels = !labels);
-                            unawaited(
-                              ref
-                                  .read(databaseProvider)
-                                  .pref('calendarLabels', labels ? '1' : '0')
-                                  .catchError((Object _) {}),
-                            );
-                          }
-                        }),
-                        icon: const Icon(LucideIcons.ellipsis, size: 17),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -553,9 +431,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               if (next == mode) return;
               ActionFeedback.tap();
               setState(() {
-                _periodDir = 0;
-                _lastWeekScrollKey = null;
                 mode = next;
+                _resetPagerTo(selected);
               });
             },
           ),
@@ -585,16 +462,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Widget _buildYearView(BuildContext c) {
-    final yearKey = ValueKey('year:${selected.year}');
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: _handleHorizontalSwipe,
-      child: _directionalSlideFade(
-        context: c,
-        currentKey: yearKey,
-        direction: _periodDir,
-        child: KeyedSubtree(
-          key: yearKey,
+    return PageView.builder(
+      key: const ValueKey('calendar-year-pager'),
+      controller: _pageControllers[0],
+      onPageChanged: (page) => _onPageChanged(page, 0),
+      itemBuilder: (c, page) {
+        final year = _dateForPage(page, 0).year;
+        return RepaintBoundary(
           child: LayoutBuilder(
             builder: (c, constraints) {
               final textScale = MediaQuery.textScalerOf(c).scale(1);
@@ -628,16 +502,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   childAspectRatio: aspectRatio,
                 ),
                 itemCount: 12,
-                itemBuilder: (c, idx) => _buildYearMonthCard(
-                  c,
-                  DateTime(selected.year, idx + 1),
-                  miniCell,
-                ),
+                itemBuilder: (c, idx) =>
+                    _buildYearMonthCard(c, DateTime(year, idx + 1), miniCell),
               );
             },
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -693,15 +564,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 (tokens.controlRadius - 4).clamp(4.0, 16.0),
               ),
               onTap: withFeedback(() {
-                _periodDir = 0;
-                setState(() {
-                  selected = DateTime(
+                _selectDate(
+                  DateTime(
                     first.year,
                     first.month,
                     math.min(selected.day, length),
-                  );
-                  mode = 1;
-                });
+                  ),
+                  nextMode: 1,
+                );
               }),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
@@ -795,11 +665,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(999),
                         onTap: withFeedback(() {
-                          _periodDir = 0;
-                          setState(() {
-                            selected = d;
-                            mode = 1;
-                          });
+                          _selectDate(d, nextMode: 1);
                         }),
                         child: Center(
                           child: Container(
@@ -869,9 +735,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final offset = first.weekday % 7;
     final length = DateTime(selected.year, selected.month + 1, 0).day;
     final rows = ((offset + length) / 7).ceil();
-    final selectedRow = ((offset + selected.day - 1) ~/ 7).clamp(0, rows - 1);
-    final gridStart = DateTime(selected.year, selected.month, 1 - offset);
-    final monthKey = ValueKey('month:${selected.year}-${selected.month}');
     final colors = Theme.of(c).colorScheme;
     final tokens = Design.styleOf(c);
     final dur = Motion.duration(c);
@@ -881,7 +744,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         final compactHeight = constraints.maxHeight < 360;
         final single = collapsed || compactHeight;
         final textScale = MediaQuery.textScalerOf(c).scale(1);
-        final minCell = (labels ? 52.0 : 42.0) + (textScale - 1) * 8;
+        final minCell = (labels ? 52.0 : 44.0) + (textScale - 1) * 8;
         final maxGridBudget =
             constraints.maxHeight * (compactHeight ? .45 : .58);
         final rowHeight = (maxGridBudget / rows).clamp(
@@ -894,7 +757,6 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           children: [
             GestureDetector(
               behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: _handleHorizontalSwipe,
               onVerticalDragStart: (_) {
                 _collapseDragDy = 0;
                 _collapseHandledInDrag = false;
@@ -927,60 +789,84 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   children: [
                     _buildWeekdayStrip(c, constraints.maxWidth),
                     const SizedBox(height: 6),
-                    _directionalSlideFade(
-                      context: c,
-                      currentKey: monthKey,
-                      direction: _periodDir,
-                      child: KeyedSubtree(
-                        key: monthKey,
-                        child: ClipRect(
-                          child: AnimatedContainer(
-                            duration: dur,
-                            curve: Motion.curve,
-                            height: gridHeight,
-                            child: Stack(
-                              clipBehavior: Clip.hardEdge,
-                              children: List.generate(rows, (r) {
-                                final hidden = single && r != selectedRow;
-                                final targetTop = single
-                                    ? (r - selectedRow) * rowHeight
-                                    : r * rowHeight;
-                                return AnimatedPositioned(
-                                  duration: dur,
-                                  curve: Motion.curve,
-                                  left: 0,
-                                  right: 0,
-                                  top: targetTop,
-                                  height: rowHeight,
-                                  child: IgnorePointer(
-                                    ignoring: hidden,
-                                    child: AnimatedOpacity(
-                                      duration: dur,
-                                      curve: Motion.curve,
-                                      opacity: hidden ? 0.0 : 1.0,
-                                      child: Row(
-                                        children: List.generate(7, (w) {
-                                          final d = DateTime(
-                                            gridStart.year,
-                                            gridStart.month,
-                                            gridStart.day + r * 7 + w,
-                                          );
-                                          return Expanded(
-                                            child: _buildMonthDayCell(
-                                              c,
-                                              d,
-                                              currentMonth:
-                                                  d.month == selected.month,
-                                            ),
-                                          );
-                                        }),
+                    ClipRect(
+                      child: AnimatedContainer(
+                        duration: dur,
+                        curve: Motion.curve,
+                        height: gridHeight,
+                        child: PageView.builder(
+                          key: const ValueKey('calendar-month-pager'),
+                          controller: _pageControllers[1],
+                          onPageChanged: (page) => _onPageChanged(page, 1),
+                          itemBuilder: (c, page) {
+                            final monthDate = _dateForPage(page, 1);
+                            final pFirst = DateTime(
+                              monthDate.year,
+                              monthDate.month,
+                              1,
+                            );
+                            final pOffset = pFirst.weekday % 7;
+                            final pLength = DateTime(
+                              monthDate.year,
+                              monthDate.month + 1,
+                              0,
+                            ).day;
+                            final pRows = ((pOffset + pLength) / 7).ceil();
+                            final pSelectedRow =
+                                ((pOffset + monthDate.day - 1) ~/ 7).clamp(
+                                  0,
+                                  pRows - 1,
+                                );
+                            final pGridStart = DateTime(
+                              monthDate.year,
+                              monthDate.month,
+                              1 - pOffset,
+                            );
+                            return RepaintBoundary(
+                              child: Stack(
+                                clipBehavior: Clip.hardEdge,
+                                children: List.generate(pRows, (r) {
+                                  final hidden = single && r != pSelectedRow;
+                                  final targetTop = single
+                                      ? (r - pSelectedRow) * rowHeight
+                                      : r * rowHeight;
+                                  return AnimatedPositioned(
+                                    duration: dur,
+                                    curve: Motion.curve,
+                                    left: 0,
+                                    right: 0,
+                                    top: targetTop,
+                                    height: rowHeight,
+                                    child: IgnorePointer(
+                                      ignoring: hidden,
+                                      child: AnimatedOpacity(
+                                        duration: dur,
+                                        curve: Motion.curve,
+                                        opacity: hidden ? 0.0 : 1.0,
+                                        child: Row(
+                                          children: List.generate(7, (w) {
+                                            final d = DateTime(
+                                              pGridStart.year,
+                                              pGridStart.month,
+                                              pGridStart.day + r * 7 + w,
+                                            );
+                                            return Expanded(
+                                              child: _buildMonthDayCell(
+                                                c,
+                                                d,
+                                                currentMonth:
+                                                    d.month == monthDate.month,
+                                              ),
+                                            );
+                                          }),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              }),
-                            ),
-                          ),
+                                  );
+                                }),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -990,10 +876,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       color: colors.outlineVariant.withValues(alpha: 0.55),
                     ),
                     Semantics(
+                      container: true,
                       button: true,
                       label: single
                           ? 'Expand month grid'
                           : 'Collapse month grid',
+                      onTap: compactHeight
+                          ? null
+                          : () => _setCollapsed(!collapsed),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(
                           (tokens.controlRadius - 2).clamp(4.0, 16.0),
@@ -1040,7 +930,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               ),
             ),
             const SizedBox(height: 10),
-            Expanded(child: _buildAgendaSection(c)),
+            Expanded(child: _buildAgendaSection(c, selected)),
           ],
         );
       },
@@ -1276,56 +1166,33 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Widget _buildWeekView(BuildContext c) {
-    final start = _weekStart(selected);
-    _syncWeekScrollPosition(start);
-    final weekKey = ValueKey('week:${dayKey(start)}');
-    final colors = Theme.of(c).colorScheme;
-    final dark = themeBrightness(c);
-    final theme = Theme.of(c);
-    final tokens = Design.styleOf(c);
-    final cardRadius = BorderRadius.circular(tokens.cardRadius);
-    final dayPillRadius = (tokens.controlRadius - 2).clamp(4.0, 16.0);
-    final today = _dayOnly(DateTime.now());
-    final now = DateTime.now();
-    final bottomClearance = MediaQuery.viewPaddingOf(c).bottom + 96;
+    return PageView.builder(
+      key: const ValueKey('calendar-week-pager'),
+      controller: _pageControllers[2],
+      onPageChanged: (page) => _onPageChanged(page, 2),
+      itemBuilder: (c, page) {
+        final start = _weekStart(_dateForPage(page, 2));
+        final colors = Theme.of(c).colorScheme;
+        final dark = themeBrightness(c);
+        final theme = Theme.of(c);
+        final tokens = Design.styleOf(c);
+        final cardRadius = BorderRadius.circular(tokens.cardRadius);
+        final dayPillRadius = (tokens.controlRadius - 2).clamp(4.0, 16.0);
+        final today = _dayOnly(DateTime.now());
+        final now = DateTime.now();
+        final bottomClearance = MediaQuery.viewPaddingOf(c).bottom + 96;
 
-    return _directionalSlideFade(
-      context: c,
-      currentKey: weekKey,
-      direction: _periodDir,
-      child: KeyedSubtree(
-        key: weekKey,
-        child: Column(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragEnd: _handleHorizontalSwipe,
-              child: Surface(
+        return RepaintBoundary(
+          child: Column(
+            children: [
+              Surface(
                 padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
                 borderRadius: cardRadius,
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        SizedBox(
-                          width: _timeGutter - 6,
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'ALL',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontSize: 9,
-                                  letterSpacing: 0.6,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.onSurfaceVariant.withValues(
-                                    alpha: 0.72,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                        SizedBox(width: _timeGutter - 6),
                         ...List.generate(7, (i) {
                           final d = DateTime(
                             start.year,
@@ -1484,117 +1351,137 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: Surface(
-                padding: EdgeInsets.zero,
-                borderRadius: cardRadius,
-                child: ClipRRect(
+              const SizedBox(height: 8),
+              Expanded(
+                child: Surface(
+                  padding: EdgeInsets.zero,
                   borderRadius: cardRadius,
-                  child: SingleChildScrollView(
-                    controller: _weekScroll,
-                    padding: EdgeInsets.only(bottom: bottomClearance),
-                    child: LayoutBuilder(
-                      builder: (c, box) {
-                        final colWidth = (box.maxWidth - _timeGutter) / 7;
-                        final nowY = (now.hour + now.minute / 60) * _hourHeight;
-                        return SizedBox(
-                          height: 24 * _hourHeight,
-                          child: Stack(
-                            children: [
-                              for (var h = 0; h < 24; h++)
-                                Positioned(
-                                  top: h * _hourHeight,
-                                  left: 0,
-                                  right: 0,
-                                  height: _hourHeight,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(
-                                        width: _timeGutter,
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 4,
-                                            right: 6,
-                                          ),
-                                          child: FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            alignment: Alignment.centerRight,
-                                            child: Text(
-                                              '${h.toString().padLeft(2, '0')}:00',
-                                              textAlign: TextAlign.right,
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontFamily: 'Geist Mono',
-                                                    fontSize: 9.5,
-                                                    fontFeatures: const [
-                                                      FontFeature.tabularFigures(),
-                                                    ],
-                                                    color: colors
-                                                        .onSurfaceVariant
-                                                        .withValues(
-                                                          alpha: 0.72,
-                                                        ),
-                                                  ),
+                  child: ClipRRect(
+                    borderRadius: cardRadius,
+                    child: _WeekTimelinePage(
+                      key: ValueKey('week-scroll:${dayKey(start)}'),
+                      start: start,
+                      initialHourOffset: _earliestWeekHour(start),
+                      hourHeight: _hourHeight,
+                      bottomClearance: bottomClearance,
+                      child: LayoutBuilder(
+                        builder: (c, box) {
+                          final colWidth = (box.maxWidth - _timeGutter) / 7;
+                          final nowY =
+                              (now.hour + now.minute / 60) * _hourHeight;
+                          return SizedBox(
+                            height: 24 * _hourHeight,
+                            child: Stack(
+                              children: [
+                                for (var h = 0; h < 24; h++)
+                                  Positioned(
+                                    top: h * _hourHeight,
+                                    left: 0,
+                                    right: 0,
+                                    height: _hourHeight,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SizedBox(
+                                          width: _timeGutter,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 4,
+                                              right: 6,
                                             ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            border: Border(
-                                              top: BorderSide(
-                                                color: colors.outlineVariant
-                                                    .withValues(
-                                                      alpha: dark ? 0.55 : 0.75,
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerRight,
+                                              child: Text(
+                                                '${h.toString().padLeft(2, '0')}:00',
+                                                textAlign: TextAlign.right,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      fontFamily: 'Geist Mono',
+                                                      fontSize: 9.5,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                      color: colors
+                                                          .onSurfaceVariant
+                                                          .withValues(
+                                                            alpha: 0.72,
+                                                          ),
                                                     ),
-                                                width: tokens.borderWidth,
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                        Expanded(
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              border: Border(
+                                                top: BorderSide(
+                                                  color: colors.outlineVariant
+                                                      .withValues(
+                                                        alpha: dark
+                                                            ? 0.55
+                                                            : 0.75,
+                                                      ),
+                                                  width: tokens.borderWidth,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              for (var i = 0; i < 7; i++)
-                                ..._buildWeekColumn(
-                                  c,
-                                  DateTime(
-                                    start.year,
-                                    start.month,
-                                    start.day + i,
-                                  ),
-                                  i,
-                                  colWidth,
-                                  isToday: _isSameDay(
+                                for (var i = 0; i < 7; i++)
+                                  ..._buildWeekColumn(
+                                    c,
                                     DateTime(
                                       start.year,
                                       start.month,
                                       start.day + i,
                                     ),
-                                    today,
+                                    i,
+                                    colWidth,
+                                    isToday: _isSameDay(
+                                      DateTime(
+                                        start.year,
+                                        start.month,
+                                        start.day + i,
+                                      ),
+                                      today,
+                                    ),
+                                    nowY: nowY,
+                                    dark: dark,
                                   ),
-                                  nowY: nowY,
-                                  dark: dark,
-                                ),
-                            ],
-                          ),
-                        );
-                      },
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
+  }
+
+  double _earliestWeekHour(DateTime start) {
+    int? earliestHour;
+    for (var i = 0; i < 7; i++) {
+      final d = DateTime(start.year, start.month, start.day + i);
+      for (final s in sessions(d)) {
+        final h = DateTime.fromMillisecondsSinceEpoch(s.started).hour;
+        if (earliestHour == null || h < earliestHour) earliestHour = h;
+      }
+    }
+    return earliestHour == null ? 7.0 : math.max(0.0, earliestHour - 1.0);
   }
 
   List<Widget> _buildWeekColumn(
@@ -1810,31 +1697,28 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Widget _buildDayView(BuildContext c) {
-    final dKey = ValueKey('day:${dayKey(selected)}');
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: _handleHorizontalSwipe,
-      child: _directionalSlideFade(
-        context: c,
-        currentKey: dKey,
-        direction: _periodDir,
-        child: KeyedSubtree(
-          key: dKey,
-          child: _buildAgendaSection(c, showDailyHero: true),
-        ),
-      ),
+    return PageView.builder(
+      key: const ValueKey('calendar-day-pager'),
+      controller: _pageControllers[3],
+      onPageChanged: (page) => _onPageChanged(page, 3),
+      itemBuilder: (c, page) {
+        final date = _dateForPage(page, 3);
+        return RepaintBoundary(
+          child: _buildAgendaSection(c, date, showDailyHero: true),
+        );
+      },
     );
   }
 
-  Widget _buildDailyHero(BuildContext c) {
+  Widget _buildDailyHero(BuildContext c, DateTime date) {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(c);
     final today = _dayOnly(DateTime.now());
-    final isToday = _isSameDay(selected, today);
-    final daySessions = sessions(selected);
-    final dayEntries = entries(selected);
+    final isToday = _isSameDay(date, today);
+    final daySessions = sessions(date);
+    final dayEntries = entries(date);
     final totalSec = daySessions.fold<int>(0, (sum, s) => sum + durationOf(s));
 
     return Surface(
@@ -1852,7 +1736,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        DateFormat('MMMM yyyy').format(selected).toUpperCase(),
+                        DateFormat('MMMM yyyy').format(date).toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -1903,7 +1787,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: NumberValue(
-                          '${selected.day}'.padLeft(2, '0'),
+                          '${date.day}'.padLeft(2, '0'),
                           size: 52,
                         ),
                       ),
@@ -1915,7 +1799,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            DateFormat('EEEE').format(selected),
+                            DateFormat('EEEE').format(date),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleMedium?.copyWith(
@@ -1951,90 +1835,95 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _CompactActionPill(
-                icon: LucideIcons.plus,
-                label: 'New',
-                filled: true,
-                onTap: () => quickAdd(c, widget.data, dayKey(selected)),
-              ),
-              const SizedBox(height: 8),
-              _CompactActionPill(
-                icon: LucideIcons.panelBottomOpen,
-                label: 'All',
-                onTap: () => panel(
-                  c,
-                  DayPanel(day: dayKey(selected), initialData: widget.data),
-                ),
-              ),
-            ],
+          Builder(
+            builder: (btnCtx) => _CompactActionPill(
+              icon: LucideIcons.plus,
+              label: 'New',
+              filled: true,
+              onTap: () =>
+                  _openCalendarRadialAdd(btnCtx, widget.data, dayKey(date)),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAgendaSection(BuildContext c, {bool showDailyHero = false}) {
-    final agendaKey = ValueKey('agenda:${dayKey(selected)}:$showDailyHero');
-    final ss = sessions(selected);
-    final es = entries(selected);
+  Widget _buildAgendaSection(
+    BuildContext c,
+    DateTime date, {
+    bool showDailyHero = false,
+  }) {
+    final agendaKey = ValueKey('agenda:${dayKey(date)}:$showDailyHero');
+    final ss = sessions(date);
+    final es = entries(date);
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(c);
     final bottomClearance = MediaQuery.viewPaddingOf(c).bottom + 96;
-    final isToday = _isSameDay(selected, _dayOnly(DateTime.now()));
+    final isToday = _isSameDay(date, _dayOnly(DateTime.now()));
+    final hairline = Divider(
+      height: 1,
+      thickness: tokens.borderWidth,
+      color: colors.outlineVariant.withValues(alpha: dark ? .70 : .80),
+    );
 
-    final content = ListView(
+    return ListView(
       key: agendaKey,
       padding: EdgeInsets.only(bottom: bottomClearance),
       children: [
         if (showDailyHero) ...[
-          _buildDailyHero(c),
+          _buildDailyHero(c, date),
           const SizedBox(height: 14),
         ] else ...[
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${isToday ? 'Today · ' : ''}${DateFormat('EEE, d MMM').format(selected)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  onTap: withFeedback(
+                    () => panel(
+                      c,
+                      DayPanel(day: dayKey(date), initialData: widget.data),
                     ),
-                    Text(
-                      ss.isEmpty && es.isEmpty
-                          ? 'Free day — tap New to log activity'
-                          : '${ss.length} ${ss.length == 1 ? 'session' : 'sessions'} · ${es.length} ${es.length == 1 ? 'entry' : 'entries'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${isToday ? 'Today · ' : ''}${DateFormat('EEE, d MMM').format(date)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          ss.isEmpty && es.isEmpty
+                              ? 'Free day — tap New to log activity'
+                              : '${ss.length} ${ss.length == 1 ? 'session' : 'sessions'} · ${es.length} ${es.length == 1 ? 'entry' : 'entries'}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
-              _CompactActionPill(
-                icon: LucideIcons.plus,
-                label: 'New',
-                filled: true,
-                onTap: () => quickAdd(c, widget.data, dayKey(selected)),
-              ),
-              const SizedBox(width: 6),
-              _CompactActionPill(
-                icon: LucideIcons.panelBottomOpen,
-                label: 'Sheet',
-                onTap: () => panel(
-                  c,
-                  DayPanel(day: dayKey(selected), initialData: widget.data),
+              Builder(
+                builder: (btnCtx) => _CompactActionPill(
+                  icon: LucideIcons.plus,
+                  label: 'New',
+                  filled: true,
+                  onTap: () =>
+                      _openCalendarRadialAdd(btnCtx, widget.data, dayKey(date)),
                 ),
               ),
             ],
@@ -2068,7 +1957,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'No records for ${DateFormat('d MMM').format(selected)}',
+                  'No records for ${DateFormat('d MMM').format(date)}',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
@@ -2088,37 +1977,61 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         else ...[
           if (ss.isNotEmpty) ...[
             const SectionHeading('Sessions'),
-            const SizedBox(height: 6),
-            for (final s in ss)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: sessionTile(c, ref, widget.data, s),
-              ),
+            for (var i = 0; i < ss.length; i++) ...[
+              if (i > 0) hairline,
+              sessionTile(c, ref, widget.data, ss[i], horizontal: 2),
+            ],
           ],
           if (es.isNotEmpty) ...[
-            if (ss.isNotEmpty) const SizedBox(height: 6),
+            if (ss.isNotEmpty) const SizedBox(height: 8),
             const SectionHeading('Money'),
-            const SizedBox(height: 6),
-            for (final e in es)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _buildEntryCard(c, widget.data, e),
-              ),
+            for (var i = 0; i < es.length; i++) ...[
+              if (i > 0) hairline,
+              _buildEntryCard(c, widget.data, es[i], horizontal: 2),
+            ],
           ],
         ],
       ],
     );
-
-    if (showDailyHero) return content;
-
-    return _directionalSlideFade(
-      context: c,
-      currentKey: agendaKey,
-      direction: _agendaDir,
-      slideFraction: 0.08,
-      child: content,
-    );
   }
+}
+
+class _WeekTimelinePage extends StatefulWidget {
+  final DateTime start;
+  final double initialHourOffset;
+  final double hourHeight;
+  final double bottomClearance;
+  final Widget child;
+  const _WeekTimelinePage({
+    super.key,
+    required this.start,
+    required this.initialHourOffset,
+    required this.hourHeight,
+    required this.bottomClearance,
+    required this.child,
+  });
+
+  @override
+  State<_WeekTimelinePage> createState() => _WeekTimelinePageState();
+}
+
+class _WeekTimelinePageState extends State<_WeekTimelinePage> {
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: widget.initialHourOffset * widget.hourHeight,
+  );
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    controller: _scroll,
+    padding: EdgeInsets.only(bottom: widget.bottomClearance),
+    child: widget.child,
+  );
 }
 
 class _WeekBlock {
@@ -2249,7 +2162,6 @@ class _CompactActionPill extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(c);
-    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final fg = filled ? colors.primary : colors.onSurface;
     final bg = filled ? colors.primaryContainer : colors.surfaceContainerLow;
     final border = filled
@@ -2258,15 +2170,15 @@ class _CompactActionPill extends StatelessWidget {
 
     return Material(
       color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(pillRadius),
+      shape: StadiumBorder(
         side: BorderSide(color: border, width: tokens.borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        customBorder: const StadiumBorder(),
         onTap: withFeedback(onTap),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -2286,6 +2198,63 @@ class _CompactActionPill extends StatelessWidget {
       ),
     );
   }
+}
+
+void _openCalendarRadialAdd(
+  BuildContext buttonContext,
+  AppData data,
+  String day,
+) {
+  final render = buttonContext.findRenderObject() as RenderBox?;
+  final origin = render != null && render.hasSize
+      ? render.localToGlobal(render.size.center(Offset.zero))
+      : Offset(
+          MediaQuery.sizeOf(buttonContext).width / 2,
+          MediaQuery.sizeOf(buttonContext).height * 0.72,
+        );
+  final actions = <RadialQuickAction>[
+    const RadialQuickAction(
+      id: 'session',
+      label: 'Session',
+      icon: LucideIcons.clock3,
+    ),
+    const RadialQuickAction(
+      id: 'expense',
+      label: 'Expense',
+      icon: LucideIcons.arrowUpRight,
+    ),
+    const RadialQuickAction(
+      id: 'income',
+      label: 'Income',
+      icon: LucideIcons.arrowDownLeft,
+    ),
+    const RadialQuickAction(
+      id: 'savings',
+      label: 'Savings',
+      icon: LucideIcons.piggyBank,
+    ),
+    if (data.walletMethods.length >= 2)
+      const RadialQuickAction(
+        id: 'transfer',
+        label: 'Transfer',
+        icon: LucideIcons.arrowLeftRight,
+      ),
+    const RadialQuickAction(
+      id: 'rule',
+      label: 'Rule',
+      icon: LucideIcons.calendarClock,
+    ),
+  ];
+  showRadialQuickAdd(
+    context: buttonContext,
+    origin: origin,
+    actions: actions,
+    onSelected: (kind) {
+      if (buttonContext.mounted) {
+        openQuickAdd(buttonContext, data, day, kind);
+      }
+    },
+  );
 }
 
 bool themeBrightness(BuildContext c) =>
@@ -2312,13 +2281,14 @@ IconData _entryIcon(Entry e) {
   };
 }
 
-Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
+Widget _buildEntryCard(
+  BuildContext c,
+  AppData d,
+  Entry e, {
+  double horizontal = 4,
+}) {
   final theme = Theme.of(c);
   final colors = theme.colorScheme;
-  final dark = theme.brightness == Brightness.dark;
-  final tokens = Design.styleOf(c);
-  final cardRadius = BorderRadius.circular(tokens.cardRadius);
-  final iconRadius = (tokens.controlRadius - 2).clamp(4.0, 16.0);
   final isTransfer = e.kind == 'transfer_in' || e.kind == 'transfer_out';
   final accent = _entryColor(c, e);
   final title = isTransfer
@@ -2326,54 +2296,19 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
             ? '${e.method} -> ${e.category}'
             : '${e.category} -> ${e.method}')
       : e.category;
+  final kindLabel = switch (isTransfer ? 'transfer' : e.kind) {
+    'income' => 'Income',
+    'savings' => 'Savings',
+    'transfer' => 'Transfer',
+    _ => 'Expense',
+  };
   final subtitle =
-      '${isTransfer ? 'transfer' : e.kind} · ${e.method}${e.note.isEmpty ? '' : ' · ${e.note}'}';
+      '$kindLabel · ${e.method}${e.note.isEmpty ? '' : ' · ${e.note}'}';
   final sign = e.kind == 'income' ? '+' : (e.kind == 'expense' ? '−' : '');
 
-  return Surface(
-    padding: EdgeInsets.zero,
-    borderRadius: cardRadius,
-    child: ListTile(
-      shape: RoundedRectangleBorder(borderRadius: cardRadius),
-      leading: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: dark ? 0.16 : 0.10),
-          borderRadius: BorderRadius.circular(iconRadius),
-          border: Border.all(
-            color: accent.withValues(alpha: dark ? 0.34 : 0.22),
-            width: tokens.borderWidth,
-          ),
-        ),
-        child: Icon(_entryIcon(e), size: 16, color: accent),
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: colors.onSurfaceVariant,
-        ),
-      ),
-      trailing: Text(
-        '$sign${money(e.amount, e.currency)}',
-        maxLines: 1,
-        style: theme.textTheme.labelLarge?.copyWith(
-          fontFamily: 'Geist Mono',
-          fontWeight: FontWeight.w700,
-          fontFeatures: const [FontFeature.tabularFigures()],
-          color: accent,
-        ),
-      ),
+  return Material(
+    color: Colors.transparent,
+    child: InkWell(
       onTap: withFeedback(
         () => panel(
           c,
@@ -2385,6 +2320,56 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
                   kind: isTransfer ? 'expense' : e.kind,
                   entry: e,
                 ),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizontal, vertical: 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$sign${money(e.amount, e.currency)}',
+                  maxLines: 1,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontFamily: 'Geist Mono',
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Icon(_entryIcon(e), size: 13, color: accent),
+              ],
+            ),
+          ],
         ),
       ),
     ),
@@ -2427,15 +2412,26 @@ class DayPanel extends ConsumerWidget {
       d.entries.where((e) => e.day == day),
     );
 
+    final colors = Theme.of(c).colorScheme;
+    final dark = Theme.of(c).brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final hairline = Divider(
+      height: 1,
+      thickness: tokens.borderWidth,
+      color: colors.outlineVariant.withValues(alpha: dark ? .70 : .80),
+    );
+
     return PanelContent(
       scrollable: true,
       header: PanelHeading(
         title: displayDate(d, calendarDate(day)),
-        trailing: _CompactActionPill(
-          icon: LucideIcons.plus,
-          label: 'Add',
-          filled: true,
-          onTap: () => quickAdd(c, d, day),
+        trailing: Builder(
+          builder: (btnCtx) => _CompactActionPill(
+            icon: LucideIcons.plus,
+            label: 'Add',
+            filled: true,
+            onTap: () => _openCalendarRadialAdd(btnCtx, d, day),
+          ),
         ),
       ),
       child: ListView(
@@ -2449,22 +2445,18 @@ class DayPanel extends ConsumerWidget {
             ),
           if (sessions.isNotEmpty) ...[
             const SectionHeading('Sessions'),
-            const SizedBox(height: 8),
-            for (final s in sessions)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: sessionTile(c, ref, d, s),
-              ),
+            for (var i = 0; i < sessions.length; i++) ...[
+              if (i > 0) hairline,
+              sessionTile(c, ref, d, sessions[i], horizontal: 2),
+            ],
           ],
           if (entries.isNotEmpty) ...[
-            if (sessions.isNotEmpty) const SizedBox(height: 6),
+            if (sessions.isNotEmpty) const SizedBox(height: 8),
             const SectionHeading('Money'),
-            const SizedBox(height: 8),
-            for (final e in entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _buildEntryCard(c, d, e),
-              ),
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0) hairline,
+              _buildEntryCard(c, d, entries[i], horizontal: 2),
+            ],
           ],
         ],
       ),

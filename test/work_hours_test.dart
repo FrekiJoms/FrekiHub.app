@@ -192,7 +192,7 @@ void main() {
     // Remove the edited date via pinned footer button + confirmation.
     await tester.tap(find.text('All day · Based on worked hours').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove date'));
+    await tester.tap(find.byTooltip('Remove date'));
     await tester.pumpAndSettle();
     expect(find.text('Remove overtime date?'), findsOneWidget);
     await tester.tap(find.text('Remove'));
@@ -375,7 +375,7 @@ void main() {
       await tester.tap(find.text('Batches'));
       await tester.pumpAndSettle();
       expect(find.text('READY TO BATCH'), findsOneWidget);
-      await tester.tap(find.text('Select all ready (1)'));
+      await tester.tap(find.text('Select all'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Create batch (1) · 2h OT'));
       await tester.runAsync(

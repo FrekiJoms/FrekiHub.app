@@ -45,7 +45,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.byType(ListTile));
+      await tester.tap(find.byType(InkWell).first);
       for (var frame = 0; frame < 8; frame++) {
         await tester.pump(const Duration(milliseconds: 40));
         expect(tester.takeException(), isNull);
@@ -67,9 +67,9 @@ void main() {
       await tester.tap(find.text('Study'));
       await tester.pumpAndSettle();
       expect(find.text('Study'), findsOneWidget);
-      await tester.ensureVisible(find.textContaining('Clock in ·'));
+      await tester.ensureVisible(find.text('Clock in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Clock in ·'));
+      await tester.tap(find.text('Clock in'));
       await tester.pumpAndSettle();
       expect(find.text('Select date'), findsOneWidget);
       await tester.tap(find.text('Cancel').last);
@@ -189,7 +189,11 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
       if (page is CalendarScreen) {
-        await tester.tap(find.byTooltip('Next month'));
+        await tester.fling(
+          find.byKey(const ValueKey('calendar-month-pager')),
+          const Offset(-240, 0),
+          800,
+        );
         await tester.pump(const Duration(milliseconds: 100));
         expect(
           tester.takeException(),
@@ -204,7 +208,7 @@ void main() {
           findsOneWidget,
         );
         final originalBalance = tester.getRect(balance);
-        expect(find.textContaining('Current time · '), findsOneWidget);
+        expect(find.textContaining('Current time · '), findsNothing);
         final headingPosition = tester.getTopLeft(find.text('HOME'));
         final date = find.textContaining(
           RegExp(

@@ -387,6 +387,113 @@ class AppButton extends StatelessWidget {
   }
 }
 
+/// Compact circular icon-only action button (e.g. destructive Delete/Remove or Reset).
+class AppIconAction extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool destructive, busy, secondary;
+  const AppIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.destructive = false,
+    this.busy = false,
+    this.secondary = true,
+  });
+
+  @override
+  State<AppIconAction> createState() => _AppIconActionState();
+}
+
+class _AppIconActionState extends State<AppIconAction> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final dim = tokens.isCompact ? 42.0 : 48.0;
+    final enabled = !widget.busy && widget.onPressed != null;
+    final bg = widget.destructive
+        ? colors.error.withValues(alpha: dark ? .14 : .08)
+        : widget.secondary
+        ? colors.surfaceContainerLow
+        : colors.primary;
+    final fg = widget.destructive
+        ? colors.error
+        : widget.secondary
+        ? colors.onSurface
+        : colors.onPrimary;
+    final border = widget.destructive
+        ? colors.error.withValues(alpha: dark ? .42 : .30)
+        : widget.secondary
+        ? colors.outlineVariant
+        : colors.primary;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.tooltip,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: widget.tooltip,
+        child: Listener(
+          onPointerDown: enabled
+              ? (_) => setState(() => _pressed = true)
+              : null,
+          onPointerUp: (_) {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          onPointerCancel: (_) {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          child: AnimatedScale(
+            scale: _pressed ? 0.92 : 1.0,
+            duration: Motion.duration(context, 100),
+            curve: Curves.easeOutCubic,
+            child: Material(
+              color: enabled ? bg : colors.surfaceContainerLow,
+              shape: CircleBorder(
+                side: BorderSide(
+                  color: enabled
+                      ? border
+                      : colors.outlineVariant.withValues(alpha: .5),
+                  width: tokens.borderWidth,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: withFeedback(widget.busy ? null : widget.onPressed),
+                child: SizedBox(
+                  width: dim,
+                  height: dim,
+                  child: Center(
+                    child: SkeletonValue(
+                      loading: widget.busy,
+                      semanticsLabel: '${widget.tooltip} in progress',
+                      child: Icon(
+                        widget.icon,
+                        size: 18,
+                        color: enabled
+                            ? fg
+                            : colors.onSurfaceVariant.withValues(alpha: .45),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Consistent sheet title, optional icon and trailing controls.
 class PanelHeading extends StatelessWidget {
   final String title;
@@ -421,18 +528,34 @@ class PanelHeading extends StatelessWidget {
 
 class PanelActions extends StatelessWidget {
   final List<Widget> children;
-  const PanelActions({super.key, required this.children});
+  final Widget? leading;
+  const PanelActions({super.key, required this.children, this.leading});
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final short = media.size.height - media.viewInsets.bottom < 560;
-    if (short && children.length == 2) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final width = media.size.width;
+    final compactRow = width >= 290 && textScale <= 1.55;
+    if (compactRow && children.length == 2) {
+      // Callers pass [Primary, Secondary]; render [leading?] [Secondary] [Primary]
+      // for natural thumb-friendly reading order.
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(child: children[0]),
+          if (leading != null) ...[leading!, const SizedBox(width: 8)],
+          Expanded(flex: 2, child: children[1]),
           const SizedBox(width: 8),
-          Expanded(child: children[1]),
+          Expanded(flex: 3, child: children[0]),
+        ],
+      );
+    }
+    if (compactRow && children.length == 1 && leading != null) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          leading!,
+          const SizedBox(width: 8),
+          Expanded(child: children[0]),
         ],
       );
     }
@@ -442,7 +565,16 @@ class PanelActions extends StatelessWidget {
       children: [
         for (var i = 0; i < children.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          children[i],
+          if (i == 0 && leading != null)
+            Row(
+              children: [
+                leading!,
+                const SizedBox(width: 8),
+                Expanded(child: children[i]),
+              ],
+            )
+          else
+            children[i],
         ],
       ],
     );
@@ -474,13 +606,13 @@ abstract final class FloatingDepth {
 
 class Surface extends StatelessWidget {
   final Widget child;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
   final BorderRadius? borderRadius;
   final bool floating;
   const Surface({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
+    this.padding,
     this.borderRadius,
     this.floating = false,
   });
@@ -490,13 +622,21 @@ class Surface extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
+    final resolvedPadding = padding ?? EdgeInsets.all(tokens.cardPadding);
     final radius = borderRadius ?? BorderRadius.circular(tokens.cardRadius);
-    final borderColor = dark && tokens.style == UiStyle.cupertino
+    final useGlass =
+        tokens.glassSurfaces && !MediaQuery.highContrastOf(context);
+    final borderColor = useGlass
+        ? Colors.white.withValues(alpha: dark ? .16 : .82)
+        : dark && tokens.style == UiStyle.cupertino
         ? Colors.white.withValues(alpha: 0.09)
         : colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0);
-    return Container(
+    final fillColor = useGlass
+        ? colors.surface.withValues(alpha: dark ? .56 : .72)
+        : colors.surface;
+    final box = Container(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: fillColor,
         borderRadius: radius,
         border: Border.all(color: borderColor, width: tokens.borderWidth),
         boxShadow: floating
@@ -507,7 +647,42 @@ class Surface extends StatelessWidget {
         type: MaterialType.transparency,
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
-        child: Padding(padding: padding, child: child),
+        child: Padding(padding: resolvedPadding, child: child),
+      ),
+    );
+    if (!useGlass) return box;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: floating
+            ? FloatingDepth.shadows(context)
+            : tokens.cardShadows,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: dark ? .07 : .42),
+                  fillColor,
+                ],
+              ),
+              borderRadius: radius,
+              border: Border.all(color: borderColor, width: tokens.borderWidth),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: radius,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(padding: resolvedPadding, child: child),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -569,6 +744,10 @@ abstract final class LiquidGlassStyle {
       UiStyle.atelier => scheme.outlineVariant.withValues(
         alpha: dark ? .95 : .90,
       ),
+      UiStyle.liquidGlass =>
+        dark
+            ? Colors.white.withValues(alpha: .20)
+            : Colors.white.withValues(alpha: .92),
       UiStyle.cupertino =>
         dark
             ? Colors.white.withValues(alpha: 0.14)
@@ -883,6 +1062,7 @@ void dataToast(BuildContext context, String resource, DataAction action) {
 class LogRow extends StatelessWidget {
   final String title, dateTime, details;
   final Widget? leading, action;
+  final bool flat;
   const LogRow({
     super.key,
     required this.title,
@@ -890,16 +1070,24 @@ class LogRow extends StatelessWidget {
     required this.details,
     this.leading,
     this.action,
+    this.flat = false,
   });
   @override
-  Widget build(BuildContext context) => Surface(
-    padding: EdgeInsets.zero,
-    child: ExpansionTile(
+  Widget build(BuildContext context) {
+    final tile = ExpansionTile(
       minTileHeight: 0,
       dense: true,
       visualDensity: VisualDensity.compact,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      tilePadding: EdgeInsets.symmetric(
+        horizontal: flat ? 16 : 12,
+        vertical: flat ? 8 : 6,
+      ),
+      childrenPadding: EdgeInsets.fromLTRB(
+        flat ? 16 : 12,
+        0,
+        flat ? 16 : 12,
+        12,
+      ),
       shape: const Border(),
       collapsedShape: const Border(),
       expansionAnimationStyle: AnimationStyle(
@@ -933,8 +1121,9 @@ class LogRow extends StatelessWidget {
             child: Align(alignment: Alignment.centerRight, child: action),
           ),
       ],
-    ),
-  );
+    );
+    return flat ? tile : Surface(padding: EdgeInsets.zero, child: tile);
+  }
 }
 
 /// Paint-only pulse: never rebuilds the map or its saved markers per frame.

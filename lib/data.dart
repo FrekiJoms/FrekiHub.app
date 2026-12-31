@@ -101,6 +101,94 @@ String editableMoney(int minor, String currency) {
   return '${minor ~/ scale}${digits == 0 ? '' : '.${(minor.abs() % scale).toString().padLeft(digits, '0')}'}';
 }
 
+enum BackupDomain {
+  sessions('sessions', 'Sessions & work hours'),
+  finance('finance', 'Finance & wallets'),
+  logs('logs', 'Activity logs'),
+  settings('settings', 'Settings & automations');
+
+  final String id;
+  final String label;
+  const BackupDomain(this.id, this.label);
+
+  static BackupDomain? parse(String raw) {
+    final lower = raw.trim().toLowerCase();
+    for (final domain in BackupDomain.values) {
+      if (domain.id == lower) return domain;
+    }
+    return null;
+  }
+}
+
+class BackupSummary {
+  final String scope;
+  final Set<BackupDomain> domains;
+  final int sessionsCount;
+  final int entriesCount;
+  final int rulesCount;
+  final int logsCount;
+  final int preferencesCount;
+
+  const BackupSummary({
+    required this.scope,
+    required this.domains,
+    required this.sessionsCount,
+    required this.entriesCount,
+    required this.rulesCount,
+    required this.logsCount,
+    required this.preferencesCount,
+  });
+
+  bool get isFull => domains.length == BackupDomain.values.length;
+
+  String get domainsLabel => isFull
+      ? 'all data and settings'
+      : domains.map((d) => d.label.toLowerCase()).join(', ');
+}
+
+BackupDomain _prefDomain(String key) {
+  if (key == WorkPolicy.preference || key.startsWith('overtimeBatchName:')) {
+    return BackupDomain.sessions;
+  }
+  if (key == 'currency' ||
+      key == 'categories' ||
+      key == 'methods' ||
+      key == 'hiddenWallets' ||
+      key == 'walletOrder' ||
+      key.startsWith('wallet:') ||
+      key.startsWith('savingsGoal:') ||
+      key.startsWith('status:')) {
+    return BackupDomain.finance;
+  }
+  if (key == 'activityLogging') {
+    return BackupDomain.logs;
+  }
+  return BackupDomain.settings;
+}
+
+Set<BackupDomain> _parseBackupDomains(Map<String, dynamic> raw) {
+  final rawScope = raw['scope'];
+  final rawDomains = raw['domains'];
+  if (rawDomains == null || rawScope == 'full') {
+    return BackupDomain.values.toSet();
+  }
+  if (rawDomains is! List || rawDomains.isEmpty) {
+    throw const FormatException('Backup contains an invalid scope.');
+  }
+  final parsed = <BackupDomain>{};
+  for (final item in rawDomains) {
+    if (item is! String) {
+      throw const FormatException('Backup contains an invalid domain.');
+    }
+    final domain = BackupDomain.parse(item);
+    if (domain == null) {
+      throw const FormatException('Backup contains an unsupported domain.');
+    }
+    parsed.add(domain);
+  }
+  return parsed;
+}
+
 /// Card images live on this device; portable backups keep the design choice but
 /// not an absolute path that would be wrong after restoring elsewhere.
 bool walletImagePreference(String key) =>
@@ -622,24 +710,83 @@ class AppDatabase extends _$AppDatabase {
     return (delete(entries)..where((t) => t.occurrence.like('$prefix%'))).go();
   }
 
-  Future<String> backup() async {
+  Future<BackupSummary> inspectBackup(String source) async {
+    final raw = await _decodeBackup(source);
+    if (raw is! Map<String, dynamic> ||
+        raw['format'] != 'frekihub' ||
+        raw['version'] != 1) {
+      throw const FormatException('This is not a supported FrekiHub backup.');
+    }
+    final domains = _parseBackupDomains(raw);
+    final rawScope = raw['scope'] as String?;
+    final scope = domains.length == BackupDomain.values.length
+        ? 'full'
+        : rawScope ?? (domains.length == 1 ? domains.single.id : 'custom');
+    final ss = raw['sessions'] is List ? (raw['sessions'] as List).length : 0;
+    final ee = raw['entries'] is List ? (raw['entries'] as List).length : 0;
+    final rr = raw['rules'] is List ? (raw['rules'] as List).length : 0;
+    final ll = raw['activityLogs'] is List
+        ? (raw['activityLogs'] as List).length
+        : 0;
+    final pp = raw['preferences'] is Map
+        ? (raw['preferences'] as Map).length
+        : 0;
+    return BackupSummary(
+      scope: scope,
+      domains: domains,
+      sessionsCount: ss,
+      entriesCount: ee,
+      rulesCount: rr,
+      logsCount: ll,
+      preferencesCount: pp,
+    );
+  }
+
+  Future<String> backup({Set<BackupDomain>? domains}) async {
+    final selected = (domains == null || domains.isEmpty)
+        ? BackupDomain.values.toSet()
+        : domains;
+    final isFull = selected.length == BackupDomain.values.length;
+    final scope = isFull
+        ? 'full'
+        : (selected.length == 1 ? selected.single.id : 'custom');
+    final includeSessions = selected.contains(BackupDomain.sessions);
+    final includeFinance = selected.contains(BackupDomain.finance);
+    final includeLogs = selected.contains(BackupDomain.logs);
     final payload = await transaction(() async {
       final d = await readAll();
-      return {
+      final logs = includeLogs
+          ? (await customSelect(
+              'SELECT * FROM activity_logs ORDER BY time',
+            ).get()).map((r) => r.data).toList()
+          : <Map<String, dynamic>>[];
+      return <String, Object>{
         'format': 'frekihub',
         'version': 1,
-        'sessions': d.sessions.map((s) => s.toJson()).toList(),
-        'entries': d.entries.map((e) => e.toJson()).toList(),
-        'rules': d.rules.map((r) => r.toJson()).toList(),
-        'sessionHours': d.work.sessions.values.map((s) => s.toJson()).toList(),
-        'overtimeBatches': d.work.batches.map((b) => b.toJson()).toList(),
+        'scope': scope,
+        'domains': selected.map((domain) => domain.id).toList(),
+        'sessions': includeSessions
+            ? d.sessions.map((s) => s.toJson()).toList()
+            : <Map<String, dynamic>>[],
+        'entries': includeFinance
+            ? d.entries.map((e) => e.toJson()).toList()
+            : <Map<String, dynamic>>[],
+        'rules': includeFinance
+            ? d.rules.map((r) => r.toJson()).toList()
+            : <Map<String, dynamic>>[],
+        'sessionHours': includeSessions
+            ? d.work.sessions.values.map((s) => s.toJson()).toList()
+            : <Map<String, dynamic>>[],
+        'overtimeBatches': includeSessions
+            ? d.work.batches.map((b) => b.toJson()).toList()
+            : <Map<String, dynamic>>[],
         'preferences': {
           for (final entry in d.prefs.entries)
-            if (!walletImagePreference(entry.key)) entry.key: entry.value,
+            if (!walletImagePreference(entry.key) &&
+                selected.contains(_prefDomain(entry.key)))
+              entry.key: entry.value,
         },
-        'activityLogs': (await customSelect(
-          'SELECT * FROM activity_logs ORDER BY time',
-        ).get()).map((r) => r.data).toList(),
+        'activityLogs': logs,
       };
     });
     return _encodeBackup(payload);
@@ -652,69 +799,92 @@ class AppDatabase extends _$AppDatabase {
         raw['version'] != 1) {
       throw const FormatException('This is not a supported FrekiHub backup.');
     }
-    final ss = (raw['sessions'] as List)
-        .map((e) => Session.fromJson(e as Map<String, dynamic>))
-        .toList();
-    final ee = (raw['entries'] as List)
-        .map((e) => Entry.fromJson(e as Map<String, dynamic>))
-        .toList();
-    final rr = (raw['rules'] as List)
-        .map((e) => Rule.fromJson(e as Map<String, dynamic>))
-        .toList();
-    final pp = Map<String, String>.from(raw['preferences'] as Map);
-    final work = WorkHoursBook.restore(raw, ss, ee, pp);
+    final domains = _parseBackupDomains(raw);
+    final isFull = domains.length == BackupDomain.values.length;
+    final includeSessions = domains.contains(BackupDomain.sessions);
+    final includeFinance = domains.contains(BackupDomain.finance);
+    final includeLogs = domains.contains(BackupDomain.logs);
+    final includeSettings = domains.contains(BackupDomain.settings);
+
+    final ss = includeSessions
+        ? (raw['sessions'] as List)
+              .map((e) => Session.fromJson(e as Map<String, dynamic>))
+              .toList()
+        : const <Session>[];
+    final ee = includeFinance
+        ? (raw['entries'] as List)
+              .map((e) => Entry.fromJson(e as Map<String, dynamic>))
+              .toList()
+        : const <Entry>[];
+    final rr = includeFinance
+        ? (raw['rules'] as List)
+              .map((e) => Rule.fromJson(e as Map<String, dynamic>))
+              .toList()
+        : const <Rule>[];
+    final rawPrefs = Map<String, String>.from(
+      raw['preferences'] as Map? ?? const {},
+    );
+    final pp = isFull
+        ? rawPrefs
+        : {
+            for (final entry in rawPrefs.entries)
+              if (domains.contains(_prefDomain(entry.key)))
+                entry.key: entry.value,
+          };
     final logs = <Map<String, dynamic>>[];
-    final logIds = <String>{};
-    for (final item in raw['activityLogs'] as List? ?? const []) {
-      if (item is! Map ||
-          item['id'] is! String ||
-          (item['id'] as String).isEmpty ||
-          !logIds.add(item['id'] as String) ||
-          item['time'] is! int ||
-          item['time'] < 0 ||
-          item['time'] > maxRecordEpoch ||
-          item['action'] is! String ||
-          (item['action'] as String).isEmpty ||
-          item['title'] is! String ||
-          item['location'] is! String ||
-          item['details'] is! String) {
-        throw const FormatException('Invalid activity log in backup.');
-      }
-      final details = jsonDecode(item['details'] as String);
-      if (details is! Map) {
-        throw const FormatException('Invalid activity details.');
-      }
-      final nested = details['position'];
-      if (nested != null && nested is! String && nested is! Map) {
-        throw const FormatException('Invalid activity position.');
-      }
-      final position = nested is String && nested.isNotEmpty
-          ? jsonDecode(nested)
-          : nested is Map
-          ? nested
-          : details;
-      if (position is! Map) {
-        throw const FormatException('Invalid activity position.');
-      }
-      if (position['locationTime'] != null &&
-          (position['locationTime'] is! int ||
-              position['locationTime'] < 0 ||
-              position['locationTime'] > maxRecordEpoch)) {
-        throw const FormatException('Invalid location timestamp.');
-      }
-      if (position['lat'] != null || position['lng'] != null) {
-        if (position['lat'] is! num ||
-            position['lng'] is! num ||
-            !(position['lat'] as num).isFinite ||
-            !(position['lng'] as num).isFinite ||
-            (position['lat'] as num).abs() > 90 ||
-            (position['lng'] as num).abs() > 180) {
-          throw const FormatException('Invalid recorded coordinates.');
+    if (includeLogs) {
+      final logIds = <String>{};
+      for (final item in raw['activityLogs'] as List? ?? const []) {
+        if (item is! Map ||
+            item['id'] is! String ||
+            (item['id'] as String).isEmpty ||
+            !logIds.add(item['id'] as String) ||
+            item['time'] is! int ||
+            item['time'] < 0 ||
+            item['time'] > maxRecordEpoch ||
+            item['action'] is! String ||
+            (item['action'] as String).isEmpty ||
+            item['title'] is! String ||
+            item['location'] is! String ||
+            item['details'] is! String) {
+          throw const FormatException('Invalid activity log in backup.');
         }
+        final details = jsonDecode(item['details'] as String);
+        if (details is! Map) {
+          throw const FormatException('Invalid activity details.');
+        }
+        final nested = details['position'];
+        if (nested != null && nested is! String && nested is! Map) {
+          throw const FormatException('Invalid activity position.');
+        }
+        final position = nested is String && nested.isNotEmpty
+            ? jsonDecode(nested)
+            : nested is Map
+            ? nested
+            : details;
+        if (position is! Map) {
+          throw const FormatException('Invalid activity position.');
+        }
+        if (position['locationTime'] != null &&
+            (position['locationTime'] is! int ||
+                position['locationTime'] < 0 ||
+                position['locationTime'] > maxRecordEpoch)) {
+          throw const FormatException('Invalid location timestamp.');
+        }
+        if (position['lat'] != null || position['lng'] != null) {
+          if (position['lat'] is! num ||
+              position['lng'] is! num ||
+              !(position['lat'] as num).isFinite ||
+              !(position['lng'] as num).isFinite ||
+              (position['lat'] as num).abs() > 90 ||
+              (position['lng'] as num).abs() > 180) {
+            throw const FormatException('Invalid recorded coordinates.');
+          }
+        }
+        logs.add(Map<String, dynamic>.from(item));
       }
-      logs.add(Map<String, dynamic>.from(item));
     }
-    if (pp.containsKey('automation')) {
+    if (includeSettings && pp.containsKey('automation')) {
       final config = jsonDecode(pp['automation']!);
       if (config is! Map ||
           config['rules'] != null && config['rules'] is! List ||
@@ -743,11 +913,14 @@ class AppDatabase extends _$AppDatabase {
         throw const FormatException('Invalid payment apps.');
       }
     }
-    if (pp.containsKey('currency') &&
+    if (includeFinance &&
+            pp.containsKey('currency') &&
             !currencyDigits.containsKey(pp['currency']) ||
-        pp.containsKey('theme') &&
+        includeSettings &&
+            pp.containsKey('theme') &&
             !['light', 'dark', 'system'].contains(pp['theme']) ||
-        pp.containsKey('dateFormat') &&
+        includeSettings &&
+            pp.containsKey('dateFormat') &&
             ![
               'EEE, d MMM',
               'dd/MM/yyyy',
@@ -758,15 +931,17 @@ class AppDatabase extends _$AppDatabase {
             ].contains(pp['dateFormat'])) {
       throw const FormatException('Invalid settings in backup.');
     }
-    for (final key in ['categories', 'methods']) {
-      if (pp.containsKey(key)) {
-        final values = jsonDecode(pp[key]!);
-        if (values is! List ||
-            values.isEmpty ||
-            values.any((v) => v is! String || v.trim().isEmpty)) {
-          throw const FormatException(
-            'Invalid category or payment method list.',
-          );
+    if (includeFinance) {
+      for (final key in ['categories', 'methods']) {
+        if (pp.containsKey(key)) {
+          final values = jsonDecode(pp[key]!);
+          if (values is! List ||
+              values.isEmpty ||
+              values.any((v) => v is! String || v.trim().isEmpty)) {
+            throw const FormatException(
+              'Invalid category or payment method list.',
+            );
+          }
         }
       }
     }
@@ -777,83 +952,150 @@ class AppDatabase extends _$AppDatabase {
       }
     }
 
-    for (final s in ss) {
-      validateDay(s.day);
-      if (s.started < 0 ||
-          s.started > maxRecordEpoch ||
-          !['OJT', 'Work', 'Study', 'Personal'].contains(s.kind) ||
-          (s.ended != null &&
-              (s.ended! < s.started || s.ended! > maxRecordEpoch))) {
-        throw const FormatException('Invalid session.');
+    if (includeSessions) {
+      for (final s in ss) {
+        validateDay(s.day);
+        if (s.started < 0 ||
+            s.started > maxRecordEpoch ||
+            !['OJT', 'Work', 'Study', 'Personal'].contains(s.kind) ||
+            (s.ended != null &&
+                (s.ended! < s.started || s.ended! > maxRecordEpoch))) {
+          throw const FormatException('Invalid session.');
+        }
+      }
+      if (ss.where((s) => s.ended == null).length > 1) {
+        throw const FormatException(
+          'Backup contains multiple running sessions.',
+        );
       }
     }
-    if (ss.where((s) => s.ended == null).length > 1) {
-      throw const FormatException('Backup contains multiple running sessions.');
-    }
-    for (final e in ee) {
-      validateDay(e.day);
-      if (e.amount < 0 ||
-          e.amount > 9000000000000000 ||
-          !currencyDigits.containsKey(e.currency) ||
-          ![
-            'income',
-            'expense',
-            'savings',
-            'transfer_in',
-            'transfer_out',
-          ].contains(e.kind)) {
-        throw const FormatException('Invalid transaction.');
+    if (includeFinance) {
+      for (final e in ee) {
+        validateDay(e.day);
+        if (e.amount < 0 ||
+            e.amount > 9000000000000000 ||
+            !currencyDigits.containsKey(e.currency) ||
+            ![
+              'income',
+              'expense',
+              'savings',
+              'transfer_in',
+              'transfer_out',
+            ].contains(e.kind)) {
+          throw const FormatException('Invalid transaction.');
+        }
       }
-    }
-    for (final r in rr) {
-      validateDay(r.start);
-      if (r.finish != null) {
-        validateDay(r.finish!);
-      }
-      if (r.amount < 0 ||
-          BigInt.from(r.amount) * BigInt.from(r.quantity) >
-              BigInt.from(9000000000000000) ||
-          (r.basis != 'fixed' && r.amount > 10000) ||
-          r.quantity < 1 ||
-          r.quantity > 100000 ||
-          !currencyDigits.containsKey(r.currency) ||
-          !['income', 'expense', 'savings'].contains(r.kind) ||
-          (r.finish != null && r.finish!.compareTo(r.start) < 0) ||
-          !['once', 'daily', 'weekly', 'monthly'].contains(r.cadence) ||
-          !['fixed', 'income', 'expenses', 'net'].contains(r.basis)) {
-        throw const FormatException('Invalid planner rule.');
+      for (final r in rr) {
+        validateDay(r.start);
+        if (r.finish != null) {
+          validateDay(r.finish!);
+        }
+        if (r.amount < 0 ||
+            BigInt.from(r.amount) * BigInt.from(r.quantity) >
+                BigInt.from(9000000000000000) ||
+            (r.basis != 'fixed' && r.amount > 10000) ||
+            r.quantity < 1 ||
+            r.quantity > 100000 ||
+            !currencyDigits.containsKey(r.currency) ||
+            !['income', 'expense', 'savings'].contains(r.kind) ||
+            (r.finish != null && r.finish!.compareTo(r.start) < 0) ||
+            !['once', 'daily', 'weekly', 'monthly'].contains(r.cadence) ||
+            !['fixed', 'income', 'expenses', 'net'].contains(r.basis)) {
+          throw const FormatException('Invalid planner rule.');
+        }
       }
     }
     await transaction(() async {
-      await clear();
-      for (final s in ss) {
-        await into(sessions).insert(s);
+      if (isFull) {
+        final work = WorkHoursBook.restore(raw, ss, ee, pp);
+        await clear();
+        for (final s in ss) {
+          await into(sessions).insert(s);
+        }
+        for (final e in ee) {
+          await into(entries).insert(e);
+        }
+        await batch((writer) {
+          writer.insertAll(overtimeBatches, work.batches);
+          writer.insertAll(sessionHours, work.sessions.values);
+        });
+        for (final r in rr) {
+          await into(rules).insert(r);
+        }
+        for (final p in pp.entries) {
+          await pref(p.key, p.value);
+        }
+        for (final item in logs) {
+          await customStatement(
+            'INSERT INTO activity_logs VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              item['id'],
+              item['time'],
+              item['action'],
+              item['title'],
+              item['location'],
+              item['details'],
+            ],
+          );
+        }
+        return;
       }
-      for (final e in ee) {
-        await into(entries).insert(e);
+
+      // Partial domain-safe restore: replace only selected domains and keep
+      // excluded tables and preferences untouched.
+      WorkHoursBook? work;
+      if (includeSessions) {
+        final refEntries = includeFinance ? ee : await select(entries).get();
+        work = WorkHoursBook.restore(raw, ss, refEntries, pp);
       }
-      await batch((writer) {
-        writer.insertAll(overtimeBatches, work.batches);
-        writer.insertAll(sessionHours, work.sessions.values);
-      });
-      for (final r in rr) {
-        await into(rules).insert(r);
+
+      final existingPrefs = await select(preferences).get();
+      for (final row in existingPrefs) {
+        if (domains.contains(_prefDomain(row.key)) &&
+            !walletImagePreference(row.key)) {
+          await (delete(preferences)..where((t) => t.key.equals(row.key))).go();
+        }
+      }
+      if (includeSessions) {
+        await delete(sessionHours).go();
+        await delete(overtimeBatches).go();
+        await delete(sessions).go();
+        for (final s in ss) {
+          await into(sessions).insert(s);
+        }
+        await batch((writer) {
+          writer.insertAll(overtimeBatches, work!.batches);
+          writer.insertAll(sessionHours, work.sessions.values);
+        });
+      }
+      if (includeFinance) {
+        await delete(entries).go();
+        await delete(rules).go();
+        for (final e in ee) {
+          await into(entries).insert(e);
+        }
+        for (final r in rr) {
+          await into(rules).insert(r);
+        }
+      }
+      if (includeLogs) {
+        await customStatement('DELETE FROM activity_logs');
+        for (final item in logs) {
+          await customStatement(
+            'INSERT INTO activity_logs VALUES (?, ?, ?, ?, ?, ?)',
+            [
+              item['id'],
+              item['time'],
+              item['action'],
+              item['title'],
+              item['location'],
+              item['details'],
+            ],
+          );
+        }
       }
       for (final p in pp.entries) {
         await pref(p.key, p.value);
-      }
-      for (final item in logs) {
-        await customStatement(
-          'INSERT INTO activity_logs VALUES (?, ?, ?, ?, ?, ?)',
-          [
-            item['id'],
-            item['time'],
-            item['action'],
-            item['title'],
-            item['location'],
-            item['details'],
-          ],
-        );
       }
     });
   }

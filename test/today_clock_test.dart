@@ -65,7 +65,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pump(const Duration(milliseconds: 300));
         expect(digits(), '10:20:30');
-        expect(find.text('Current time · 10:20:30'), findsOneWidget);
+        expect(find.textContaining('Current time · '), findsNothing);
         final initialPixels = await pixels();
         now = now.add(const Duration(milliseconds: 749));
         await tester.pump(const Duration(milliseconds: 149));
@@ -73,7 +73,7 @@ void main() {
         now = now.add(const Duration(milliseconds: 1));
         await tester.pump(const Duration(milliseconds: 1));
         expect(digits(), '10:20:31');
-        expect(find.text('Current time · 10:20:31'), findsOneWidget);
+        expect(find.textContaining('Current time · '), findsNothing);
         expect(await pixels(), isNot(orderedEquals(initialPixels)));
 
         tester.binding.handleAppLifecycleStateChanged(
@@ -93,7 +93,7 @@ void main() {
         );
         await tester.pump();
         expect(digits(), '00:01:00');
-        expect(find.text('Current time · 00:01:00'), findsOneWidget);
+        expect(find.textContaining('Current time · '), findsNothing);
         expect(find.text('Monday, 5 October'), findsOneWidget);
         expect(
           find.byWidgetPredicate(

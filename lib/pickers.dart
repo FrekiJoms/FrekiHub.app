@@ -171,7 +171,7 @@ class _WheelPickerSheetState extends State<_WheelPickerSheet> {
             textTheme: CupertinoTextThemeData(
               dateTimePickerTextStyle: TextStyle(
                 fontFamily: 'Geist',
-                fontSize: 20,
+                fontSize: MediaQuery.sizeOf(c).width < 380 ? 18.5 : 20,
                 color: colors.onSurface,
               ),
             ),

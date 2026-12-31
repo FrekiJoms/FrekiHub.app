@@ -703,8 +703,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Purchased lunch'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Delete log'));
-      await tester.tap(find.text('Delete log'));
+      await tester.ensureVisible(find.byTooltip('Delete log'));
+      await tester.tap(find.byTooltip('Delete log'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete').last);
       await tester.runAsync(

@@ -544,7 +544,6 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
       0,
       (sum, date) => sum + data.overtimeForDate(date.day),
     );
-    final totalOtLabel = '${_workDuration(totalOtMs)} OT';
     final unbatched =
         data.sessions
             .where(
@@ -555,6 +554,13 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
             )
             .toList()
           ..sort((a, b) => b.started.compareTo(a.started));
+    final unbatchedOtMs = unbatched.fold<int>(
+      0,
+      (sum, s) => sum + (data.workLedger.bySession[s.id]?.overtime ?? 0),
+    );
+    final totalOtLabel = _tab == _OvertimeTab.batches && unbatchedOtMs > 0
+        ? '${_workDuration(unbatchedOtMs)} ready'
+        : '${_workDuration(totalOtMs)} OT';
     final unbatchedIds = {for (final s in unbatched) s.id};
     final selectedIds = _selectedSessionIds.intersection(unbatchedIds);
     final selectedOtMs = selectedIds.fold<int>(
@@ -582,13 +588,6 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                     'Create batch (${selectedIds.length}) · ${_workDuration(selectedOtMs)} OT',
                 busy: _creatingBatch,
                 onPressed: () => _createBatch(selectedIds),
-              )
-            : unbatched.isNotEmpty
-            ? AppButton(
-                label: 'Select all ready (${unbatched.length})',
-                secondary: true,
-                onPressed: () =>
-                    setState(() => _selectedSessionIds.addAll(unbatchedIds)),
               )
             : null,
       _OvertimeTab.policy => AppButton(
@@ -955,9 +954,17 @@ class _OvertimeDatesTab extends StatelessWidget {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  padding: const EdgeInsets.fromLTRB(0, 4, 0, 20),
                   itemCount: dates.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => Divider(
+                    height: 1,
+                    thickness: tokens.borderWidth,
+                    indent: 16,
+                    endIndent: 16,
+                    color: colors.outlineVariant.withValues(
+                      alpha: dark ? .70 : .80,
+                    ),
+                  ),
                   itemBuilder: (context, index) => _OvertimeDateRow(
                     key: ValueKey(dates[index].day),
                     data: data,
@@ -987,10 +994,7 @@ class _OvertimeDateRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
-    final iconRadius = (tokens.controlRadius - 1).clamp(4.0, 16.0);
-    final badgeRadius = (tokens.controlRadius - 3).clamp(4.0, 16.0);
     final earnedMs = data.overtimeForDate(date.day);
     final earned = _workDuration(earnedMs);
     final hasRecordedWork =
@@ -1001,6 +1005,7 @@ class _OvertimeDateRow extends StatelessWidget {
               ' · ${_workDuration((date.endMinute! - date.startMinute!) * Duration.millisecondsPerMinute)} window';
     final entranceMs = 200 + math.min(index, 6) * 35;
     final hasEarned = earnedMs > 0;
+    final accent = hasEarned ? tokens.positiveColor : colors.onSurfaceVariant;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Motion.duration(context, entranceMs),
@@ -1012,143 +1017,86 @@ class _OvertimeDateRow extends StatelessWidget {
           child: child,
         ),
       ),
-      child: _OvertimePressScale(
-        builder: (onHighlightChanged) => Material(
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-            side: BorderSide(
-              color: hasEarned
-                  ? tokens.positiveColor.withValues(alpha: dark ? .38 : .28)
-                  : colors.outlineVariant,
-              width: tokens.borderWidth,
-            ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: withFeedback(
+            () => panel(context, _OvertimeDateSheet(data, date)),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(tokens.cardRadius),
-            onHighlightChanged: onHighlightChanged,
-            onTap: withFeedback(
-              () => panel(context, _OvertimeDateSheet(data, date)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: hasEarned
-                          ? tokens.positiveColor.withValues(
-                              alpha: dark ? .16 : .10,
-                            )
-                          : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(iconRadius),
-                      border: Border.all(
-                        color: hasEarned
-                            ? tokens.positiveColor.withValues(
-                                alpha: dark ? .35 : .24,
-                              )
-                            : colors.outlineVariant,
-                        width: tokens.borderWidth,
-                      ),
-                    ),
-                    child: Icon(
-                      date.allDay
-                          ? LucideIcons.calendarDays
-                          : LucideIcons.clock,
-                      size: 16,
-                      color: hasEarned
-                          ? tokens.positiveColor
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _overtimeDayLabel(date.day),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -.2,
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _overtimeDayLabel(date.day),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.2,
                         ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        window,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (!hasRecordedWork) ...[
                         const SizedBox(height: 2),
                         Text(
-                          window,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                        if (!hasRecordedWork) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            'No recorded work',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colors.onSurfaceVariant.withValues(
-                                alpha: .75,
-                              ),
+                          'No recorded work',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant.withValues(
+                              alpha: .75,
                             ),
                           ),
-                        ],
+                        ),
                       ],
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  AnimatedContainer(
-                    duration: Motion.duration(context, 180),
-                    curve: Motion.curve,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: hasEarned
-                          ? tokens.positiveColor.withValues(
-                              alpha: dark ? .16 : .10,
-                            )
-                          : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(badgeRadius),
-                      border: Border.all(
-                        color: hasEarned
-                            ? tokens.positiveColor.withValues(
-                                alpha: dark ? .38 : .26,
-                              )
-                            : colors.outlineVariant,
-                        width: tokens.borderWidth,
-                      ),
-                    ),
-                    child: AnimatedSwitcher(
-                      duration: Motion.duration(context, 160),
-                      switchInCurve: Motion.curve,
-                      switchOutCurve: Motion.curve,
-                      child: Text(
+                ),
+                const SizedBox(width: 10),
+                AnimatedSwitcher(
+                  duration: Motion.duration(context, 160),
+                  switchInCurve: Motion.curve,
+                  switchOutCurve: Motion.curve,
+                  child: Row(
+                    key: ValueKey(earned),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
                         '$earned OT',
-                        key: ValueKey(earned),
                         semanticsLabel: '$earned overtime earned',
                         style: theme.textTheme.labelMedium?.copyWith(
                           fontFamily: 'Geist Mono',
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: hasEarned
-                              ? tokens.positiveColor
-                              : colors.onSurfaceVariant,
+                          color: accent,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 5),
+                      Icon(
+                        date.allDay
+                            ? LucideIcons.calendarDays
+                            : LucideIcons.clock,
+                        size: 13,
+                        color: accent,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 14,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  LucideIcons.chevronRight,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
         ),
@@ -1318,7 +1266,7 @@ class _OvertimeBatchesTab extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     for (var i = 0; i < unbatched.length; i++) ...[
                       () {
                         final s = unbatched[i];
@@ -1326,37 +1274,18 @@ class _OvertimeBatchesTab extends StatelessWidget {
                         final otMs =
                             data.workLedger.bySession[s.id]?.overtime ?? 0;
                         final est = policy.estimatedPay(otMs);
-                        return _OvertimePressScale(
-                          builder: (onHighlightChanged) => InkWell(
-                            borderRadius: BorderRadius.circular(
-                              tokens.controlRadius,
-                            ),
-                            onHighlightChanged: onHighlightChanged,
+                        return Material(
+                          color: selected
+                              ? colors.primary.withValues(
+                                  alpha: dark ? .12 : .07,
+                                )
+                              : Colors.transparent,
+                          child: InkWell(
                             onTap: withFeedback(() => onToggleSession(s.id)),
-                            child: AnimatedContainer(
-                              duration: Motion.duration(context, 160),
-                              curve: Motion.curve,
+                            child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 9,
-                              ),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? colors.primary.withValues(
-                                        alpha: dark ? .12 : .07,
-                                      )
-                                    : colors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(
-                                  tokens.controlRadius,
-                                ),
-                                border: Border.all(
-                                  color: selected
-                                      ? colors.primary.withValues(
-                                          alpha: dark ? .55 : .45,
-                                        )
-                                      : colors.outlineVariant,
-                                  width: tokens.borderWidth,
-                                ),
+                                horizontal: 4,
+                                vertical: 10,
                               ),
                               child: Row(
                                 children: [
@@ -1420,39 +1349,17 @@ class _OvertimeBatchesTab extends StatelessWidget {
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: tokens.positiveColor
-                                              .withValues(
-                                                alpha: dark ? .16 : .10,
-                                              ),
-                                          borderRadius: BorderRadius.circular(
-                                            chipRadius,
-                                          ),
-                                          border: Border.all(
-                                            color: tokens.positiveColor
-                                                .withValues(
-                                                  alpha: dark ? .38 : .26,
-                                                ),
-                                            width: tokens.borderWidth,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '+${_workDuration(otMs)} OT',
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                fontFamily: 'Geist Mono',
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                color: tokens.positiveColor,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
+                                      Text(
+                                        '+${_workDuration(otMs)} OT',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontFamily: 'Geist Mono',
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                              color: tokens.positiveColor,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
                                       if (est > 0) ...[
                                         const SizedBox(height: 2),
@@ -1477,7 +1384,14 @@ class _OvertimeBatchesTab extends StatelessWidget {
                           ),
                         );
                       }(),
-                      if (i < unbatched.length - 1) const SizedBox(height: 7),
+                      if (i < unbatched.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: tokens.borderWidth,
+                          color: colors.outlineVariant.withValues(
+                            alpha: dark ? .70 : .80,
+                          ),
+                        ),
                     ],
                   ],
                 ),
@@ -2674,16 +2588,14 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
       footer: widget.date == null
           ? saveButton
           : PanelActions(
-              children: [
-                saveButton,
-                AppButton(
-                  label: 'Remove date',
-                  quiet: true,
-                  destructive: true,
-                  busy: removing,
-                  onPressed: busy ? null : _remove,
-                ),
-              ],
+              leading: AppIconAction(
+                icon: LucideIcons.trash2,
+                tooltip: 'Remove date',
+                destructive: true,
+                busy: removing,
+                onPressed: busy ? null : _remove,
+              ),
+              children: [saveButton],
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -253,4 +253,37 @@ void main() {
     expect(controller.size, closeTo(.70, .001));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'PanelActions places leading icon action and buttons side-by-side',
+    (tester) async {
+      await openSheet(
+        tester,
+        PanelContent(
+          header: const Text('Edit record'),
+          footer: PanelActions(
+            leading: AppIconAction(
+              icon: Icons.delete_outline,
+              tooltip: 'Delete record',
+              destructive: true,
+              onPressed: () {},
+            ),
+            children: [
+              AppButton(label: 'Save', onPressed: () {}),
+              AppButton(label: 'Cancel', secondary: true, onPressed: () {}),
+            ],
+          ),
+          child: const SizedBox(height: 60, child: Text('Fields')),
+        ),
+      );
+      final deleteRect = tester.getRect(find.byTooltip('Delete record'));
+      final cancelRect = tester.getRect(find.text('Cancel'));
+      final saveRect = tester.getRect(find.text('Save'));
+      expect(deleteRect.center.dy, closeTo(saveRect.center.dy, 4));
+      expect(cancelRect.center.dy, closeTo(saveRect.center.dy, 4));
+      expect(deleteRect.right, lessThan(cancelRect.left));
+      expect(cancelRect.right, lessThan(saveRect.left));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.7.0', versionCode: 15);
+          const AppVersionInfo(versionName: '1.8.0', versionCode: 16);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -99,6 +99,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> changeUiDensity(UiDensity next) async {
+    ActionFeedback.tap(transition: true);
+    await guarded(
+      context,
+      () => ThemeReveal.change(
+        context,
+        themeOrigin,
+        () => ref.read(databaseProvider).pref('uiDensity', next.id),
+      ),
+      success: 'Layout density updated',
+      successIcon: DataAction.updated.icon,
+    );
+  }
+
   Future<void> manage(String key, List<String> initial) =>
       panel(context, _ManageList(setting: key, initial: initial));
   Future<void> overlayPermission() => guarded(context, () async {
@@ -132,15 +146,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> backup() async {
+    final selected = await panel<Set<BackupDomain>>(
+      context,
+      _ExportOptionsSheet(data: widget.data),
+    );
+    if (selected == null || selected.isEmpty || !mounted) return;
     setState(() {
       busy = true;
       busyAction = 'backup';
     });
+    final isFull = selected.length == BackupDomain.values.length;
+    final suffix = isFull
+        ? ''
+        : (selected.length == 1 ? '-${selected.single.id}' : '-custom');
+    final label = isFull
+        ? 'Backup'
+        : (selected.length == 1 ? selected.single.label : 'Custom backup');
     await guarded(context, () async {
-      final source = await ref.read(databaseProvider).backup();
+      final source = await ref.read(databaseProvider).backup(domains: selected);
       final directory = await getTemporaryDirectory();
       final file = File(
-        '${directory.path}/frekihub-${dayKey(DateTime.now())}.json',
+        '${directory.path}/frekihub$suffix-${dayKey(DateTime.now())}.json',
       );
       await file.writeAsString(source, flush: true);
       if (!mounted) {
@@ -150,14 +176,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final result = await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path)],
-          subject: 'FrekiHub backup',
+          subject: 'FrekiHub $label',
           sharePositionOrigin: render.localToGlobal(Offset.zero) & render.size,
         ),
       );
       if (mounted && result.status == ShareResultStatus.success) {
-        dataToast(context, 'Backup', DataAction.exported);
+        dataToast(context, label, DataAction.exported);
       } else if (mounted && result.status == ShareResultStatus.unavailable) {
-        toast(context, 'Backup prepared', icon: DataAction.exported.icon);
+        toast(context, '$label prepared', icon: DataAction.exported.icon);
       }
       try {
         if (await file.exists()) await file.delete();
@@ -202,22 +228,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       busyAction = 'restore';
     });
     List<PlatformFile> picked = [];
+    String? decoded;
+    BackupSummary? summary;
     await guarded(context, () async {
       picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
       );
+      if (picked.isEmpty) return;
+      final file = picked.single;
+      if ((await file.length() ?? 0) > maxBackupBytes) {
+        throw const FormatException(
+          'Backup exceeds the supported 128 MB limit.',
+        );
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length > maxBackupBytes) {
+        throw const FormatException(
+          'Backup exceeds the supported 128 MB limit.',
+        );
+      }
+      decoded = utf8.decode(bytes);
+      summary = await ref.read(databaseProvider).inspectBackup(decoded!);
     });
     if (mounted) setState(() => busy = false);
-    if (picked.isEmpty || !mounted) {
+    if (picked.isEmpty || decoded == null || summary == null || !mounted) {
       return;
     }
-    if (!await confirm(
-      context,
-      'Replace data with this backup?',
-      'Current records and settings will be replaced. Export a backup first if you need to keep them.',
-      action: 'Restore',
-    )) {
+    final title = summary!.isFull
+        ? 'Replace data with this backup?'
+        : 'Restore partial backup?';
+    final message = summary!.isFull
+        ? 'Current records and settings will be replaced. Export a backup first if you need to keep them.'
+        : 'Only ${summary!.domainsLabel} will be replaced. Your other records and settings will stay intact.';
+    if (!await confirm(context, title, message, action: 'Restore')) {
       return;
     }
     if (!mounted) {
@@ -230,19 +274,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await guarded(
       context,
       () async {
-        final file = picked.single;
-        if ((await file.length() ?? 0) > maxBackupBytes) {
-          throw const FormatException(
-            'Backup exceeds the supported 128 MB limit.',
-          );
-        }
-        final bytes = await file.readAsBytes();
-        if (bytes.length > maxBackupBytes) {
-          throw const FormatException(
-            'Backup exceeds the supported 128 MB limit.',
-          );
-        }
-        await ref.read(databaseProvider).restore(utf8.decode(bytes));
+        await ref.read(databaseProvider).restore(decoded!);
         await NativeSession.channel.invokeMethod('automationReset');
         await AutomationSync.configure(
           await ref.read(databaseProvider).readAll(),
@@ -264,7 +296,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           );
         }
       },
-      success: 'Backup restored',
+      success: summary!.isFull ? 'Backup restored' : 'Selected data restored',
       successIcon: DataAction.restored.icon,
     );
     if (mounted) {
@@ -340,6 +372,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final d = widget.data;
     final theme = d.prefs['theme'] ?? 'system';
     final uiStyle = UiStyle.parse(d.prefs['uiStyle']);
+    final uiDensity = UiDensity.parse(d.prefs['uiDensity']);
     final tokens = Design.styleOf(c);
     final colors = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
@@ -480,63 +513,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Surface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               borderRadius: cardRadius,
-              child: Column(
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: iconBadge(LucideIcons.bell),
-                    title: const Text('Saved-transaction notifications'),
-                    subtitle: const Text(
-                      'Confirm amounts and merchants after saving',
-                    ),
-                    trailing: chevron,
-                    onTap: withFeedback(
-                      () => guarded(c, () async {
-                        final allowed = await PermissionHints.request<bool>(
-                          c,
-                          'receiptNotificationPermission',
-                          manage: true,
-                        );
-                        if (allowed == null) return;
-                        if (allowed == true) {
-                          await AutomationSync.reconcile(
-                            ref.read(databaseProvider),
-                          );
-                          if (c.mounted) {
-                            toast(c, 'Saved-transaction notifications enabled');
-                          }
-                        } else if (c.mounted) {
-                          toast(
-                            c,
-                            'Allow FrekiHub notifications in Android settings',
-                          );
-                        }
-                      }),
-                    ),
-                  ),
-                  divider,
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: iconBadge(LucideIcons.volume2),
-                    title: const Text('Notification sounds'),
-                    subtitle: const Text(
-                      'Choose a tone or Silent for each notification type',
-                    ),
-                    trailing: chevron,
-                    onTap: withFeedback(notificationSounds),
-                  ),
-                  divider,
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: iconBadge(LucideIcons.layers),
-                    title: const Text('Confirm over other apps'),
-                    subtitle: const Text(
-                      'Review your session before clocking out from Dynamic Island',
-                    ),
-                    trailing: chevron,
-                    onTap: withFeedback(overlayPermission),
-                  ),
-                ],
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: iconBadge(LucideIcons.bell),
+                title: const Text('Notifications & overlays'),
+                subtitle: const Text(
+                  'Transaction alerts, sounds & floating confirmation',
+                ),
+                trailing: chevron,
+                onTap: withFeedback(() => _openNotificationsSheet(c)),
               ),
             ),
           ],
@@ -559,16 +544,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: changeTheme,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  fieldEyebrow('INTERFACE STYLE'),
-                  Listener(
-                    onPointerDown: (event) => themeOrigin = event.position,
-                    child: _SettingsUiStyleControl(
-                      selected: uiStyle,
-                      onChanged: changeUiStyle,
-                    ),
+                  const SizedBox(height: 12),
+                  fullDivider,
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: iconBadge(LucideIcons.palette, accent: true),
+                    title: const Text('Interface & density'),
+                    subtitle: Text('${uiStyle.label} · ${uiDensity.label}'),
+                    trailing: chevron,
+                    onTap: withFeedback(() => _openInterfaceSheet(c)),
                   ),
-                  const SizedBox(height: 16),
+                  fullDivider,
+                  const SizedBox(height: 14),
                   fieldEyebrow('CURRENCY'),
                   selectField(
                     'Display currency',
@@ -697,7 +684,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     label: SkeletonValue(
                       loading: busy && busyAction == 'backup',
                       semanticsLabel: 'Exporting backup',
-                      child: const Text('Export everything'),
+                      child: const Text('Export data'),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -770,14 +757,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             valuePill(
-                              'v${appVersion?.versionName ?? '1.7.0'}',
+                              'v${appVersion?.versionName ?? '1.8.0'}',
                               accent: true,
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.7.0'} · Local storage · No account',
+                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.8.0'} · Local storage · No account',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.6,
@@ -816,6 +803,230 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ],
+    );
+  }
+
+  Future<void> _openNotificationsSheet(BuildContext c) => panel<void>(
+    c,
+    PanelContent(
+      header: const PanelHeading(title: 'Notifications & overlays'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(LucideIcons.bell, size: 18),
+            title: const Text('Saved-transaction notifications'),
+            subtitle: const Text('Confirm amounts and merchants after saving'),
+            trailing: const Icon(LucideIcons.chevronRight, size: 17),
+            onTap: withFeedback(
+              () => guarded(c, () async {
+                final allowed = await PermissionHints.request<bool>(
+                  c,
+                  'receiptNotificationPermission',
+                  manage: true,
+                );
+                if (allowed == null) return;
+                if (allowed == true) {
+                  await AutomationSync.reconcile(ref.read(databaseProvider));
+                  if (c.mounted) {
+                    toast(c, 'Saved-transaction notifications enabled');
+                  }
+                } else if (c.mounted) {
+                  toast(c, 'Allow FrekiHub notifications in Android settings');
+                }
+              }),
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(LucideIcons.volume2, size: 18),
+            title: const Text('Notification sounds'),
+            subtitle: const Text(
+              'Choose a tone or Silent for each notification type',
+            ),
+            trailing: const Icon(LucideIcons.chevronRight, size: 17),
+            onTap: withFeedback(notificationSounds),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(LucideIcons.layers, size: 18),
+            title: const Text('Confirm over other apps'),
+            subtitle: const Text(
+              'Review your session before clocking out from notifications or floating pill',
+            ),
+            trailing: const Icon(LucideIcons.chevronRight, size: 17),
+            onTap: withFeedback(overlayPermission),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _openInterfaceSheet(BuildContext c) => panel<void>(
+    c,
+    Consumer(
+      builder: (sheetCtx, sheetRef, _) {
+        final live = sheetRef.watch(dataProvider).value ?? widget.data;
+        final liveStyle = UiStyle.parse(live.prefs['uiStyle']);
+        final liveDensity = UiDensity.parse(live.prefs['uiDensity']);
+        final colors = Theme.of(sheetCtx).colorScheme;
+        Widget eyebrow(String text) => Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 8),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        );
+        return PanelContent(
+          header: const PanelHeading(title: 'Interface & density'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              eyebrow('INTERFACE STYLE'),
+              Listener(
+                onPointerDown: (event) => themeOrigin = event.position,
+                child: _SettingsUiStyleControl(
+                  selected: liveStyle,
+                  onChanged: changeUiStyle,
+                ),
+              ),
+              const SizedBox(height: 16),
+              eyebrow('DENSITY'),
+              Listener(
+                onPointerDown: (event) => themeOrigin = event.position,
+                child: _SettingsDensityControl(
+                  selected: liveDensity,
+                  onChanged: changeUiDensity,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _ExportOptionsSheet extends StatefulWidget {
+  final AppData data;
+  const _ExportOptionsSheet({required this.data});
+
+  @override
+  State<_ExportOptionsSheet> createState() => _ExportOptionsSheetState();
+}
+
+class _ExportOptionsSheetState extends State<_ExportOptionsSheet> {
+  final Set<BackupDomain> _selected = BackupDomain.values.toSet();
+
+  String _subtitleFor(BackupDomain domain) {
+    final d = widget.data;
+    return switch (domain) {
+      BackupDomain.sessions =>
+        '${d.sessions.length} ${d.sessions.length == 1 ? 'session' : 'sessions'} · ${d.work.batches.length} overtime ${d.work.batches.length == 1 ? 'batch' : 'batches'}',
+      BackupDomain.finance =>
+        '${d.entries.length} ${d.entries.length == 1 ? 'entry' : 'entries'} · ${d.rules.length} ${d.rules.length == 1 ? 'rule' : 'rules'} · ${d.walletMethods.length} wallets',
+      BackupDomain.logs => 'Activity and location snapshots',
+      BackupDomain.settings => 'Theme, preferences, automations & formats',
+    };
+  }
+
+  void _applyPreset(Set<BackupDomain> preset) => setState(() {
+    _selected
+      ..clear()
+      ..addAll(preset);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
+    final isFull = _selected.length == BackupDomain.values.length;
+    final isSessionsOnly =
+        _selected.length == 1 && _selected.contains(BackupDomain.sessions);
+    final isFinanceOnly =
+        _selected.length == 1 && _selected.contains(BackupDomain.finance);
+    final hairline = Divider(
+      height: 1,
+      thickness: tokens.borderWidth,
+      color: colors.outlineVariant.withValues(alpha: .70),
+    );
+    return PanelContent(
+      header: const PanelHeading(title: 'Export data'),
+      footer: PanelActions(
+        children: [
+          AppButton(
+            label: isFull
+                ? 'Export full backup'
+                : 'Export (${_selected.length} selected)',
+            icon: LucideIcons.download,
+            onPressed: _selected.isEmpty
+                ? null
+                : () => Navigator.pop(context, Set<BackupDomain>.of(_selected)),
+          ),
+          AppButton(
+            label: 'Cancel',
+            secondary: true,
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: const Text('Full backup'),
+                  selected: isFull,
+                  onSelected: (_) => _applyPreset(BackupDomain.values.toSet()),
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
+                  label: const Text('Sessions'),
+                  selected: isSessionsOnly,
+                  onSelected: (_) => _applyPreset({BackupDomain.sessions}),
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
+                  label: const Text('Finance'),
+                  selected: isFinanceOnly,
+                  onSelected: (_) => _applyPreset({BackupDomain.finance}),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < BackupDomain.values.length; i++) ...[
+            if (i > 0) hairline,
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _selected.contains(BackupDomain.values[i]),
+              onChanged: (checked) => setState(() {
+                final domain = BackupDomain.values[i];
+                if (checked == true) {
+                  _selected.add(domain);
+                } else {
+                  _selected.remove(domain);
+                }
+              }),
+              title: Text(BackupDomain.values[i].label),
+              subtitle: Text(_subtitleFor(BackupDomain.values[i])),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -931,6 +1142,115 @@ class _SettingsThemeControl extends StatelessWidget {
   }
 }
 
+class _SettingsDensityControl extends StatelessWidget {
+  final UiDensity selected;
+  final ValueChanged<UiDensity> onChanged;
+  const _SettingsDensityControl({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
+    final outerRadius = tokens.controlRadius;
+    final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
+    final items = UiDensity.values;
+    final index = math.max(0, items.indexOf(selected));
+    final alignment = Alignment(index == 0 ? -1 : 1, 0);
+    final dur = Motion.duration(context, 210);
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(outerRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
+      ),
+      child: SizedBox(
+        height: 36,
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              alignment: alignment,
+              duration: dur,
+              curve: Motion.curve,
+              child: FractionallySizedBox(
+                widthFactor: 0.5,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(innerRadius),
+                    color: colors.primary,
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                for (final item in items)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: item == selected,
+                      label: '${item.label} density',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(innerRadius),
+                        onTap: () {
+                          if (item != selected) onChanged(item);
+                        },
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    item == UiDensity.compact
+                                        ? LucideIcons.minimize2
+                                        : LucideIcons.maximize2,
+                                    size: 13,
+                                    color: item == selected
+                                        ? colors.onPrimary
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: item == selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: item == selected
+                                          ? colors.onPrimary
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsUiStyleControl extends StatelessWidget {
   final UiStyle selected;
   final ValueChanged<UiStyle> onChanged;
@@ -953,25 +1273,40 @@ class _SettingsUiStyleControl extends StatelessWidget {
     final cardOuterRadius = tokens.controlRadius.clamp(8.0, 18.0).toDouble();
     final dur = Motion.duration(context, 180);
 
-    return Row(
+    Widget buildPair(int start) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < UiStyle.values.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: _buildCard(
-              context,
-              item: UiStyle.values[i],
-              active: selected == UiStyle.values[i],
-              dark: dark,
-              colors: colors,
-              tokens: tokens,
-              outerRadius: cardOuterRadius,
-              duration: dur,
-            ),
+        Expanded(
+          child: _buildCard(
+            context,
+            item: UiStyle.values[start],
+            active: selected == UiStyle.values[start],
+            dark: dark,
+            colors: colors,
+            tokens: tokens,
+            outerRadius: cardOuterRadius,
+            duration: dur,
           ),
-        ],
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _buildCard(
+            context,
+            item: UiStyle.values[start + 1],
+            active: selected == UiStyle.values[start + 1],
+            dark: dark,
+            colors: colors,
+            tokens: tokens,
+            outerRadius: cardOuterRadius,
+            duration: dur,
+          ),
+        ),
       ],
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [buildPair(0), const SizedBox(height: 8), buildPair(2)],
     );
   }
 
@@ -1039,12 +1374,35 @@ class _SettingsUiStyleControl extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: previewCanvas,
+                              color: item == UiStyle.liquidGlass
+                                  ? null
+                                  : previewCanvas,
+                              gradient: item == UiStyle.liquidGlass
+                                  ? LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: dark
+                                          ? const [
+                                              Color(0xff0b2545),
+                                              Color(0xff101a2c),
+                                              Color(0xff1e2952),
+                                            ]
+                                          : const [
+                                              Color(0xffbae6fd),
+                                              Color(0xffeaf0f8),
+                                              Color(0xffc7d2fe),
+                                            ],
+                                    )
+                                  : null,
                               borderRadius: BorderRadius.circular(
                                 previewRadius,
                               ),
                               border: Border.all(
-                                color: previewColors.outlineVariant,
+                                color: item == UiStyle.liquidGlass
+                                    ? Colors.white.withValues(
+                                        alpha: dark ? .22 : .85,
+                                      )
+                                    : previewColors.outlineVariant,
                                 width: itemTokens.borderWidth,
                               ),
                             ),
@@ -1054,12 +1412,20 @@ class _SettingsUiStyleControl extends StatelessWidget {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: previewColors.surface,
+                                color: item == UiStyle.liquidGlass
+                                    ? previewColors.surface.withValues(
+                                        alpha: dark ? .52 : .68,
+                                      )
+                                    : previewColors.surface,
                                 borderRadius: BorderRadius.circular(
                                   miniCardRadius,
                                 ),
                                 border: Border.all(
-                                  color: item == UiStyle.cupertino && dark
+                                  color: item == UiStyle.liquidGlass
+                                      ? Colors.white.withValues(
+                                          alpha: dark ? .28 : .90,
+                                        )
+                                      : item == UiStyle.cupertino && dark
                                       ? Colors.white.withValues(alpha: 0.12)
                                       : previewColors.outlineVariant,
                                   width: itemTokens.borderWidth,

@@ -142,6 +142,25 @@ class _SessionFormState extends ConsumerState<SessionForm> {
         title: widget.session == null ? 'Add a session' : 'Session details',
       ),
       footer: PanelActions(
+        leading: widget.session != null
+            ? AppIconAction(
+                icon: LucideIcons.trash2,
+                tooltip: 'Delete session',
+                destructive: true,
+                onPressed: saving
+                    ? null
+                    : () async {
+                        final deleted = await deleteSession(
+                          c,
+                          ref,
+                          widget.session!,
+                        );
+                        if (deleted && c.mounted) {
+                          Navigator.pop(c);
+                        }
+                      },
+              )
+            : null,
         children: [
           AppButton(label: 'Save session', busy: saving, onPressed: save),
           AppButton(
@@ -164,21 +183,33 @@ class _SessionFormState extends ConsumerState<SessionForm> {
             ], (v) => setState(() => kind = v)),
           ),
           spaced(
-            _FormPickerButton(
-              icon: LucideIcons.logIn,
-              text:
-                  'Clock in · ${displayDate(widget.data, start)}, ${clockTime(widget.data, start.millisecondsSinceEpoch)}',
-              accent: colors.primary,
-              onTap: () => time(false),
-            ),
-          ),
-          spaced(
-            _FormPickerButton(
-              icon: LucideIcons.logOut,
-              text:
-                  'Clock out · ${end == null ? 'Still running' : '${displayDate(widget.data, end!)}, ${clockTime(widget.data, end!.millisecondsSinceEpoch)}'}',
-              accent: end == null ? colors.primary : null,
-              onTap: () => time(true),
+            Row(
+              children: [
+                Expanded(
+                  child: _FormPickerButton(
+                    compact: true,
+                    icon: LucideIcons.logIn,
+                    label: 'Clock in',
+                    text:
+                        '${displayDate(widget.data, start)}\n${clockTime(widget.data, start.millisecondsSinceEpoch)}',
+                    accent: colors.primary,
+                    onTap: () => time(false),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _FormPickerButton(
+                    compact: true,
+                    icon: LucideIcons.logOut,
+                    label: 'Clock out',
+                    text: end == null
+                        ? 'Still running'
+                        : '${displayDate(widget.data, end!)}\n${clockTime(widget.data, end!.millisecondsSinceEpoch)}',
+                    accent: end == null ? colors.primary : null,
+                    onTap: () => time(true),
+                  ),
+                ),
+              ],
             ),
           ),
           if (widget.session?.ended == null && widget.session != null)
@@ -243,18 +274,6 @@ class _SessionFormState extends ConsumerState<SessionForm> {
               maxLines: 4,
             ),
           ),
-          if (widget.session != null)
-            AppButton(
-              label: 'Delete session',
-              quiet: true,
-              destructive: true,
-              onPressed: () async {
-                final deleted = await deleteSession(c, ref, widget.session!);
-                if (deleted && c.mounted) {
-                  Navigator.pop(c);
-                }
-              },
-            ),
         ],
       ),
     );
@@ -389,6 +408,34 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           : 'Edit transaction',
     ),
     footer: PanelActions(
+      leading: widget.entry != null
+          ? AppIconAction(
+              icon: LucideIcons.trash2,
+              tooltip: 'Delete transaction',
+              destructive: true,
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (await confirm(
+                        c,
+                        'Delete transaction?',
+                        'This record will be permanently removed.',
+                      )) {
+                        if (!c.mounted) return;
+                        await guarded(c, () async {
+                          final db = ref.read(databaseProvider);
+                          await (db.delete(
+                            db.entries,
+                          )..where((e) => e.id.equals(widget.entry!.id))).go();
+                          if (c.mounted) {
+                            dataToast(c, 'Transaction', DataAction.deleted);
+                            Navigator.pop(c);
+                          }
+                        });
+                      }
+                    },
+            )
+          : null,
       children: [
         AppButton(
           label: overtimePayment ? 'Add as income' : 'Save transaction',
@@ -480,57 +527,39 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ),
         ),
         spaced(
-          selectField(
-            'Category',
-            category,
-            {...widget.data.categories, category}.toList(),
-            (v) => setState(() => category = v),
-          ),
-        ),
-        spaced(
-          selectField(
-            'Payment method',
-            method,
-            {
-              ...widget.data.walletMethods,
-              ...widget.data.methods,
-              method,
-            }.toList(),
-            (v) => setState(() => method = v),
+          Row(
+            children: [
+              Expanded(
+                child: selectField(
+                  'Category',
+                  category,
+                  {...widget.data.categories, category}.toList(),
+                  (v) => setState(() => category = v),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: selectField(
+                  'Payment method',
+                  method,
+                  {
+                    ...widget.data.walletMethods,
+                    ...widget.data.methods,
+                    method,
+                  }.toList(),
+                  (v) => setState(() => method = v),
+                ),
+              ),
+            ],
           ),
         ),
         spaced(
           TextField(
             controller: note,
             decoration: const InputDecoration(labelText: 'Note (optional)'),
-            maxLines: 3,
+            maxLines: 2,
           ),
         ),
-        if (widget.entry != null)
-          AppButton(
-            label: 'Delete transaction',
-            quiet: true,
-            destructive: true,
-            onPressed: () async {
-              if (await confirm(
-                c,
-                'Delete transaction?',
-                'This record will be permanently removed.',
-              )) {
-                if (!c.mounted) return;
-                await guarded(c, () async {
-                  final db = ref.read(databaseProvider);
-                  await (db.delete(
-                    db.entries,
-                  )..where((e) => e.id.equals(widget.entry!.id))).go();
-                  if (c.mounted) {
-                    dataToast(c, 'Transaction', DataAction.deleted);
-                    Navigator.pop(c);
-                  }
-                });
-              }
-            },
-          ),
       ],
     ),
   );
@@ -686,14 +715,29 @@ class _RuleFormState extends ConsumerState<RuleForm> {
           ),
         ),
         spaced(
-          selectField(
-            'Calculation',
-            basis,
-            ['fixed', 'income', 'expenses', 'net'],
-            (v) => setState(() {
-              basis = v;
-              amount.clear();
-            }),
+          Row(
+            children: [
+              Expanded(
+                child: selectField(
+                  'Calculation',
+                  basis,
+                  ['fixed', 'income', 'expenses', 'net'],
+                  (v) => setState(() {
+                    basis = v;
+                    amount.clear();
+                  }),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: selectField('Repeat', cadence, [
+                  'once',
+                  'daily',
+                  'weekly',
+                  'monthly',
+                ], (v) => setState(() => cadence = v)),
+              ),
+            ],
           ),
         ),
         SizeTransitionPanel(
@@ -701,22 +745,43 @@ class _RuleFormState extends ConsumerState<RuleForm> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               spaced(
-                TextField(
-                  controller: amount,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  style: const TextStyle(
-                    fontFamily: 'Geist Mono',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                  decoration: InputDecoration(
-                    labelText: basis == 'fixed'
-                        ? 'Amount · ${widget.rule?.currency ?? widget.data.currency}'
-                        : 'Percentage of monthly $basis',
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: amount,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: const TextStyle(
+                          fontFamily: 'Geist Mono',
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                        decoration: InputDecoration(
+                          labelText: basis == 'fixed'
+                              ? 'Amount · ${widget.rule?.currency ?? widget.data.currency}'
+                              : '% of $basis',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: quantity,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(
+                          fontFamily: 'Geist Mono',
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                        decoration: const InputDecoration(labelText: 'Qty'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (basis != 'fixed')
@@ -729,94 +794,104 @@ class _RuleFormState extends ConsumerState<RuleForm> {
                     ),
                   ),
                 ),
-              spaced(
-                TextField(
-                  controller: quantity,
-                  keyboardType: TextInputType.number,
-                  style: const TextStyle(
-                    fontFamily: 'Geist Mono',
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Quantity / multiplier',
-                  ),
-                ),
-              ),
             ],
           ),
         ),
         spaced(
-          selectField('Repeat', cadence, [
-            'once',
-            'daily',
-            'weekly',
-            'monthly',
-          ], (v) => setState(() => cadence = v)),
-        ),
-        spaced(
-          _FormPickerButton(
-            icon: LucideIcons.calendar,
-            text: 'Starts · $start',
-            onTap: () async {
-              final d = await showWheelDatePicker(
-                context: c,
-                initialDate: calendarDate(start),
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (d != null && mounted) {
-                setState(() => start = dayKey(d));
-              }
-            },
-          ),
-        ),
-        if (cadence != 'once')
-          spaced(
-            _FormPickerButton(
-              icon: LucideIcons.calendarCheck2,
-              text: 'Ends · ${finish ?? 'No end date'}',
-              onTap: () async {
-                final d = await showWheelDatePicker(
-                  context: c,
-                  initialDate: calendarDate(finish ?? start),
-                  firstDate: calendarDate(start),
-                  lastDate: DateTime(2100),
-                );
-                if (d != null && mounted) {
-                  setState(() => finish = dayKey(d));
-                }
-              },
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _FormPickerButton(
+                    compact: cadence != 'once',
+                    icon: LucideIcons.calendar,
+                    label: 'Starts',
+                    text: start,
+                    onTap: () async {
+                      final d = await showWheelDatePicker(
+                        context: c,
+                        initialDate: calendarDate(start),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                      );
+                      if (d != null && mounted) {
+                        setState(() => start = dayKey(d));
+                      }
+                    },
+                  ),
+                ),
+                if (cadence != 'once') ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _FormPickerButton(
+                      compact: true,
+                      icon: LucideIcons.calendarCheck2,
+                      label: 'Ends',
+                      text: finish ?? 'No end date',
+                      trailing: finish == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Remove end date',
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 24,
+                                height: 24,
+                              ),
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                minimumSize: const Size(24, 24),
+                                padding: EdgeInsets.zero,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: withFeedback(
+                                () => setState(() => finish = null),
+                              ),
+                              icon: const Icon(LucideIcons.x, size: 14),
+                            ),
+                      onTap: () async {
+                        final d = await showWheelDatePicker(
+                          context: c,
+                          initialDate: calendarDate(finish ?? start),
+                          firstDate: calendarDate(start),
+                          lastDate: DateTime(2100),
+                        );
+                        if (d != null && mounted) {
+                          setState(() => finish = dayKey(d));
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        if (finish != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: withFeedback(() => setState(() => finish = null)),
-                child: const Text('Remove end date'),
+        ),
+        spaced(
+          Row(
+            children: [
+              Expanded(
+                child: selectField(
+                  'Category',
+                  category,
+                  {...widget.data.categories, category}.toList(),
+                  (v) => setState(() => category = v),
+                ),
               ),
-            ),
-          ),
-        spaced(
-          selectField(
-            'Category',
-            category,
-            {...widget.data.categories, category}.toList(),
-            (v) => setState(() => category = v),
-          ),
-        ),
-        spaced(
-          selectField(
-            'Payment method',
-            method,
-            {
-              ...widget.data.walletMethods,
-              ...widget.data.methods,
-              method,
-            }.toList(),
-            (v) => setState(() => method = v),
+              const SizedBox(width: 8),
+              Expanded(
+                child: selectField(
+                  'Payment method',
+                  method,
+                  {
+                    ...widget.data.walletMethods,
+                    ...widget.data.methods,
+                    method,
+                  }.toList(),
+                  (v) => setState(() => method = v),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -959,12 +1034,16 @@ class _FormPickerButton extends StatelessWidget {
   final String text;
   final Color? accent;
   final VoidCallback onTap;
+  final bool compact;
+  final Widget? trailing;
   const _FormPickerButton({
     required this.icon,
     this.label,
     required this.text,
     this.accent,
     required this.onTap,
+    this.compact = false,
+    this.trailing,
   });
 
   @override
@@ -989,68 +1068,114 @@ class _FormPickerButton extends StatelessWidget {
       child: InkWell(
         onTap: withFeedback(onTap),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
+          constraints: BoxConstraints(minHeight: compact ? 50 : 52),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: accent != null
-                        ? accent!.withValues(alpha: dark ? .16 : .10)
-                        : colors.surface,
-                    borderRadius: BorderRadius.circular(iconBoxRadius),
-                    border: Border.all(
-                      width: tokens.borderWidth,
-                      color: accent != null
-                          ? accent!.withValues(alpha: dark ? .35 : .24)
-                          : colors.outlineVariant,
-                    ),
-                  ),
-                  child: Icon(icon, size: 15, color: iconColor),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 11 : 14,
+              vertical: compact ? 8 : 9,
+            ),
+            child: compact
+                ? Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (label != null) ...[
-                        Text(
-                          label!,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            letterSpacing: 0.4,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurfaceVariant,
+                      Row(
+                        children: [
+                          Icon(icon, size: 13, color: iconColor),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              label ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                letterSpacing: 0.3,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                      ],
+                          ?trailing,
+                        ],
+                      ),
+                      const SizedBox(height: 3),
                       Text(
                         text,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 12.5,
+                          height: 1.25,
                           fontWeight: FontWeight.w600,
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: colors.onSurface,
                         ),
                       ),
                     ],
+                  )
+                : Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: accent != null
+                              ? accent!.withValues(alpha: dark ? .16 : .10)
+                              : colors.surface,
+                          borderRadius: BorderRadius.circular(iconBoxRadius),
+                          border: Border.all(
+                            width: tokens.borderWidth,
+                            color: accent != null
+                                ? accent!.withValues(alpha: dark ? .35 : .24)
+                                : colors.outlineVariant,
+                          ),
+                        ),
+                        child: Icon(icon, size: 15, color: iconColor),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (label != null) ...[
+                              Text(
+                                label!,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  letterSpacing: 0.4,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                            ],
+                            Text(
+                              text,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: colors.onSurface,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      trailing ??
+                          Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: colors.onSurfaceVariant,
+                          ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 16,
-                  color: colors.onSurfaceVariant,
-                ),
-              ],
-            ),
           ),
         ),
       ),

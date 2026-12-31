@@ -406,6 +406,18 @@ class _SyntaxBuilderScreenState extends ConsumerState<SyntaxBuilderScreen>
     if (mounted) setState(() => busy = false);
   }
 
+  static String _friendlyTargetName(String target) => switch (target) {
+    'budget_page' => 'Finance',
+    'session_page' => 'Home',
+    'sessions_page' => 'Sessions',
+    'calendar_page' => 'Calendar',
+    'map_page' => 'Map',
+    'settings_page' => 'Settings',
+    'notifications' => 'Reminders',
+    'app' => 'App',
+    _ => target.replaceAll('_', ' '),
+  };
+
   String _describeSavedRule(Map<String, dynamic> rule) {
     final active = rule['enabled'] == true;
     if (rule['source'] is String) {
@@ -415,6 +427,7 @@ class _SyntaxBuilderScreenState extends ConsumerState<SyntaxBuilderScreen>
       final targets = (program?['targets'] as List? ?? const [])
           .map((t) => (t as Map)['target']?.toString() ?? '')
           .where((s) => s.isNotEmpty)
+          .map(_friendlyTargetName)
           .toSet()
           .toList();
       final scheduleCount = (program?['schedules'] as List? ?? const []).length;
@@ -424,7 +437,7 @@ class _SyntaxBuilderScreenState extends ConsumerState<SyntaxBuilderScreen>
           targets.take(2).join(', ') +
               (targets.length > 2 ? ' +${targets.length - 2}' : '')
         else
-          'structured rule',
+          'Rule',
         if (scheduleCount > 0)
           '$scheduleCount ${scheduleCount == 1 ? 'schedule' : 'schedules'}',
         if (program?['needsLocation'] == true)

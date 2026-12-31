@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +27,8 @@ abstract final class Motion {
 enum UiStyle {
   obsidian('obsidian', 'Obsidian', 'Precision dark & emerald'),
   cupertino('cupertino', 'Cupertino', 'Layered glass & system blue'),
-  atelier('atelier', 'Atelier', 'Warm paper & terracotta');
+  atelier('atelier', 'Atelier', 'Warm paper & terracotta'),
+  liquidGlass('liquid_glass', 'Liquid Glass', 'Refractive translucent depth');
 
   final String id;
   final String label;
@@ -36,13 +38,34 @@ enum UiStyle {
   static UiStyle parse(String? raw) => switch (raw?.trim().toLowerCase()) {
     'cupertino' => UiStyle.cupertino,
     'atelier' => UiStyle.atelier,
+    'liquid_glass' || 'liquidglass' => UiStyle.liquidGlass,
     _ => UiStyle.obsidian,
+  };
+}
+
+enum UiDensity {
+  comfortable('comfortable', 'Comfortable'),
+  compact('compact', 'Compact');
+
+  final String id;
+  final String label;
+  const UiDensity(this.id, this.label);
+
+  static UiDensity parse(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'compact' => UiDensity.compact,
+    _ => UiDensity.comfortable,
   };
 }
 
 @immutable
 class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
   final UiStyle style;
+  final UiDensity density;
+  final bool glassSurfaces;
+  final double pageGap;
+  final double cardPadding;
+  final double sheetPadding;
+  final double controlHeight;
   final double cardRadius;
   final double controlRadius;
   final double buttonRadius;
@@ -68,8 +91,16 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
   final double titleTracking;
   final bool pillNavIndicator;
 
+  bool get isCompact => density == UiDensity.compact;
+
   const AppStyleTokens({
     required this.style,
+    this.density = UiDensity.comfortable,
+    this.glassSurfaces = false,
+    this.pageGap = 16,
+    this.cardPadding = 20,
+    this.sheetPadding = 18,
+    this.controlHeight = 48,
     required this.cardRadius,
     required this.controlRadius,
     required this.buttonRadius,
@@ -99,157 +130,255 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
   static AppStyleTokens forStyle(
     UiStyle style, {
     required bool dark,
-  }) => switch (style) {
-    UiStyle.obsidian => AppStyleTokens(
-      style: UiStyle.obsidian,
-      cardRadius: 18,
-      controlRadius: 12,
-      buttonRadius: 14,
-      sheetRadius: 24,
-      navRadius: 28,
-      tileRadius: 8,
-      borderWidth: 1.0,
-      glassBlur: 18,
-      glassThickness: 18,
-      glassLightAlpha: 0.82,
-      glassDarkAlpha: 0.78,
-      flatSurfaces: false,
-      cardShadows: dark
-          ? null
-          : [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .04),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-      heroStart: dark ? const Color(0xff13171e) : const Color(0xff0b0d10),
-      heroEnd: dark ? const Color(0xff0d0f12) : const Color(0xff161b23),
-      heroForeground: const Color(0xfff8fafc),
-      heroMuted: Colors.white.withValues(alpha: .72),
-      heroBorder: dark
-          ? const Color(0xff232832)
-          : Colors.white.withValues(alpha: .08),
-      heroAccent: const Color(0xff10b981),
-      positiveColor: dark ? const Color(0xff10b981) : const Color(0xff059669),
-      savingsColor: dark ? const Color(0xff60a5fa) : const Color(0xff2563eb),
-      chartPalette: const [
-        Color(0xff10b981),
-        Color(0xff3b82f6),
-        Color(0xfff59e0b),
-        Color(0xff8b5cf6),
-        Color(0xfff43f5e),
-        Color(0xff64748b),
-      ],
-      titleTracking: 0.4,
-      pillNavIndicator: false,
-    ),
-    UiStyle.cupertino => AppStyleTokens(
-      style: UiStyle.cupertino,
-      cardRadius: 22,
-      controlRadius: 14,
-      buttonRadius: 16,
-      sheetRadius: 28,
-      navRadius: 30,
-      tileRadius: 12,
-      borderWidth: 0.65,
-      glassBlur: 24,
-      glassThickness: 22,
-      glassLightAlpha: 0.72,
-      glassDarkAlpha: 0.66,
-      flatSurfaces: false,
-      cardShadows: dark
-          ? null
-          : [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .06),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .03),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-      heroStart: dark ? const Color(0xff1c1c1e) : const Color(0xff182235),
-      heroEnd: dark ? const Color(0xff141923) : const Color(0xff0f172a),
-      heroForeground: const Color(0xfff5f5f7),
-      heroMuted: Colors.white.withValues(alpha: .72),
-      heroBorder: Colors.white.withValues(alpha: .12),
-      heroAccent: const Color(0xff30d158),
-      positiveColor: dark ? const Color(0xff30d158) : const Color(0xff248a3d),
-      savingsColor: dark ? const Color(0xff5e5ce6) : const Color(0xff5856d6),
-      chartPalette: dark
-          ? const [
-              Color(0xff0a84ff),
-              Color(0xff30d158),
-              Color(0xffff9f0a),
-              Color(0xffbf5af2),
-              Color(0xffff453a),
-              Color(0xff64d2ff),
-            ]
-          : const [
-              Color(0xff007aff),
-              Color(0xff34c759),
-              Color(0xffff9500),
-              Color(0xffaf52de),
-              Color(0xffff3b30),
-              Color(0xff5ac8fa),
-            ],
-      titleTracking: -0.4,
-      pillNavIndicator: true,
-    ),
-    UiStyle.atelier => AppStyleTokens(
-      style: UiStyle.atelier,
-      cardRadius: 12,
-      controlRadius: 8,
-      buttonRadius: 10,
-      sheetRadius: 16,
-      navRadius: 16,
-      tileRadius: 4,
-      borderWidth: 1.0,
-      glassBlur: 12,
-      glassThickness: 10,
-      glassLightAlpha: 0.92,
-      glassDarkAlpha: 0.90,
-      flatSurfaces: true,
-      cardShadows: null,
-      heroStart: dark ? const Color(0xff211d19) : const Color(0xff1e1a17),
-      heroEnd: dark ? const Color(0xff171411) : const Color(0xff2b2520),
-      heroForeground: const Color(0xfff7f3ec),
-      heroMuted: const Color(0xfff7f3ec).withValues(alpha: .72),
-      heroBorder: const Color(0xff332e29),
-      heroAccent: const Color(0xffe67e51),
-      positiveColor: dark ? const Color(0xff52b788) : const Color(0xff2b6a4a),
-      savingsColor: dark ? const Color(0xff7ea8be) : const Color(0xff35637a),
-      chartPalette: dark
-          ? const [
-              Color(0xffe67e51),
-              Color(0xff52b788),
-              Color(0xffd9a05b),
-              Color(0xff7ea8be),
-              Color(0xffc96a6b),
-              Color(0xff8c8275),
-            ]
-          : const [
-              Color(0xffb84a27),
-              Color(0xff2b6a4a),
-              Color(0xffb7791f),
-              Color(0xff35637a),
-              Color(0xff9b2c2c),
-              Color(0xff6b6359),
-            ],
-      titleTracking: 1.4,
-      pillNavIndicator: false,
-    ),
-  };
+    UiDensity density = UiDensity.comfortable,
+  }) {
+    final compact = density == UiDensity.compact;
+    final pageGap = compact ? 10.0 : 16.0;
+    final cardPadding = compact ? 13.0 : 20.0;
+    final sheetPadding = compact ? 14.0 : 18.0;
+    final controlHeight = compact ? 42.0 : 48.0;
+    return switch (style) {
+      UiStyle.obsidian => AppStyleTokens(
+        style: UiStyle.obsidian,
+        density: density,
+        pageGap: pageGap,
+        cardPadding: cardPadding,
+        sheetPadding: sheetPadding,
+        controlHeight: controlHeight,
+        cardRadius: 18,
+        controlRadius: 12,
+        buttonRadius: 999,
+        sheetRadius: 24,
+        navRadius: 28,
+        tileRadius: 8,
+        borderWidth: 1.0,
+        glassBlur: 18,
+        glassThickness: 18,
+        glassLightAlpha: 0.82,
+        glassDarkAlpha: 0.78,
+        flatSurfaces: false,
+        cardShadows: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+        heroStart: dark ? const Color(0xff13171e) : const Color(0xff0b0d10),
+        heroEnd: dark ? const Color(0xff0d0f12) : const Color(0xff161b23),
+        heroForeground: const Color(0xfff8fafc),
+        heroMuted: Colors.white.withValues(alpha: .72),
+        heroBorder: dark
+            ? const Color(0xff232832)
+            : Colors.white.withValues(alpha: .08),
+        heroAccent: const Color(0xff10b981),
+        positiveColor: dark ? const Color(0xff10b981) : const Color(0xff059669),
+        savingsColor: dark ? const Color(0xff60a5fa) : const Color(0xff2563eb),
+        chartPalette: const [
+          Color(0xff10b981),
+          Color(0xff3b82f6),
+          Color(0xfff59e0b),
+          Color(0xff8b5cf6),
+          Color(0xfff43f5e),
+          Color(0xff64748b),
+        ],
+        titleTracking: 0.4,
+        pillNavIndicator: false,
+      ),
+      UiStyle.cupertino => AppStyleTokens(
+        style: UiStyle.cupertino,
+        density: density,
+        glassSurfaces: true,
+        pageGap: pageGap,
+        cardPadding: cardPadding,
+        sheetPadding: sheetPadding,
+        controlHeight: controlHeight,
+        cardRadius: 22,
+        controlRadius: 14,
+        buttonRadius: 999,
+        sheetRadius: 28,
+        navRadius: 30,
+        tileRadius: 12,
+        borderWidth: 0.65,
+        glassBlur: 24,
+        glassThickness: 22,
+        glassLightAlpha: 0.74,
+        glassDarkAlpha: 0.68,
+        flatSurfaces: false,
+        cardShadows: dark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .06),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+        heroStart: dark ? const Color(0xff1c1c1e) : const Color(0xff182235),
+        heroEnd: dark ? const Color(0xff141923) : const Color(0xff0f172a),
+        heroForeground: const Color(0xfff5f5f7),
+        heroMuted: Colors.white.withValues(alpha: .72),
+        heroBorder: Colors.white.withValues(alpha: .12),
+        heroAccent: const Color(0xff30d158),
+        positiveColor: dark ? const Color(0xff30d158) : const Color(0xff248a3d),
+        savingsColor: dark ? const Color(0xff5e5ce6) : const Color(0xff5856d6),
+        chartPalette: dark
+            ? const [
+                Color(0xff0a84ff),
+                Color(0xff30d158),
+                Color(0xffff9f0a),
+                Color(0xffbf5af2),
+                Color(0xffff453a),
+                Color(0xff64d2ff),
+              ]
+            : const [
+                Color(0xff007aff),
+                Color(0xff34c759),
+                Color(0xffff9500),
+                Color(0xffaf52de),
+                Color(0xffff3b30),
+                Color(0xff5ac8fa),
+              ],
+        titleTracking: -0.4,
+        pillNavIndicator: true,
+      ),
+      UiStyle.atelier => AppStyleTokens(
+        style: UiStyle.atelier,
+        density: density,
+        pageGap: pageGap,
+        cardPadding: cardPadding,
+        sheetPadding: sheetPadding,
+        controlHeight: controlHeight,
+        cardRadius: 12,
+        controlRadius: 8,
+        buttonRadius: 12,
+        sheetRadius: 16,
+        navRadius: 16,
+        tileRadius: 4,
+        borderWidth: 1.0,
+        glassBlur: 12,
+        glassThickness: 10,
+        glassLightAlpha: 0.92,
+        glassDarkAlpha: 0.90,
+        flatSurfaces: true,
+        cardShadows: null,
+        heroStart: dark ? const Color(0xff211d19) : const Color(0xff1e1a17),
+        heroEnd: dark ? const Color(0xff171411) : const Color(0xff2b2520),
+        heroForeground: const Color(0xfff7f3ec),
+        heroMuted: const Color(0xfff7f3ec).withValues(alpha: .72),
+        heroBorder: const Color(0xff332e29),
+        heroAccent: const Color(0xffe67e51),
+        positiveColor: dark ? const Color(0xff52b788) : const Color(0xff2b6a4a),
+        savingsColor: dark ? const Color(0xff7ea8be) : const Color(0xff35637a),
+        chartPalette: dark
+            ? const [
+                Color(0xffe67e51),
+                Color(0xff52b788),
+                Color(0xffd9a05b),
+                Color(0xff7ea8be),
+                Color(0xffc96a6b),
+                Color(0xff8c8275),
+              ]
+            : const [
+                Color(0xffb84a27),
+                Color(0xff2b6a4a),
+                Color(0xffb7791f),
+                Color(0xff35637a),
+                Color(0xff9b2c2c),
+                Color(0xff6b6359),
+              ],
+        titleTracking: 1.4,
+        pillNavIndicator: false,
+      ),
+      UiStyle.liquidGlass => AppStyleTokens(
+        style: UiStyle.liquidGlass,
+        density: density,
+        glassSurfaces: true,
+        pageGap: pageGap,
+        cardPadding: cardPadding,
+        sheetPadding: sheetPadding,
+        controlHeight: controlHeight,
+        cardRadius: 24,
+        controlRadius: 15,
+        buttonRadius: 999,
+        sheetRadius: 30,
+        navRadius: 32,
+        tileRadius: 11,
+        borderWidth: 0.85,
+        glassBlur: 26,
+        glassThickness: 24,
+        glassLightAlpha: 0.64,
+        glassDarkAlpha: 0.54,
+        flatSurfaces: false,
+        cardShadows: dark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .32),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: const Color(0xff0f172a).withValues(alpha: .08),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+                BoxShadow(
+                  color: Colors.white.withValues(alpha: .55),
+                  blurRadius: 4,
+                  offset: const Offset(0, -1),
+                ),
+              ],
+        heroStart: dark ? const Color(0xff0f1d33) : const Color(0xff0e243d),
+        heroEnd: dark ? const Color(0xff091120) : const Color(0xff163659),
+        heroForeground: const Color(0xfff0f9ff),
+        heroMuted: Colors.white.withValues(alpha: .74),
+        heroBorder: Colors.white.withValues(alpha: dark ? .18 : .22),
+        heroAccent: dark ? const Color(0xff38bdf8) : const Color(0xff0ea5e9),
+        positiveColor: dark ? const Color(0xff34d399) : const Color(0xff059669),
+        savingsColor: dark ? const Color(0xff818cf8) : const Color(0xff4f46e5),
+        chartPalette: dark
+            ? const [
+                Color(0xff38bdf8),
+                Color(0xff34d399),
+                Color(0xff818cf8),
+                Color(0xfffbbf24),
+                Color(0xfffb7185),
+                Color(0xff94a3b8),
+              ]
+            : const [
+                Color(0xff0284c7),
+                Color(0xff059669),
+                Color(0xff4f46e5),
+                Color(0xffd97706),
+                Color(0xffe11d48),
+                Color(0xff475569),
+              ],
+        titleTracking: -0.2,
+        pillNavIndicator: true,
+      ),
+    };
+  }
 
   static double _lerpDouble(double a, double b, double t) => a + (b - a) * t;
 
   @override
   AppStyleTokens copyWith({
     UiStyle? style,
+    UiDensity? density,
+    bool? glassSurfaces,
+    double? pageGap,
+    double? cardPadding,
+    double? sheetPadding,
+    double? controlHeight,
     double? cardRadius,
     double? controlRadius,
     double? buttonRadius,
@@ -277,6 +406,12 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
     bool? pillNavIndicator,
   }) => AppStyleTokens(
     style: style ?? this.style,
+    density: density ?? this.density,
+    glassSurfaces: glassSurfaces ?? this.glassSurfaces,
+    pageGap: pageGap ?? this.pageGap,
+    cardPadding: cardPadding ?? this.cardPadding,
+    sheetPadding: sheetPadding ?? this.sheetPadding,
+    controlHeight: controlHeight ?? this.controlHeight,
     cardRadius: cardRadius ?? this.cardRadius,
     controlRadius: controlRadius ?? this.controlRadius,
     buttonRadius: buttonRadius ?? this.buttonRadius,
@@ -315,6 +450,12 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
         : (t < 0.5 ? chartPalette : other.chartPalette);
     return AppStyleTokens(
       style: t < 0.5 ? style : other.style,
+      density: t < 0.5 ? density : other.density,
+      glassSurfaces: t < 0.5 ? glassSurfaces : other.glassSurfaces,
+      pageGap: _lerpDouble(pageGap, other.pageGap, t),
+      cardPadding: _lerpDouble(cardPadding, other.cardPadding, t),
+      sheetPadding: _lerpDouble(sheetPadding, other.sheetPadding, t),
+      controlHeight: _lerpDouble(controlHeight, other.controlHeight, t),
       cardRadius: _lerpDouble(cardRadius, other.cardRadius, t),
       controlRadius: _lerpDouble(controlRadius, other.controlRadius, t),
       buttonRadius: _lerpDouble(buttonRadius, other.buttonRadius, t),
@@ -542,11 +683,73 @@ abstract final class Design {
                     : const Color(0xffffffff),
               ),
         );
+      case UiStyle.liquidGlass:
+        final foreground = dark
+            ? const Color(0xfff0f9ff)
+            : const Color(0xff0f172a);
+        final surface = dark
+            ? const Color(0xff101a2c)
+            : const Color(0xffffffff);
+        final canvas = dark ? const Color(0xff050914) : const Color(0xffeaf0f8);
+        final primary = dark
+            ? const Color(0xff38bdf8)
+            : const Color(0xff0284c7);
+        return (
+          canvas: canvas,
+          scheme:
+              ColorScheme.fromSeed(
+                seedColor: primary,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              ).copyWith(
+                primary: primary,
+                onPrimary: dark
+                    ? const Color(0xff031926)
+                    : const Color(0xffffffff),
+                primaryContainer: dark
+                    ? const Color(0xff0c2a42)
+                    : const Color(0xffe0f2fe),
+                onPrimaryContainer: dark
+                    ? const Color(0xff7dd3fc)
+                    : const Color(0xff075985),
+                surface: surface,
+                onSurface: foreground,
+                onSurfaceVariant: dark
+                    ? const Color(0xff94a3b8)
+                    : const Color(0xff475569),
+                surfaceContainerLow: dark
+                    ? const Color(0xff16243b)
+                    : const Color(0xffe2eaf4),
+                surfaceContainer: dark
+                    ? const Color(0xff1c2d48)
+                    : const Color(0xffd7e2f0),
+                surfaceContainerHigh: dark
+                    ? const Color(0xff233655)
+                    : const Color(0xffcbd8e8),
+                surfaceContainerHighest: dark
+                    ? const Color(0xff2d4368)
+                    : const Color(0xffbdcce0),
+                outline: dark
+                    ? const Color(0xff476285)
+                    : const Color(0xff64748b),
+                outlineVariant: dark
+                    ? const Color(0xff23344d)
+                    : const Color(0xffcbd8e8),
+                error: dark ? const Color(0xfffb7185) : const Color(0xffe11d48),
+                onError: dark
+                    ? const Color(0xff2a0610)
+                    : const Color(0xffffffff),
+              ),
+        );
     }
   }
 
-  static ThemeData theme(bool dark, {UiStyle style = UiStyle.obsidian}) {
-    final tokens = AppStyleTokens.forStyle(style, dark: dark);
+  static ThemeData theme(
+    bool dark, {
+    UiStyle style = UiStyle.obsidian,
+    UiDensity density = UiDensity.comfortable,
+  }) {
+    final tokens = AppStyleTokens.forStyle(style, dark: dark, density: density);
+    final compact = tokens.isCompact;
     final palette = _paletteFor(style, dark);
     final scheme = palette.scheme;
     final surface = scheme.surface;
@@ -574,22 +777,37 @@ abstract final class Design {
         titleLarge: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.w600,
-          letterSpacing: -.5,
+          letterSpacing: style == UiStyle.cupertino ? -.55 : -.5,
           color: foreground,
         ),
         bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: foreground),
-        bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: foreground),
+        bodyMedium: TextStyle(
+          fontSize: 14,
+          height: 1.45,
+          letterSpacing: style == UiStyle.cupertino ? 0 : null,
+          color: foreground,
+        ),
         titleMedium: TextStyle(
           fontSize: 16,
           height: 1.35,
           fontWeight: FontWeight.w600,
+          letterSpacing: style == UiStyle.cupertino ? -.3 : null,
           color: foreground,
         ),
         labelLarge: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
+          letterSpacing: style == UiStyle.cupertino ? -.1 : null,
           color: foreground,
         ),
+        labelSmall: style == UiStyle.cupertino
+            ? TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .2,
+                color: scheme.onSurfaceVariant,
+              )
+            : null,
       ),
       iconTheme: IconThemeData(size: 20, color: scheme.onSurfaceVariant),
       iconButtonTheme: IconButtonThemeData(
@@ -649,32 +867,35 @@ abstract final class Design {
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
-        minVerticalPadding: 12,
+        minVerticalPadding: compact ? 6 : 12,
         titleTextStyle: TextStyle(
           fontFamily: 'Geist',
-          fontSize: 15,
+          fontSize: compact ? 14 : 15,
           fontWeight: FontWeight.w600,
           color: foreground,
         ),
         subtitleTextStyle: TextStyle(
           fontFamily: 'Geist',
-          fontSize: 13,
-          height: 1.4,
+          fontSize: compact ? 12 : 13,
+          height: 1.35,
           color: scheme.onSurfaceVariant,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          minimumSize: Size(48, compact ? 42 : 48),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 12 : 16,
+            vertical: compact ? 8 : 12,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerLow,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 14,
+          vertical: compact ? 10 : 14,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.controlRadius),
@@ -708,22 +929,28 @@ abstract final class Design {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 50),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: Size(48, compact ? 42 : 50),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 16 : 20,
+            vertical: compact ? 10 : 14,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(tokens.buttonRadius),
           ),
-          textStyle: const TextStyle(
+          textStyle: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 14.5,
+            fontSize: compact ? 13.5 : 14.5,
             fontWeight: FontWeight.w700,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          minimumSize: Size(48, compact ? 42 : 48),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 14 : 18,
+            vertical: compact ? 10 : 13,
+          ),
           side: BorderSide(
             color: scheme.outlineVariant,
             width: tokens.borderWidth,
@@ -796,8 +1023,61 @@ abstract final class Design {
 class CanvasBackground extends StatelessWidget {
   const CanvasBackground({super.key});
   @override
-  Widget build(BuildContext context) =>
-      ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = Design.styleOf(context);
+    final dark = theme.brightness == Brightness.dark;
+    if (!tokens.glassSurfaces || MediaQuery.highContrastOf(context)) {
+      return ColoredBox(color: theme.scaffoldBackgroundColor);
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(color: theme.scaffoldBackgroundColor),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.75, -0.82),
+                radius: 1.05,
+                colors: [
+                  (dark ? const Color(0xff0ea5e9) : const Color(0xff38bdf8))
+                      .withValues(alpha: dark ? 0.24 : 0.22),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0.85, 0.05),
+                radius: 0.95,
+                colors: [
+                  (dark ? const Color(0xff6366f1) : const Color(0xff818cf8))
+                      .withValues(alpha: dark ? 0.20 : 0.16),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.4, 0.92),
+                radius: 1.0,
+                colors: [
+                  (dark ? const Color(0xff10b981) : const Color(0xff34d399))
+                      .withValues(alpha: dark ? 0.14 : 0.14),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class Entrance extends StatelessWidget {
@@ -860,7 +1140,9 @@ class PageBody extends StatelessWidget {
   @override
   Widget build(BuildContext c) => WidthLayoutBuilder(
     builder: (c, width) {
-      final inset = width < 380 ? 16.0 : 24.0;
+      final tokens = Design.styleOf(c);
+      final compact = tokens.isCompact;
+      final inset = compact ? 14.0 : (width < 380 ? 16.0 : 24.0);
       final horizontal = math.max(inset, (width - 720) / 2);
       final hasHeader =
           (title?.isNotEmpty ?? false) || (subtitle?.isNotEmpty ?? false);
@@ -914,13 +1196,16 @@ class PageBody extends StatelessWidget {
                     ),
             )
           : const SizedBox.shrink();
-      final bottomPad = 126 + MediaQuery.paddingOf(c).bottom;
+      final bottomPad = (compact ? 104 : 126) + MediaQuery.paddingOf(c).bottom;
       final content = <Widget>[
         if (leading != null)
-          Padding(padding: const EdgeInsets.only(bottom: 14), child: leading),
+          Padding(
+            padding: EdgeInsets.only(bottom: compact ? 8 : 14),
+            child: leading,
+          ),
         for (var i = 0; i < children.length; i++)
           Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: EdgeInsets.only(bottom: tokens.pageGap),
             child: Entrance(index: i + 1, child: children[i]),
           ),
         KeyboardScrollSpacer(baseBottom: bottomPad),
@@ -1511,7 +1796,9 @@ class _PillNavigationState extends State<PillNavigation>
     final tokens = Design.styleOf(c);
     final disableAnimations = MediaQuery.disableAnimationsOf(c);
     final isAtelier = tokens.style == UiStyle.atelier;
-    final isCupertino = tokens.style == UiStyle.cupertino;
+    final isCupertino =
+        tokens.style == UiStyle.cupertino ||
+        tokens.style == UiStyle.liquidGlass;
     return AnimatedBuilder(
       animation: _radialController,
       builder: (context, _) {
@@ -1739,8 +2026,11 @@ class _PillNavigationState extends State<PillNavigation>
                             : 999,
                       ),
                       border: Border.all(
-                        color: dark && tokens.style == UiStyle.cupertino
-                            ? Colors.white.withValues(alpha: .14)
+                        color:
+                            dark &&
+                                (tokens.style == UiStyle.cupertino ||
+                                    tokens.style == UiStyle.liquidGlass)
+                            ? Colors.white.withValues(alpha: .16)
                             : scheme.outlineVariant.withValues(
                                 alpha: dark ? .45 : .65,
                               ),
@@ -2113,8 +2403,10 @@ class _RadialActionOrb extends StatelessWidget {
           border: Border.all(
             color: hovered
                 ? scheme.primary.withValues(alpha: .85)
-                : dark && tokens.style == UiStyle.cupertino
-                ? Colors.white.withValues(alpha: .14)
+                : dark &&
+                      (tokens.style == UiStyle.cupertino ||
+                          tokens.style == UiStyle.liquidGlass)
+                ? Colors.white.withValues(alpha: .16)
                 : scheme.outlineVariant.withValues(alpha: dark ? .45 : .65),
             width: hovered ? 1.5 : tokens.borderWidth,
           ),
@@ -2139,6 +2431,367 @@ class _RadialActionOrb extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class RadialQuickAction {
+  final String id;
+  final String label;
+  final IconData icon;
+  const RadialQuickAction({
+    required this.id,
+    required this.label,
+    required this.icon,
+  });
+}
+
+/// Anchored circular radial quick-add overlay that opens at [origin] and
+/// aims its arc inward so orbs stay clear of screen edges.
+void showRadialQuickAdd({
+  required BuildContext context,
+  required Offset origin,
+  required List<RadialQuickAction> actions,
+  required ValueChanged<String> onSelected,
+}) {
+  if (actions.isEmpty) return;
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  ActionFeedback.tap();
+  final themes = InheritedTheme.capture(from: context, to: overlay.context);
+  late OverlayEntry entry;
+  var removed = false;
+  void remove() {
+    if (removed) return;
+    removed = true;
+    entry.remove();
+    entry.dispose();
+  }
+
+  entry = OverlayEntry(
+    builder: (overlayContext) => themes.wrap(
+      _AnchoredRadialOverlay(
+        origin: origin,
+        actions: actions,
+        onSelected: (id) {
+          remove();
+          onSelected(id);
+        },
+        onDismiss: remove,
+      ),
+    ),
+  );
+  overlay.insert(entry);
+}
+
+class _AnchoredRadialOverlay extends StatefulWidget {
+  final Offset origin;
+  final List<RadialQuickAction> actions;
+  final ValueChanged<String> onSelected;
+  final VoidCallback onDismiss;
+  const _AnchoredRadialOverlay({
+    required this.origin,
+    required this.actions,
+    required this.onSelected,
+    required this.onDismiss,
+  });
+
+  @override
+  State<_AnchoredRadialOverlay> createState() => _AnchoredRadialOverlayState();
+}
+
+class _AnchoredRadialOverlayState extends State<_AnchoredRadialOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+    reverseDuration: const Duration(milliseconds: 220),
+  );
+  int? _hovered;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed && _closing) {
+        widget.onDismiss();
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final d = Motion.duration(context, 300);
+      if (d == Duration.zero) {
+        _controller.value = 1;
+      } else {
+        _controller.duration = d;
+        _controller.reverseDuration = Motion.duration(context, 220);
+        _controller.forward(from: 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _close({String? selectedId}) {
+    if (_closing) return;
+    _closing = true;
+    ActionFeedback.tap();
+    void finish() {
+      if (selectedId != null) {
+        widget.onSelected(selectedId);
+      } else {
+        widget.onDismiss();
+      }
+    }
+    if (!mounted || MediaQuery.disableAnimationsOf(context)) {
+      finish();
+      return;
+    }
+    _controller.reverse().whenComplete(finish);
+  }
+
+  List<Offset> _offsets(Size screen, EdgeInsets safePadding) {
+    final count = widget.actions.length;
+    final origin = widget.origin;
+    final rightEdge = origin.dx > screen.width * 0.62;
+    final leftEdge = origin.dx < screen.width * 0.38;
+    final topEdge = origin.dy < screen.height * 0.34;
+    final bottomEdge = origin.dy > screen.height * 0.68;
+
+    final double centerAngle;
+    final double arcSpan;
+    if (rightEdge && topEdge) {
+      centerAngle = math.pi * 0.78;
+      arcSpan = math.min(math.pi * 0.62, (count - 1) * (math.pi / 6.2));
+    } else if (rightEdge && bottomEdge) {
+      centerAngle = -math.pi * 0.75;
+      arcSpan = math.min(math.pi * 0.62, (count - 1) * (math.pi / 6.0));
+    } else if (rightEdge) {
+      centerAngle = math.pi;
+      arcSpan = math.min(math.pi * 0.78, (count - 1) * (math.pi / 5.4));
+    } else if (leftEdge && topEdge) {
+      centerAngle = math.pi * 0.22;
+      arcSpan = math.min(math.pi * 0.62, (count - 1) * (math.pi / 6.2));
+    } else if (leftEdge) {
+      centerAngle = 0;
+      arcSpan = math.min(math.pi * 0.78, (count - 1) * (math.pi / 5.4));
+    } else if (topEdge) {
+      centerAngle = math.pi / 2;
+      arcSpan = math.min(math.pi * 0.80, (count - 1) * (math.pi / 5.0));
+    } else {
+      centerAngle = -math.pi / 2;
+      arcSpan = math.min(math.pi * 0.84, (count - 1) * (math.pi / 4.8));
+    }
+
+    final radius = (count >= 6 ? 124.0 : 112.0).clamp(
+      96.0,
+      math.max(96.0, math.min(screen.width, screen.height) * 0.34),
+    );
+    final minX = safePadding.left + 32.0;
+    final maxX = math.max(minX, screen.width - safePadding.right - 32.0);
+    final minY = safePadding.top + 32.0;
+    final maxY = math.max(minY, screen.height - safePadding.bottom - 32.0);
+    final startAngle = centerAngle - arcSpan / 2;
+
+    return List<Offset>.generate(count, (i) {
+      final angle = count <= 1
+          ? centerAngle
+          : startAngle + i * (arcSpan / (count - 1));
+      final tx = (origin.dx + radius * math.cos(angle)).clamp(minX, maxX);
+      final ty = (origin.dy + radius * math.sin(angle)).clamp(minY, maxY);
+      return Offset(tx - origin.dx, ty - origin.dy);
+    }, growable: false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final safePadding = media.viewPadding;
+    final disableAnimations = media.disableAnimations;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final origin = widget.origin;
+    final targets = _offsets(screen, safePadding);
+    const orbSize = 48.0;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        key: const ValueKey('anchored-radial-menu'),
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (_, _) {
+                final t = _controller.value.clamp(0.0, 1.0);
+                final scrimAlpha =
+                    (dark ? 0.38 : 0.20) * Curves.easeOut.transform(t);
+                return GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => _close(),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: scrimAlpha),
+                  ),
+                );
+              },
+            ),
+          ),
+          for (var i = 0; i < widget.actions.length; i++)
+            Positioned(
+              left: origin.dx + targets[i].dx - orbSize / 2,
+              top: origin.dy + targets[i].dy - orbSize / 2,
+              width: orbSize,
+              height: orbSize,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (_, child) {
+                  final rawT = _controller.value.clamp(0.0, 1.0);
+                  final spring = disableAnimations
+                      ? rawT
+                      : _closing
+                      ? 1.0 - Curves.easeInCubic.transform(1.0 - rawT)
+                      : Motion.settle.transform(rawT);
+                  return Transform.translate(
+                    offset: Offset(
+                      targets[i].dx * (spring - 1.0),
+                      targets[i].dy * (spring - 1.0),
+                    ),
+                    child: Transform.scale(
+                      scale: spring.clamp(0.0, 1.12),
+                      child: Opacity(
+                        opacity: Curves.easeOut.transform(rawT),
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
+                child: Tooltip(
+                  message: widget.actions[i].label,
+                  child: Semantics(
+                    button: true,
+                    selected: _hovered == i,
+                    label: widget.actions[i].label,
+                    child: GestureDetector(
+                      key: ValueKey('radial-action-${widget.actions[i].id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (_) => setState(() => _hovered = i),
+                      onTapCancel: () {
+                        if (_hovered == i) setState(() => _hovered = null);
+                      },
+                      onTap: () => _close(selectedId: widget.actions[i].id),
+                      child: _RadialActionOrb(
+                        size: orbSize,
+                        icon: widget.actions[i].icon,
+                        hovered: _hovered == i,
+                        scheme: scheme,
+                        dark: dark,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          for (var i = 0; i < widget.actions.length; i++)
+            Positioned(
+              left: (origin.dx + targets[i].dx - 44).clamp(
+                safePadding.left + 8.0,
+                math.max(
+                  safePadding.left + 8.0,
+                  screen.width - safePadding.right - 96.0,
+                ),
+              ),
+              top: (origin.dy + targets[i].dy + orbSize / 2 + 3).clamp(
+                safePadding.top + 8.0,
+                screen.height - safePadding.bottom - 26.0,
+              ),
+              width: 88,
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _controller,
+                  builder: (_, child) => Opacity(
+                    opacity: Curves.easeOut.transform(
+                      _controller.value.clamp(0.0, 1.0),
+                    ),
+                    child: child,
+                  ),
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(
+                          alpha: dark ? .92 : .96,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(
+                            alpha: dark ? .55 : .75,
+                          ),
+                          width: tokens.borderWidth,
+                        ),
+                      ),
+                      child: Text(
+                        widget.actions[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            left: origin.dx - 20,
+            top: origin.dy - 20,
+            width: 40,
+            height: 40,
+            child: Semantics(
+              button: true,
+              label: 'Close quick actions',
+              child: Material(
+                color: scheme.surface.withValues(alpha: dark ? .95 : .98),
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: scheme.outlineVariant,
+                    width: tokens.borderWidth,
+                  ),
+                ),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _close(),
+                  child: AnimatedBuilder(
+                    animation: _controller,
+                    builder: (_, child) => Transform.rotate(
+                      angle: _controller.value.clamp(0.0, 1.0) * (math.pi / 4),
+                      child: child,
+                    ),
+                    child: Icon(
+                      LucideIcons.plus,
+                      size: 18,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2411,8 +3064,11 @@ class _NavTooltipState extends State<_NavTooltip>
                 (tokens.controlRadius - 2).clamp(4.0, 20.0).toDouble(),
               ),
               border: Border.all(
-                color: dark && tokens.style == UiStyle.cupertino
-                    ? Colors.white.withValues(alpha: .14)
+                color:
+                    dark &&
+                        (tokens.style == UiStyle.cupertino ||
+                            tokens.style == UiStyle.liquidGlass)
+                    ? Colors.white.withValues(alpha: .16)
                     : scheme.onSurface.withValues(alpha: .08),
                 width: tokens.borderWidth,
               ),

@@ -589,8 +589,8 @@ class _WalletOverviewCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       wallet == null
-                          ? 'AVAILABLE BALANCE'
-                          : 'AVAILABLE · ${wallet!.toUpperCase()}',
+                          ? 'BALANCE'
+                          : 'BALANCE · ${wallet!.toUpperCase()}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -601,68 +601,6 @@ class _WalletOverviewCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (onScope != null) ...[
-                    const SizedBox(width: 8),
-                    Semantics(
-                      button: true,
-                      label: 'Finance scope, currently $scope',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(
-                          tokens.controlRadius,
-                        ),
-                        onTap: withFeedback(onScope!),
-                        child: Container(
-                          constraints: const BoxConstraints(maxWidth: 156),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: wallet != null
-                                ? tokens.heroAccent.withValues(alpha: .16)
-                                : tokens.heroForeground.withValues(alpha: .08),
-                            borderRadius: BorderRadius.circular(
-                              tokens.controlRadius,
-                            ),
-                            border: Border.all(
-                              color: wallet != null
-                                  ? tokens.heroAccent.withValues(alpha: .48)
-                                  : tokens.heroBorder,
-                              width: tokens.borderWidth,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  scope,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: wallet != null
-                                        ? tokens.heroAccent
-                                        : tokens.heroForeground,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                LucideIcons.chevronDown,
-                                size: 13,
-                                color: wallet != null
-                                    ? tokens.heroAccent
-                                    : tokens.heroMuted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
                   Semantics(
                     button: true,
                     label: masked ? 'Show amounts' : 'Hide amounts',
@@ -677,10 +615,7 @@ class _WalletOverviewCard extends StatelessWidget {
                           alpha: .08,
                         ),
                         foregroundColor: tokens.heroForeground,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
+                        shape: CircleBorder(
                           side: BorderSide(
                             color: tokens.heroBorder,
                             width: tokens.borderWidth,
@@ -718,27 +653,73 @@ class _WalletOverviewCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.heroForeground.withValues(alpha: .07),
-                      borderRadius: BorderRadius.circular(tokens.controlRadius),
-                      border: Border.all(
-                        color: tokens.heroBorder,
-                        width: tokens.borderWidth,
+                  Semantics(
+                    button: onScope != null,
+                    label: onScope != null
+                        ? 'Finance scope, currently $scope'
+                        : '$count ${count == 1 ? 'wallet' : 'wallets'}',
+                    excludeSemantics: onScope != null,
+                    child: Material(
+                      color: wallet != null
+                          ? tokens.heroAccent.withValues(alpha: .16)
+                          : tokens.heroForeground.withValues(alpha: .08),
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                          color: wallet != null
+                              ? tokens.heroAccent.withValues(alpha: .48)
+                              : tokens.heroBorder,
+                          width: tokens.borderWidth,
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      '$count ${count == 1 ? 'wallet' : 'wallets'}',
-                      style: TextStyle(
-                        color: tokens.heroMuted,
-                        fontFamily: 'Geist Mono',
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w500,
-                        fontFeatures: const [ui.FontFeature.tabularFigures()],
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: onScope == null ? null : withFeedback(onScope!),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 112,
+                                ),
+                                child: Text(
+                                  wallet ??
+                                      '$count ${count == 1 ? 'wallet' : 'wallets'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: wallet != null
+                                        ? tokens.heroAccent
+                                        : tokens.heroMuted,
+                                    fontFamily: wallet == null
+                                        ? 'Geist Mono'
+                                        : 'Geist',
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      ui.FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (onScope != null) ...[
+                                const SizedBox(width: 3),
+                                Icon(
+                                  LucideIcons.chevronDown,
+                                  size: 12,
+                                  color: wallet != null
+                                      ? tokens.heroAccent
+                                      : tokens.heroMuted,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -836,10 +817,7 @@ class _WalletOverviewCard extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
+                        shape: CircleBorder(
                           side: BorderSide(
                             color: colors.outlineVariant,
                             width: tokens.borderWidth,
@@ -891,10 +869,7 @@ class _WalletOverviewCard extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
+                        shape: CircleBorder(
                           side: BorderSide(
                             color: colors.outlineVariant,
                             width: tokens.borderWidth,
@@ -948,6 +923,11 @@ class _WalletOverviewCard extends StatelessWidget {
                       Expanded(
                         child: _MonthMetric(
                           label: const ['Income', 'Spent', 'Saved'][i],
+                          icon: const [
+                            LucideIcons.arrowDownLeft,
+                            LucideIcons.arrowUpRight,
+                            LucideIcons.piggyBank,
+                          ][i],
                           value: _short(
                             [month.income, month.expenses, month.savings][i],
                           ),
@@ -1044,69 +1024,60 @@ class _TotalMetric extends StatelessWidget {
 
 class _MonthMetric extends StatelessWidget {
   final String label, value;
+  final IconData icon;
   final Color? dotColor;
-  const _MonthMetric({required this.label, required this.value, this.dotColor});
+  const _MonthMetric({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.dotColor,
+  });
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
     final tokens = Design.styleOf(c);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(tokens.controlRadius),
-        border: Border.all(
-          color: colors.outlineVariant,
-          width: tokens.borderWidth,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+    final accent = dotColor ?? colors.onSurfaceVariant;
+    return Semantics(
+      label: '$label $value',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: ShapeDecoration(
+            color: colors.surfaceContainerLow,
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: colors.outlineVariant,
+                width: tokens.borderWidth,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (dotColor != null) ...[
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 5),
-              ],
+              Icon(icon, size: 13.5, color: accent),
+              const SizedBox(width: 5),
               Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurfaceVariant,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontFamily: 'Geist Mono',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                      fontFeatures: [ui.FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontFamily: 'Geist Mono',
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.3,
-                fontFeatures: [ui.FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1132,7 +1103,7 @@ class _WalletScopeSheet extends StatelessWidget {
       required bool active,
       required Widget leading,
       required String title,
-      required String subtitle,
+      String? subtitle,
       String? trailingText,
       required VoidCallback onTap,
     }) => Padding(
@@ -1174,18 +1145,22 @@ class _WalletScopeSheet extends StatelessWidget {
                               : colors.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: active
-                              ? colors.onPrimaryContainer.withValues(alpha: .80)
-                              : colors.onSurfaceVariant,
+                      if (subtitle != null && subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: active
+                                ? colors.onPrimaryContainer.withValues(
+                                    alpha: .80,
+                                  )
+                                : colors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -1266,9 +1241,7 @@ class _WalletScopeSheet extends StatelessWidget {
               active: selected == account.name,
               leading: _WalletMark(account: account, size: 36),
               title: account.name,
-              subtitle: account.included
-                  ? 'Included in total'
-                  : 'Excluded from total',
+              subtitle: account.included ? null : 'Excluded from total',
               trailingText: money(account.balance, currency),
               onTap: () => onPick(account.name),
             ),
@@ -1400,8 +1373,7 @@ class _WalletToolbar extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 backgroundColor: colors.primaryContainer,
                 foregroundColor: colors.onPrimaryContainer,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                shape: CircleBorder(
                   side: BorderSide(
                     color: colors.primary.withValues(alpha: .38),
                     width: tokens.borderWidth,
@@ -1518,21 +1490,24 @@ class _WalletRows extends StatelessWidget {
                       ],
                     ],
                   ),
-                  subtitle: Text(
-                    account.name == selected
-                        ? 'Scoping Finance to this wallet'
-                        : account.committed > 0
-                        ? '${account.included ? 'Included' : 'Excluded'} · ${masked ? 'planned' : '${money(account.committed, currency)} planned'}'
-                        : account.included
-                        ? 'Included in total'
-                        : 'Excluded from total',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
+                  subtitle:
+                      account.name == selected ||
+                          account.committed > 0 ||
+                          !account.included
+                      ? Text(
+                          account.name == selected
+                              ? 'Scoping Finance to this wallet'
+                              : account.committed > 0
+                              ? '${account.included ? '' : 'Excluded · '}${masked ? 'planned' : '${money(account.committed, currency)} planned'}'
+                              : 'Excluded from total',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        )
+                      : null,
                   onTap: () => onOpen(account),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -2277,15 +2252,37 @@ class _WalletDeckState extends State<_WalletDeck>
                   icon: const Icon(LucideIcons.chevronLeft, size: 18),
                 ),
                 Expanded(
-                  child: Text(
-                    n == 1 ? '1 wallet card' : 'Swipe left or right · $n cards',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Theme.of(c).colorScheme.onSurfaceVariant,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < math.min(n, 7); i++)
+                        Container(
+                          width: i == 0 ? 14 : 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(99),
+                            color: i == 0
+                                ? Theme.of(c).colorScheme.primary
+                                : Theme.of(c).colorScheme.outlineVariant,
+                          ),
+                        ),
+                      if (n > 1) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '1/$n',
+                          style: TextStyle(
+                            fontFamily: 'Geist Mono',
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [
+                              ui.FontFeature.tabularFigures(),
+                            ],
+                            color: Theme.of(c).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 IconButton(
@@ -2834,40 +2831,10 @@ class _WalletDetail extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
-                              vertical: 10,
+                              vertical: 9,
                             ),
                             child: Row(
                               children: [
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: badgeColor.withValues(
-                                      alpha: dark ? .14 : .10,
-                                    ),
-                                    borderRadius: BorderRadius.circular(
-                                      tokens.controlRadius,
-                                    ),
-                                    border: Border.all(
-                                      color: badgeColor.withValues(
-                                        alpha: dark ? .28 : .22,
-                                      ),
-                                      width: tokens.borderWidth,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    isTransfer
-                                        ? LucideIcons.arrowLeftRight
-                                        : entry.kind == 'income'
-                                        ? LucideIcons.arrowDownLeft
-                                        : isSavings
-                                        ? LucideIcons.piggyBank
-                                        : LucideIcons.arrowUpRight,
-                                    size: 15,
-                                    color: badgeColor,
-                                  ),
-                                ),
-                                const SizedBox(width: 11),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -2896,22 +2863,39 @@ class _WalletDetail extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  masked
-                                      ? walletMaskedAmount(currency)
-                                      : '${isIn ? '+' : '−'}${money(entry.amount, currency)}',
-                                  style: TextStyle(
-                                    fontFamily: 'Geist Mono',
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      ui.FontFeature.tabularFigures(),
-                                    ],
-                                    color: masked
-                                        ? colors.onSurfaceVariant
-                                        : amountColor,
-                                  ),
+                                const SizedBox(width: 8),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      masked
+                                          ? walletMaskedAmount(currency)
+                                          : '${isIn ? '+' : '−'}${money(entry.amount, currency)}',
+                                      style: TextStyle(
+                                        fontFamily: 'Geist Mono',
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        fontFeatures: const [
+                                          ui.FontFeature.tabularFigures(),
+                                        ],
+                                        color: masked
+                                            ? colors.onSurfaceVariant
+                                            : amountColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Icon(
+                                      isTransfer
+                                          ? LucideIcons.arrowLeftRight
+                                          : entry.kind == 'income'
+                                          ? LucideIcons.arrowDownLeft
+                                          : isSavings
+                                          ? LucideIcons.piggyBank
+                                          : LucideIcons.arrowUpRight,
+                                      size: 13,
+                                      color: badgeColor,
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -2922,7 +2906,7 @@ class _WalletDetail extends StatelessWidget {
                     if (i < recent.length - 1)
                       Divider(
                         height: 1,
-                        indent: 55,
+                        indent: 12,
                         endIndent: 12,
                         color: colors.outlineVariant.withValues(
                           alpha: dark ? .75 : .85,
@@ -2960,8 +2944,7 @@ class _DetailActionTile extends StatelessWidget {
       opacity: enabled ? 1 : 0.45,
       child: Material(
         color: active ? colors.primaryContainer : colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.cardRadius),
+        shape: StadiumBorder(
           side: BorderSide(
             color: active
                 ? colors.primary.withValues(alpha: .55)
@@ -2971,11 +2954,12 @@ class _DetailActionTile extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
+          customBorder: const StadiumBorder(),
           onTap: onTap == null ? null : withFeedback(onTap!),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minHeight: 44),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -3079,117 +3063,93 @@ class _WalletMenu extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext c) {
-    final colors = Theme.of(c).colorScheme;
-    final tokens = Design.styleOf(c);
-    Widget badge(IconData icon, {bool accent = false, bool danger = false}) =>
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: danger
-                ? colors.error.withValues(alpha: .10)
-                : accent
-                ? colors.primaryContainer
-                : colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(tokens.controlRadius),
-            border: Border.all(
-              color: danger
-                  ? colors.error.withValues(alpha: .28)
-                  : accent
-                  ? colors.primary.withValues(alpha: .38)
-                  : colors.outlineVariant,
-              width: tokens.borderWidth,
+  Widget build(BuildContext c) => PanelContent(
+    header: PanelHeading(
+      title: account.name,
+      leading: _WalletMark(account: account, size: 36),
+    ),
+    footer: PanelActions(
+      leading: onRemove == null
+          ? null
+          : AppIconAction(
+              icon: LucideIcons.trash2,
+              tooltip: 'Remove wallet',
+              destructive: true,
+              onPressed: onRemove,
             ),
-          ),
-          child: Icon(
-            icon,
-            size: 16,
-            color: danger
-                ? colors.error
-                : accent
-                ? colors.onPrimaryContainer
-                : colors.onSurface,
-          ),
-        );
-    return PanelContent(
-      header: PanelHeading(
-        title: account.name,
-        leading: _WalletMark(account: account, size: 40),
-      ),
-      footer: AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
-      child: Column(
-        children: [
-          if (onFocus != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: badge(
-                selected ? LucideIcons.check : LucideIcons.slidersHorizontal,
-                accent: selected,
+      children: [
+        AppButton(label: 'Done', onPressed: () => Navigator.pop(c)),
+        AppButton(
+          label: 'Add wallet',
+          icon: LucideIcons.plus,
+          secondary: true,
+          onPressed: onAdd,
+        ),
+      ],
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _DetailActionTile(
+                icon: onFocus == null
+                    ? LucideIcons.slidersHorizontal
+                    : selected
+                    ? LucideIcons.check
+                    : LucideIcons.slidersHorizontal,
+                label: selected ? 'All wallets' : 'Scope here',
+                active: selected,
+                onTap: onFocus,
               ),
-              title: Text(
-                selected
-                    ? 'Finance scoped here'
-                    : 'Scope Finance to this wallet',
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DetailActionTile(
+                icon: LucideIcons.arrowLeftRight,
+                label: 'Transfer',
+                onTap: onTransfer,
               ),
-              subtitle: const Text(
-                'Month totals, safe to spend, chart, planner and timeline.',
-                style: TextStyle(fontSize: 11),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _DetailActionTile(
+                icon: LucideIcons.sparkles,
+                label: 'Card design',
+                onTap: onEdit,
               ),
-              onTap: onFocus,
             ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: badge(LucideIcons.arrowLeftRight),
-            title: const Text('Transfer money'),
-            subtitle: const Text(
-              'Move funds to another wallet without counting as income or spend.',
-              style: TextStyle(fontSize: 11),
-            ),
-            onTap: onTransfer,
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: badge(LucideIcons.sparkles),
-            title: const Text('Edit card design'),
-            onTap: onEdit,
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: badge(LucideIcons.layers),
-            title: const Text('Move card to front'),
-            onTap: onFront,
-          ),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Include in net total'),
-            subtitle: const Text(
-              'Excluded cards stay visible but do not change the top balance.',
-              style: TextStyle(fontSize: 11),
-            ),
-            value: account.included,
-            onChanged: onIncluded,
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: badge(LucideIcons.plus),
-            title: const Text('Add another wallet'),
-            onTap: onAdd,
-          ),
-          if (onRemove != null)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: badge(LucideIcons.trash2, danger: true),
-              title: Text(
-                'Remove wallet',
-                style: TextStyle(color: colors.error),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _DetailActionTile(
+                icon: LucideIcons.layers,
+                label: 'Move to front',
+                onTap: onFront,
               ),
-              onTap: onRemove,
             ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile.adaptive(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Include in net total'),
+          subtitle: const Text(
+            'Count this wallet in the top balance',
+            style: TextStyle(fontSize: 11.5),
+          ),
+          value: account.included,
+          onChanged: onIncluded,
+        ),
+      ],
+    ),
+  );
 }
 
 class _WalletDesignSheet extends ConsumerStatefulWidget {
@@ -3414,37 +3374,44 @@ class _WalletDesignSheetState extends ConsumerState<_WalletDesignSheet> {
               }),
             )
           else ...[
-            AppButton(
-              label: repositioning
-                  ? 'Done repositioning'
-                  : 'Reposition artwork',
-              icon: LucideIcons.crop,
-              secondary: true,
-              onPressed: () => setState(() => repositioning = !repositioning),
-            ),
-            AppButton(
-              label: 'Reset artwork position',
-              icon: LucideIcons.rotateCcw,
-              quiet: true,
-              onPressed: () => setState(() {
-                scale = 1;
-                dx = 0;
-                dy = 0;
-              }),
-            ),
-            AppButton(
-              label: 'Remove artwork',
-              icon: LucideIcons.trash2,
-              quiet: true,
-              destructive: true,
-              onPressed: () => setState(() {
-                image = null;
-                style = skin.id;
-                repositioning = false;
-                scale = 1;
-                dx = 0;
-                dy = 0;
-              }),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    label: repositioning
+                        ? 'Done repositioning'
+                        : 'Reposition artwork',
+                    icon: LucideIcons.crop,
+                    secondary: true,
+                    onPressed: () =>
+                        setState(() => repositioning = !repositioning),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AppIconAction(
+                  icon: LucideIcons.rotateCcw,
+                  tooltip: 'Reset artwork position',
+                  onPressed: () => setState(() {
+                    scale = 1;
+                    dx = 0;
+                    dy = 0;
+                  }),
+                ),
+                const SizedBox(width: 8),
+                AppIconAction(
+                  icon: LucideIcons.trash2,
+                  tooltip: 'Remove artwork',
+                  destructive: true,
+                  onPressed: () => setState(() {
+                    image = null;
+                    style = skin.id;
+                    repositioning = false;
+                    scale = 1;
+                    dx = 0;
+                    dy = 0;
+                  }),
+                ),
+              ],
             ),
           ],
         ],
@@ -3582,6 +3549,29 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
     return out;
   }
 
+  String? _findDuplicateWallet(
+    AppData data,
+    String candidateName,
+    String? candidatePkg,
+  ) {
+    final lowerName = candidateName.trim().toLowerCase();
+    final lowerPkg = (candidatePkg ?? '').trim().toLowerCase();
+    for (final existing in data.walletMethods) {
+      if (lowerName.isNotEmpty && existing.trim().toLowerCase() == lowerName) {
+        return existing;
+      }
+      if (lowerPkg.isNotEmpty) {
+        final existingPkg = (data.prefs['wallet:$existing:package'] ?? '')
+            .trim()
+            .toLowerCase();
+        if (existingPkg.isNotEmpty && existingPkg == lowerPkg) {
+          return existing;
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> _pickInstalledApp() async {
     if (busy) return;
     setState(() => busy = true);
@@ -3649,21 +3639,37 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
                       final pkg = (app['package'] as String? ?? '').trim();
                       final rawName = (app['name'] as String? ?? '').trim();
                       final appName = rawName.isEmpty ? pkg : rawName;
-                      final added = widget.data.walletMethods.any(
-                        (s) => s.toLowerCase() == appName.toLowerCase(),
+                      final existing = _findDuplicateWallet(
+                        widget.data,
+                        appName,
+                        pkg,
                       );
+                      final added = existing != null;
                       return ListTile(
                         title: Text(appName),
                         subtitle: Text(
-                          pkg,
+                          added ? 'Already added as $existing' : pkg,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         trailing: added
-                            ? const Icon(LucideIcons.check, size: 18)
+                            ? Icon(
+                                LucideIcons.check,
+                                size: 18,
+                                color: Theme.of(c).colorScheme.primary,
+                              )
                             : null,
-                        onTap: () =>
-                            Navigator.pop(c, {'name': appName, 'package': pkg}),
+                        onTap: () {
+                          if (added) {
+                            toast(
+                              c,
+                              '"$appName" is already added as "$existing".',
+                              error: true,
+                            );
+                            return;
+                          }
+                          Navigator.pop(c, {'name': appName, 'package': pkg});
+                        },
                       );
                     },
                   ),
@@ -3695,30 +3701,43 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
       toast(context, 'Keep the wallet name under 24 characters.', error: true);
       return;
     }
-    if (widget.data.walletMethods.any(
-      (method) => method.toLowerCase() == value.toLowerCase(),
-    )) {
-      toast(context, 'That wallet already exists.', error: true);
+    final preDup = _findDuplicateWallet(widget.data, value, _selectedPackage);
+    if (preDup != null) {
+      toast(
+        context,
+        preDup.toLowerCase() == value.toLowerCase()
+            ? 'That wallet already exists.'
+            : 'That app is already added as "$preDup".',
+        error: true,
+      );
       return;
     }
     setState(() => busy = true);
     try {
-      final existingIndex = widget.data.methods.indexWhere(
-        (m) => m.toLowerCase() == value.toLowerCase(),
-      );
-      final canonical = existingIndex >= 0
-          ? widget.data.methods[existingIndex]
-          : value;
-      final methods = existingIndex >= 0
-          ? [...widget.data.methods]
-          : [...widget.data.methods, value];
-      final stored = [...walletStoredOrder(widget.data.prefs)]
-        ..removeWhere((m) => m.toLowerCase() == canonical.toLowerCase());
-      final order = [...stored, canonical];
       final db = ref.read(databaseProvider);
       final pkg = _selectedPackage;
       await db.transaction(() async {
         final fresh = await db.readAll();
+        final dup = _findDuplicateWallet(fresh, value, pkg);
+        if (dup != null) {
+          throw StateError(
+            dup.toLowerCase() == value.toLowerCase()
+                ? 'That wallet already exists.'
+                : 'That app is already added as "$dup".',
+          );
+        }
+        final existingIndex = fresh.methods.indexWhere(
+          (m) => m.toLowerCase() == value.toLowerCase(),
+        );
+        final canonical = existingIndex >= 0
+            ? fresh.methods[existingIndex]
+            : value;
+        final methods = existingIndex >= 0
+            ? [...fresh.methods]
+            : [...fresh.methods, value];
+        final stored = [...walletStoredOrder(fresh.prefs)]
+          ..removeWhere((m) => m.toLowerCase() == canonical.toLowerCase());
+        final order = [...stored, canonical];
         final hidden = {...fresh.hiddenWallets}
           ..remove(canonical.toLowerCase());
         await db.pref('methods', jsonEncode(methods));
@@ -3757,7 +3776,13 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
       }
     } catch (e) {
       if (mounted) {
-        toast(context, 'Could not add this wallet. Try again.', error: true);
+        toast(
+          context,
+          e is StateError
+              ? e.message.toString()
+              : 'Could not add this wallet. Try again.',
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -3813,6 +3838,7 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
               labelText: 'Wallet or payment method',
               helperText:
                   'Balances come from transactions assigned to this method.',
+              helperMaxLines: 2,
               counterText: '',
             ),
             onSubmitted: (_) => _add(),
@@ -4329,6 +4355,14 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
         ),
       ),
       footer: PanelActions(
+        leading: _isEdit
+            ? AppIconAction(
+                icon: LucideIcons.trash2,
+                tooltip: 'Delete transfer',
+                destructive: true,
+                onPressed: _busy ? null : _delete,
+              )
+            : null,
         children: [
           AppButton(
             label: _isEdit ? 'Save transfer' : 'Transfer',
@@ -4336,13 +4370,6 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
             busy: _busy,
             onPressed: _submit,
           ),
-          if (_isEdit)
-            AppButton(
-              label: 'Delete transfer',
-              secondary: true,
-              destructive: true,
-              onPressed: _busy ? null : _delete,
-            ),
         ],
       ),
       child: ValueListenableBuilder<TextEditingValue>(

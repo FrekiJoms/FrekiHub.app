@@ -1959,7 +1959,6 @@ class _MapClusterSheet extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
-    final itemRadius = math.max(tokens.controlRadius, tokens.cardRadius - 4);
     final countLabel = records.length > 99 ? '99+' : '${records.length}';
     return PanelContent(
       header: Padding(
@@ -2066,9 +2065,15 @@ class _MapClusterSheet extends StatelessWidget {
       ),
       scrollable: true,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
         itemCount: records.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => Divider(
+          height: 1,
+          thickness: tokens.borderWidth,
+          indent: 16,
+          endIndent: 16,
+          color: scheme.outlineVariant.withValues(alpha: dark ? .70 : .80),
+        ),
         itemBuilder: (context, index) {
           final record = records[index];
           final kind = record.details['kind']?.toString();
@@ -2077,51 +2082,89 @@ class _MapClusterSheet extends StatelessWidget {
             record.category,
           );
           final isTraced = selected.contains(record.id);
-          return Surface(
-            padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(itemRadius),
-            child: ListTile(
-              leading: _mapSheetBadge(
-                context,
-                _MapScreenState.icons[record.category] ?? LucideIcons.mapPin,
-                color: catColor,
-                size: 32,
-                iconSize: 15,
-              ),
-              title: Text(
-                record.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${DateFormat('d MMM · HH:mm').format(record.time)}'
-                '${kind != null && kind.isNotEmpty ? ' · ($kind)' : ' · ${record.category}'}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: withFeedback(() => Navigator.pop(context, record)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
                 ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isTraced)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Icon(
-                        LucideIcons.route,
-                        size: 14,
-                        color: scheme.primary,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            record.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurface,
+                                ),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: catColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  '${DateFormat('d MMM · HH:mm').format(record.time)}'
+                                  '${kind != null && kind.isNotEmpty ? ' · ($kind)' : ' · ${record.category}'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    if (isTraced)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Icon(
+                          LucideIcons.route,
+                          size: 13,
+                          color: scheme.primary,
+                        ),
+                      ),
+                    Icon(
+                      _MapScreenState.icons[record.category] ??
+                          LucideIcons.mapPin,
+                      size: 13,
+                      color: catColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 15,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
-              onTap: withFeedback(() => Navigator.pop(context, record)),
             ),
           );
         },
@@ -2278,7 +2321,6 @@ class _MapRouteSheet extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
-    final itemRadius = math.max(tokens.controlRadius, tokens.cardRadius - 4);
     final span =
         '${DateFormat('d MMM · HH:mm').format(route.start)} – ${DateFormat('HH:mm').format(route.end)}';
     return PanelContent(
@@ -2329,61 +2371,99 @@ class _MapRouteSheet extends StatelessWidget {
       ),
       scrollable: true,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
         itemCount: route.records.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => Divider(
+          height: 1,
+          thickness: tokens.borderWidth,
+          indent: 16,
+          endIndent: 16,
+          color: scheme.outlineVariant.withValues(alpha: dark ? .70 : .80),
+        ),
         itemBuilder: (context, index) {
           final record = route.records[index];
           final catColor = _MapScreenState.categoryColor(
             context,
             record.category,
           );
-          return Surface(
-            padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(itemRadius),
-            child: ListTile(
-              leading: Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: catColor.withValues(alpha: dark ? .18 : .12),
-                  borderRadius: BorderRadius.circular(tokens.tileRadius),
-                  border: Border.all(
-                    color: catColor.withValues(alpha: dark ? .40 : .28),
-                    width: tokens.borderWidth,
-                  ),
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    fontFamily: 'Geist Mono',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: catColor,
-                  ),
-                ),
-              ),
-              title: Text(
-                record.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${DateFormat('HH:mm').format(record.time)} · ${record.location}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              trailing: Icon(
-                LucideIcons.chevronRight,
-                size: 16,
-                color: scheme.onSurfaceVariant,
-              ),
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
               onTap: withFeedback(() => Navigator.pop(context, record)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: catColor.withValues(alpha: dark ? .18 : .12),
+                      ),
+                      child: Text(
+                        '${index + 1}',
+                        style: TextStyle(
+                          fontFamily: 'Geist Mono',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: catColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            record.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurface,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${DateFormat('HH:mm').format(record.time)} · ${record.location}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      _MapScreenState.icons[record.category] ??
+                          LucideIcons.mapPin,
+                      size: 13,
+                      color: catColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 15,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         },
@@ -2516,38 +2596,51 @@ class _MapLogSheetState extends State<_MapLogSheet> {
               ],
             )
           : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
               itemCount: records.length + unlocated.length,
               itemBuilder: (c, i) {
+                final scheme = Theme.of(c).colorScheme;
+                final dark = Theme.of(c).brightness == Brightness.dark;
+                final tokens = Design.styleOf(c);
+                final hairline = Divider(
+                  height: 1,
+                  thickness: tokens.borderWidth,
+                  indent: 16,
+                  endIndent: 16,
+                  color: scheme.outlineVariant.withValues(
+                    alpha: dark ? .70 : .80,
+                  ),
+                );
                 if (i >= records.length) {
                   final row = unlocated[i - records.length];
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (i == records.length && records.isNotEmpty)
+                      if (i == records.length && records.isNotEmpty) ...[
+                        hairline,
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
                           child: Text(
                             'UNLOCATED LOGS (${unlocated.length})',
                             style: TextStyle(
                               fontSize: 10,
                               letterSpacing: 1.4,
                               fontWeight: FontWeight.w600,
-                              color: Theme.of(c).colorScheme.onSurfaceVariant,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: LogRow(
-                          key: ValueKey('map-log-${row['id']}'),
-                          details: logDetails(row),
-                          action: deleteAction(row['id'] as String),
-                          title: row['title']?.toString() ?? 'Activity',
-                          dateTime: DateFormat('d MMM yyyy, HH:mm:ss').format(
-                            DateTime.fromMillisecondsSinceEpoch(
-                              row['time'] as int,
-                            ),
+                      ] else if (i > records.length)
+                        hairline,
+                      LogRow(
+                        key: ValueKey('map-log-${row['id']}'),
+                        flat: true,
+                        details: logDetails(row),
+                        action: deleteAction(row['id'] as String),
+                        title: row['title']?.toString() ?? 'Activity',
+                        dateTime: DateFormat('d MMM yyyy, HH:mm').format(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            row['time'] as int,
                           ),
                         ),
                       ),
@@ -2555,32 +2648,36 @@ class _MapLogSheetState extends State<_MapLogSheet> {
                   );
                 }
                 final record = records[i];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: LogRow(
-                    key: ValueKey('map-log-${record.id}'),
-                    details: logDetails(record.row),
-                    action: deleteAction(record.id),
-                    title: record.title,
-                    dateTime: DateFormat('d MMM yyyy, HH:mm:ss')
-                        .format(record.time),
-                    leading: Checkbox(
-                      value: selected.contains(record.id),
-                      activeColor: _MapScreenState.categoryColor(
-                        c,
-                        record.category,
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (i > 0) hairline,
+                    LogRow(
+                      key: ValueKey('map-log-${record.id}'),
+                      flat: true,
+                      details: logDetails(record.row),
+                      action: deleteAction(record.id),
+                      title: record.title,
+                      dateTime: DateFormat('d MMM yyyy, HH:mm')
+                          .format(record.time),
+                      leading: Checkbox(
+                        value: selected.contains(record.id),
+                        activeColor: _MapScreenState.categoryColor(
+                          c,
+                          record.category,
+                        ),
+                        semanticLabel: 'Select ${record.title}',
+                        onChanged: (_) {
+                          ActionFeedback.tap();
+                          setState(() {
+                            if (!selected.remove(record.id)) {
+                              selected.add(record.id);
+                            }
+                          });
+                        },
                       ),
-                      semanticLabel: 'Select ${record.title}',
-                      onChanged: (_) {
-                        ActionFeedback.tap();
-                        setState(() {
-                          if (!selected.remove(record.id)) {
-                            selected.add(record.id);
-                          }
-                        });
-                      },
                     ),
-                  ),
+                  ],
                 );
               },
             ),

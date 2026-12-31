@@ -55,9 +55,14 @@ class _SelectionFieldState extends State<_SelectionField> {
         child: TextButton(
           onPressed: widget.values.isEmpty ? null : choose,
           style: ButtonStyle(
-            minimumSize: const WidgetStatePropertyAll(Size(48, 56)),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            minimumSize: WidgetStatePropertyAll(
+              Size(48, tokens.isCompact ? 46 : 52),
+            ),
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(
+                horizontal: tokens.isCompact ? 11 : 14,
+                vertical: tokens.isCompact ? 7 : 9,
+              ),
             ),
             backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
             foregroundColor: WidgetStatePropertyAll(colors.onSurface),

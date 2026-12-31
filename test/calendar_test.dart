@@ -103,21 +103,25 @@ void main() {
       );
 
       await pumpCalendar(tester, db: db, data: data);
-      expect(find.text('March 2025'), findsOneWidget);
+      expect(find.text('Mar 2025'), findsOneWidget);
+      expect(find.byTooltip('Calendar options'), findsNothing);
+      expect(find.byTooltip('Previous month'), findsNothing);
+      expect(find.byTooltip('Next month'), findsNothing);
+      expect(find.text('Details'), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // Toggle record labels mode in anchored options menu.
-      await tester.tap(find.byTooltip('Calendar options'));
+      // Tap + New to verify anchored radial quick-add overlay opens cleanly.
+      await tester.tap(find.text('New'));
       await tester.pumpAndSettle();
-      expect(find.text('Show record labels'), findsOneWidget);
-      await tester.tap(find.text('Show record labels'));
+      expect(find.text('Session'), findsWidgets);
+      expect(find.text('Expense'), findsWidgets);
+      await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
-      expect(find.text('focus'), findsWidgets);
-      expect(tester.takeException(), isNull);
 
       // Switch to Week view and confirm overlapping sessions sit in separate lanes.
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();
+      expect(find.text('ALL'), findsNothing);
       final focusLeft = tester.getRect(find.text('focus').first).left;
       final restLeft = tester.getRect(find.text('rest').first).left;
       expect(focusLeft, isNot(closeTo(restLeft, 1.0)));
@@ -199,11 +203,11 @@ void main() {
       });
 
       await pumpCalendar(tester, db: db, data: data, textScale: 1.0);
-      expect(find.text('March 2025'), findsOneWidget);
+      expect(find.text('Mar 2025'), findsOneWidget);
 
       await tester.fling(find.text('15').first, const Offset(-220, 0), 700);
       await tester.pumpAndSettle();
-      expect(find.text('April 2025'), findsOneWidget);
+      expect(find.text('Apr 2025'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Jump to today'));
       await tester.pumpAndSettle();
@@ -263,7 +267,7 @@ void main() {
       );
 
       await pumpCalendar(tester, db: db, data: data, textScale: 1.0);
-      await tester.tap(find.text('Sheet'));
+      await tester.tap(find.text('Wed, 19 Mar').first);
       await tester.pumpAndSettle();
 
       expect(find.byType(DayPanel), findsOneWidget);

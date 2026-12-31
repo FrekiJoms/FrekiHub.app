@@ -1780,7 +1780,6 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
     final plannedBlue = tokens.savingsColor;
     final isCarryover = item.kind == 'carryover';
@@ -1788,7 +1787,6 @@ class _TimelineRow extends StatelessWidget {
     final isExpense = item.kind == 'expense' || item.kind == 'transfer_out';
     final isSavings = item.kind == 'savings';
     final isTransfer = item.kind == 'transfer';
-    final isNeutral = !item.planned && (isCarryover || isTransfer);
     final Color amountColor;
     final String sign;
     if (isCarryover) {
@@ -1840,28 +1838,10 @@ class _TimelineRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(tokens.controlRadius),
       onTap: item.onTap == null ? null : withFeedback(item.onTap!),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: isNeutral
-                    ? scheme.surfaceContainerLow
-                    : badgeColor.withValues(alpha: dark ? .14 : .10),
-                borderRadius: BorderRadius.circular(tokens.controlRadius),
-                border: Border.all(
-                  color: isNeutral
-                      ? scheme.outlineVariant
-                      : badgeColor.withValues(alpha: dark ? .30 : .22),
-                  width: tokens.borderWidth,
-                ),
-              ),
-              child: Icon(badgeIcon, size: 16, color: badgeColor),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1907,19 +1887,26 @@ class _TimelineRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Text(
-              amountText,
-              style: TextStyle(
-                fontFamily: 'Geist Mono',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.3,
-                fontFeatures: const [ui.FontFeature.tabularFigures()],
-                color: item.error != null
-                    ? scheme.onSurfaceVariant
-                    : amountColor,
-              ),
+            const SizedBox(width: 10),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  amountText,
+                  style: TextStyle(
+                    fontFamily: 'Geist Mono',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.3,
+                    fontFeatures: const [ui.FontFeature.tabularFigures()],
+                    color: item.error != null
+                        ? scheme.onSurfaceVariant
+                        : amountColor,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Icon(badgeIcon, size: 13, color: badgeColor),
+              ],
             ),
           ],
         ),
@@ -1953,8 +1940,7 @@ class _CompactPillButton extends StatelessWidget {
       color: accent
           ? colors.primaryContainer.withValues(alpha: dark ? .70 : .90)
           : colors.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(tokens.controlRadius),
+      shape: StadiumBorder(
         side: BorderSide(
           color: accent
               ? colors.primary.withValues(alpha: dark ? .42 : .30)
@@ -1965,11 +1951,11 @@ class _CompactPillButton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: withFeedback(onTap),
-        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        customBorder: const StadiumBorder(),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,

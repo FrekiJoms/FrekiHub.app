@@ -35,107 +35,142 @@ void main() {
       expect(UiStyle.parse('obsidian'), UiStyle.obsidian);
       expect(UiStyle.parse('cupertino'), UiStyle.cupertino);
       expect(UiStyle.parse('atelier'), UiStyle.atelier);
+      expect(UiStyle.parse('liquid_glass'), UiStyle.liquidGlass);
+      expect(UiStyle.parse('LiquidGlass'), UiStyle.liquidGlass);
       expect(UiStyle.parse('  CUPERTINO  '), UiStyle.cupertino);
       expect(UiStyle.parse('Atelier'), UiStyle.atelier);
+      expect(UiDensity.parse(null), UiDensity.comfortable);
+      expect(UiDensity.parse('compact'), UiDensity.compact);
+      expect(UiDensity.parse('comfortable'), UiDensity.comfortable);
     },
   );
 
-  test(
-    'Design.theme returns distinct AppStyleTokens across all 6 combinations',
-    () {
-      final themes = <(UiStyle, bool), ThemeData>{
-        for (final style in UiStyle.values)
-          for (final dark in [false, true])
-            (style, dark): Design.theme(dark, style: style),
-      };
-      final tokens = themes.map(
-        (key, theme) => MapEntry(key, theme.extension<AppStyleTokens>()!),
-      );
+  test('Design.theme returns distinct AppStyleTokens across all 8 style combinations', () {
+    final themes = <(UiStyle, bool), ThemeData>{
+      for (final style in UiStyle.values)
+        for (final dark in [false, true])
+          (style, dark): Design.theme(dark, style: style),
+    };
+    final tokens = themes.map(
+      (key, theme) => MapEntry(key, theme.extension<AppStyleTokens>()!),
+    );
 
-      expect(tokens.length, 6);
-      for (final entry in tokens.entries) {
-        expect(entry.value.style, entry.key.$1);
-      }
+    expect(tokens.length, 8);
+    for (final entry in tokens.entries) {
+      expect(entry.value.style, entry.key.$1);
+    }
 
-      // Radii are distinct across styles.
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.cardRadius,
-        tokens[(UiStyle.cupertino, false)]!.cardRadius,
-        tokens[(UiStyle.atelier, false)]!.cardRadius,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.controlRadius,
-        tokens[(UiStyle.cupertino, false)]!.controlRadius,
-        tokens[(UiStyle.atelier, false)]!.controlRadius,
-      }, hasLength(3));
-      expect({
+    // Radii are distinct across styles.
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.cardRadius,
+      tokens[(UiStyle.cupertino, false)]!.cardRadius,
+      tokens[(UiStyle.atelier, false)]!.cardRadius,
+      tokens[(UiStyle.liquidGlass, false)]!.cardRadius,
+    }, hasLength(4));
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.controlRadius,
+      tokens[(UiStyle.cupertino, false)]!.controlRadius,
+      tokens[(UiStyle.atelier, false)]!.controlRadius,
+      tokens[(UiStyle.liquidGlass, false)]!.controlRadius,
+    }, hasLength(4));
+    expect(
+      {
         tokens[(UiStyle.obsidian, false)]!.buttonRadius,
         tokens[(UiStyle.cupertino, false)]!.buttonRadius,
         tokens[(UiStyle.atelier, false)]!.buttonRadius,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.sheetRadius,
-        tokens[(UiStyle.cupertino, false)]!.sheetRadius,
-        tokens[(UiStyle.atelier, false)]!.sheetRadius,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.navRadius,
-        tokens[(UiStyle.cupertino, false)]!.navRadius,
-        tokens[(UiStyle.atelier, false)]!.navRadius,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.tileRadius,
-        tokens[(UiStyle.cupertino, false)]!.tileRadius,
-        tokens[(UiStyle.atelier, false)]!.tileRadius,
-      }, hasLength(3));
+        tokens[(UiStyle.liquidGlass, false)]!.buttonRadius,
+      },
+      {999.0, 12.0},
+    );
+    expect(tokens[(UiStyle.obsidian, false)]!.buttonRadius, 999.0);
+    expect(tokens[(UiStyle.cupertino, false)]!.buttonRadius, 999.0);
+    expect(tokens[(UiStyle.liquidGlass, false)]!.buttonRadius, 999.0);
+    expect(tokens[(UiStyle.atelier, false)]!.buttonRadius, 12.0);
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.sheetRadius,
+      tokens[(UiStyle.cupertino, false)]!.sheetRadius,
+      tokens[(UiStyle.atelier, false)]!.sheetRadius,
+      tokens[(UiStyle.liquidGlass, false)]!.sheetRadius,
+    }, hasLength(4));
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.navRadius,
+      tokens[(UiStyle.cupertino, false)]!.navRadius,
+      tokens[(UiStyle.atelier, false)]!.navRadius,
+      tokens[(UiStyle.liquidGlass, false)]!.navRadius,
+    }, hasLength(4));
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.tileRadius,
+      tokens[(UiStyle.cupertino, false)]!.tileRadius,
+      tokens[(UiStyle.atelier, false)]!.tileRadius,
+      tokens[(UiStyle.liquidGlass, false)]!.tileRadius,
+    }, hasLength(4));
 
-      // Glass blur and alpha are distinct across styles.
+    // Glass blur and alpha are distinct across styles.
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.glassBlur,
+      tokens[(UiStyle.cupertino, false)]!.glassBlur,
+      tokens[(UiStyle.atelier, false)]!.glassBlur,
+      tokens[(UiStyle.liquidGlass, false)]!.glassBlur,
+    }, hasLength(4));
+    expect({
+      tokens[(UiStyle.obsidian, false)]!.glassLightAlpha,
+      tokens[(UiStyle.cupertino, false)]!.glassLightAlpha,
+      tokens[(UiStyle.atelier, false)]!.glassLightAlpha,
+      tokens[(UiStyle.liquidGlass, false)]!.glassLightAlpha,
+    }, hasLength(4));
+    expect({
+      tokens[(UiStyle.obsidian, true)]!.glassDarkAlpha,
+      tokens[(UiStyle.cupertino, true)]!.glassDarkAlpha,
+      tokens[(UiStyle.atelier, true)]!.glassDarkAlpha,
+      tokens[(UiStyle.liquidGlass, true)]!.glassDarkAlpha,
+    }, hasLength(4));
+
+    // pillNavIndicator, flatSurfaces, and glassSurfaces match style identity.
+    for (final dark in [false, true]) {
+      expect(tokens[(UiStyle.obsidian, dark)]!.pillNavIndicator, isFalse);
+      expect(tokens[(UiStyle.cupertino, dark)]!.pillNavIndicator, isTrue);
+      expect(tokens[(UiStyle.atelier, dark)]!.pillNavIndicator, isFalse);
+      expect(tokens[(UiStyle.liquidGlass, dark)]!.pillNavIndicator, isTrue);
+
+      expect(tokens[(UiStyle.obsidian, dark)]!.flatSurfaces, isFalse);
+      expect(tokens[(UiStyle.cupertino, dark)]!.flatSurfaces, isFalse);
+      expect(tokens[(UiStyle.atelier, dark)]!.flatSurfaces, isTrue);
+      expect(tokens[(UiStyle.liquidGlass, dark)]!.glassSurfaces, isTrue);
+      expect(tokens[(UiStyle.obsidian, dark)]!.glassSurfaces, isFalse);
+
+      // Primary colors are distinct across all 4 styles in each brightness.
       expect({
-        tokens[(UiStyle.obsidian, false)]!.glassBlur,
-        tokens[(UiStyle.cupertino, false)]!.glassBlur,
-        tokens[(UiStyle.atelier, false)]!.glassBlur,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, false)]!.glassLightAlpha,
-        tokens[(UiStyle.cupertino, false)]!.glassLightAlpha,
-        tokens[(UiStyle.atelier, false)]!.glassLightAlpha,
-      }, hasLength(3));
-      expect({
-        tokens[(UiStyle.obsidian, true)]!.glassDarkAlpha,
-        tokens[(UiStyle.cupertino, true)]!.glassDarkAlpha,
-        tokens[(UiStyle.atelier, true)]!.glassDarkAlpha,
-      }, hasLength(3));
+        themes[(UiStyle.obsidian, dark)]!.colorScheme.primary,
+        themes[(UiStyle.cupertino, dark)]!.colorScheme.primary,
+        themes[(UiStyle.atelier, dark)]!.colorScheme.primary,
+        themes[(UiStyle.liquidGlass, dark)]!.colorScheme.primary,
+      }, hasLength(4));
+    }
 
-      // pillNavIndicator and flatSurfaces match style identity.
-      for (final dark in [false, true]) {
-        expect(tokens[(UiStyle.obsidian, dark)]!.pillNavIndicator, isFalse);
-        expect(tokens[(UiStyle.cupertino, dark)]!.pillNavIndicator, isTrue);
-        expect(tokens[(UiStyle.atelier, dark)]!.pillNavIndicator, isFalse);
+    // Compact density tightens spacing tokens.
+    final compact = Design.theme(
+      true,
+      style: UiStyle.obsidian,
+      density: UiDensity.compact,
+    ).extension<AppStyleTokens>()!;
+    final comfy = tokens[(UiStyle.obsidian, true)]!;
+    expect(compact.isCompact, isTrue);
+    expect(compact.pageGap, lessThan(comfy.pageGap));
+    expect(compact.cardPadding, lessThan(comfy.cardPadding));
+    expect(compact.sheetPadding, lessThan(comfy.sheetPadding));
+    expect(compact.controlHeight, lessThan(comfy.controlHeight));
 
-        expect(tokens[(UiStyle.obsidian, dark)]!.flatSurfaces, isFalse);
-        expect(tokens[(UiStyle.cupertino, dark)]!.flatSurfaces, isFalse);
-        expect(tokens[(UiStyle.atelier, dark)]!.flatSurfaces, isTrue);
-
-        // Primary colors are distinct across all 3 styles in each brightness.
-        expect({
-          themes[(UiStyle.obsidian, dark)]!.colorScheme.primary,
-          themes[(UiStyle.cupertino, dark)]!.colorScheme.primary,
-          themes[(UiStyle.atelier, dark)]!.colorScheme.primary,
-        }, hasLength(3));
-      }
-
-      // heroStart, heroEnd, and primary differ across all 6 combinations.
-      final signatures = {
-        for (final entry in themes.entries)
-          (
-            tokens[entry.key]!.heroStart,
-            tokens[entry.key]!.heroEnd,
-            entry.value.colorScheme.primary,
-          ),
-      };
-      expect(signatures, hasLength(6));
-    },
-  );
+    // heroStart, heroEnd, and primary differ across all 8 combinations.
+    final signatures = {
+      for (final entry in themes.entries)
+        (
+          tokens[entry.key]!.heroStart,
+          tokens[entry.key]!.heroEnd,
+          entry.value.colorScheme.primary,
+        ),
+    };
+    expect(signatures, hasLength(8));
+  });
 
   test(
     'RuleCatalog and RuleCompiler treat settings.uiStyle as a string field',
@@ -154,6 +189,24 @@ void main() {
           AppData([], [], [], {'uiStyle': 'cupertino'}),
         )['settings.uiStyle'],
         'cupertino',
+      );
+      expect(RuleCatalog.fields, contains('settings.uiDensity'));
+      expect(RuleCatalog.fieldType('settings.uiDensity'), 'string');
+      expect(
+        RuleCatalog.snapshot(AppData([], [], [], {}))['settings.uiDensity'],
+        'comfortable',
+      );
+      expect(
+        RuleCatalog.snapshot(
+          AppData([], [], [], {'uiDensity': 'compact'}),
+        )['settings.uiDensity'],
+        'compact',
+      );
+      expect(
+        RuleCatalog.snapshot(
+          AppData([], [], [], {'uiStyle': 'liquid_glass'}),
+        )['settings.uiStyle'],
+        'liquid_glass',
       );
       expect(
         RuleCatalog.snapshot(
@@ -359,7 +412,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
         await tester.scrollUntilVisible(
-          find.text('INTERFACE STYLE'),
+          find.text('Interface & density'),
           250,
           scrollable: find.byType(Scrollable).first,
         );
@@ -368,6 +421,14 @@ void main() {
           tester.takeException(),
           isNull,
           reason: 'Narrow SettingsScreen overflowed under ${style.id}',
+        );
+        await tester.tap(find.text('Interface & density'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'Narrow Interface sheet overflowed under ${style.id}',
         );
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(milliseconds: 50));
@@ -425,10 +486,14 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('Cupertino'),
+        find.text('Interface & density'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Interface & density'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Interface & density'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Cupertino'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cupertino'));
@@ -446,11 +511,6 @@ void main() {
       await tester.tap(find.byTooltip('Dismiss message'));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Atelier'),
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
       await tester.ensureVisible(find.text('Atelier'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Atelier'));

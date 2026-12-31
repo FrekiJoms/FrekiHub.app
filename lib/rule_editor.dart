@@ -146,7 +146,8 @@ class _RuleCodeEditorState extends State<RuleCodeEditor> {
   static const _knownStringValues = <String, List<String>>{
     'session.kind': ['OJT', 'Work', 'Study', 'Personal'],
     'settings.theme': ['light', 'dark', 'system'],
-    'settings.uiStyle': ['obsidian', 'cupertino', 'atelier'],
+    'settings.uiStyle': ['obsidian', 'cupertino', 'atelier', 'liquid_glass'],
+    'settings.uiDensity': ['comfortable', 'compact'],
     'calendar.view': ['year', 'month', 'week', 'day'],
     'map.period': ['day', 'week', 'month', 'year', 'custom'],
     'device.orientation': ['portrait', 'landscape'],

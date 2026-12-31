@@ -129,16 +129,16 @@ void main() {
         }
 
         await settle();
-        expect(find.text('Delete log'), findsNothing);
+        expect(find.byTooltip('Delete log'), findsNothing);
         await tester.tap(find.text('Example log'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Delete log'));
+        await tester.tap(find.byTooltip('Delete log'));
         await tester.pumpAndSettle();
         expect(find.text('Delete this log?'), findsOneWidget);
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('top-toast-pill')), findsNothing);
-        await tester.tap(find.text('Delete log'));
+        await tester.tap(find.byTooltip('Delete log'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Delete').last);
         await settle();

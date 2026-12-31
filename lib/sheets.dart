@@ -26,34 +26,47 @@ class PanelContent extends StatelessWidget {
   final Widget child;
   final Widget? header, footer;
   final bool scrollable;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
   const PanelContent({
     super.key,
     required this.child,
     this.header,
     this.footer,
     this.scrollable = false,
-    this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 20),
+    this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
     final scope = _PanelScope.maybeOf(context);
     scope?.measureAfterLayout();
+    final tokens = Design.styleOf(context);
+    final compact = tokens.isCompact;
+    final resolvedPadding =
+        padding ??
+        EdgeInsets.fromLTRB(
+          tokens.sheetPadding,
+          2,
+          tokens.sheetPadding,
+          compact ? 12 : 16,
+        );
     final clearance = scope?.bodyClearance ?? 0.0;
     return Padding(
-      padding: padding,
+      padding: resolvedPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (header != null) ...[
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: header),
+            Padding(
+              padding: EdgeInsets.only(bottom: compact ? 8 : 10),
+              child: header,
+            ),
             Divider(
               height: 1,
-              thickness: Design.styleOf(context).borderWidth,
+              thickness: tokens.borderWidth,
               color: Theme.of(context).colorScheme.outlineVariant,
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: compact ? 8 : 10),
           ],
           Expanded(
             key: scope?.bodyKey,
@@ -74,7 +87,10 @@ class PanelContent extends StatelessWidget {
             ),
           ),
           if (footer != null)
-            Padding(padding: const EdgeInsets.only(top: 16), child: footer),
+            Padding(
+              padding: EdgeInsets.only(top: compact ? 10 : 12),
+              child: footer,
+            ),
         ],
       ),
     );
@@ -360,155 +376,170 @@ class _PanelSheetState extends State<_PanelSheet> {
                 : Motion.duration(context, 150),
             builder: (context, scroll) {
               bodyScroll = scroll;
-              return Opacity(
-                opacity: measured ? 1 : 0,
-                child: Material(
-                  key: _sheetKey,
-                  elevation: FloatingDepth.elevation,
-                  shadowColor: FloatingDepth.color(context),
-                  color: Theme.of(context).colorScheme.surface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(Design.styleOf(context).sheetRadius),
-                    ),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      width: Design.styleOf(context).borderWidth,
-                    ),
+              final tokens = Design.styleOf(context);
+              final colors = Theme.of(context).colorScheme;
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              final useGlass =
+                  tokens.glassSurfaces && !MediaQuery.highContrastOf(context);
+              final sheetRadius = BorderRadius.vertical(
+                top: Radius.circular(tokens.sheetRadius),
+              );
+              final sheetBody = Material(
+                key: _sheetKey,
+                elevation: useGlass ? 0 : FloatingDepth.elevation,
+                shadowColor: FloatingDepth.color(context),
+                color: useGlass
+                    ? colors.surface.withValues(alpha: dark ? .68 : .80)
+                    : colors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: sheetRadius,
+                  side: BorderSide(
+                    color: useGlass
+                        ? Colors.white.withValues(alpha: dark ? .20 : .86)
+                        : colors.outlineVariant,
+                    width: tokens.borderWidth,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: LayoutBuilder(
-                    builder: (context, extentBounds) {
-                      // Retain a valid layout while the visible sheet is dragged closed.
-                      layoutHeight = math.max(
-                        defaultExtent * availableHeight,
-                        extentBounds.maxHeight,
-                      );
-                      return ClipRect(
-                        child: OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minHeight: layoutHeight,
-                          maxHeight: layoutHeight,
-                          child: Column(
-                            children: [
-                              Semantics(
-                                label: 'Resize sheet',
-                                button: true,
-                                onIncrease: () => settle(expanded),
-                                onDecrease: () => settle(
-                                  controller.size <= defaultExtent + .001
-                                      ? 0
-                                      : defaultExtent,
-                                ),
-                                customSemanticsActions: {
-                                  const CustomSemanticsAction(
-                                    label: 'Close sheet',
-                                  ): () =>
-                                      settle(0),
-                                },
-                                child: GestureDetector(
-                                  key: const ValueKey('panel-drag-handle'),
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: withFeedback(
-                                    () => settle(
-                                      controller.size < expanded - .001
-                                          ? expanded
-                                          : defaultExtent,
-                                    ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(
+                  builder: (context, extentBounds) {
+                    // Retain a valid layout while the visible sheet is dragged closed.
+                    layoutHeight = math.max(
+                      defaultExtent * availableHeight,
+                      extentBounds.maxHeight,
+                    );
+                    return ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: layoutHeight,
+                        maxHeight: layoutHeight,
+                        child: Column(
+                          children: [
+                            Semantics(
+                              label: 'Resize sheet',
+                              button: true,
+                              onIncrease: () => settle(expanded),
+                              onDecrease: () => settle(
+                                controller.size <= defaultExtent + .001
+                                    ? 0
+                                    : defaultExtent,
+                              ),
+                              customSemanticsActions: {
+                                const CustomSemanticsAction(
+                                  label: 'Close sheet',
+                                ): () =>
+                                    settle(0),
+                              },
+                              child: GestureDetector(
+                                key: const ValueKey('panel-drag-handle'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: withFeedback(
+                                  () => settle(
+                                    controller.size < expanded - .001
+                                        ? expanded
+                                        : defaultExtent,
                                   ),
-                                  onVerticalDragStart: (_) {
-                                    dragging = true;
-                                    dragStart = controller.size;
-                                  },
-                                  onVerticalDragUpdate: (details) {
-                                    if (controller.isAttached) {
-                                      controller.jumpTo(
-                                        (controller.size -
-                                                details.delta.dy /
-                                                    availableHeight)
-                                            .clamp(0.0, expanded),
-                                      );
-                                    }
-                                  },
-                                  onVerticalDragEnd: (details) {
-                                    dragging = false;
-                                    final velocity =
-                                        details.primaryVelocity ?? 0;
-                                    if (velocity > 650 ||
-                                        controller.size < defaultExtent * .55 ||
-                                        (velocity > 250 &&
-                                            dragStart <=
-                                                defaultExtent + .001)) {
-                                      settle(0);
-                                    } else if (velocity < -250) {
-                                      settle(expanded);
-                                    } else if (velocity > 250) {
-                                      settle(defaultExtent);
-                                    } else {
-                                      settle(
-                                        controller.size <
-                                                (defaultExtent + expanded) / 2
-                                            ? defaultExtent
-                                            : expanded,
-                                      );
-                                    }
-                                  },
-                                  onVerticalDragCancel: () {
-                                    dragging = false;
-                                  },
-                                  child: SizedBox(
-                                    height: 40,
-                                    width: double.infinity,
-                                    child: Center(
-                                      child: Container(
-                                        width: 36,
-                                        height: 4,
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant
-                                              .withValues(alpha: .35),
-                                          borderRadius: BorderRadius.circular(
-                                            2,
-                                          ),
-                                        ),
+                                ),
+                                onVerticalDragStart: (_) {
+                                  dragging = true;
+                                  dragStart = controller.size;
+                                },
+                                onVerticalDragUpdate: (details) {
+                                  if (controller.isAttached) {
+                                    controller.jumpTo(
+                                      (controller.size -
+                                              details.delta.dy /
+                                                  availableHeight)
+                                          .clamp(0.0, expanded),
+                                    );
+                                  }
+                                },
+                                onVerticalDragEnd: (details) {
+                                  dragging = false;
+                                  final velocity = details.primaryVelocity ?? 0;
+                                  if (velocity > 650 ||
+                                      controller.size < defaultExtent * .55 ||
+                                      (velocity > 250 &&
+                                          dragStart <= defaultExtent + .001)) {
+                                    settle(0);
+                                  } else if (velocity < -250) {
+                                    settle(expanded);
+                                  } else if (velocity > 250) {
+                                    settle(defaultExtent);
+                                  } else {
+                                    settle(
+                                      controller.size <
+                                              (defaultExtent + expanded) / 2
+                                          ? defaultExtent
+                                          : expanded,
+                                    );
+                                  }
+                                },
+                                onVerticalDragCancel: () {
+                                  dragging = false;
+                                },
+                                child: SizedBox(
+                                  height: 32,
+                                  width: double.infinity,
+                                  child: Center(
+                                    child: Container(
+                                      width: 36,
+                                      height: 4,
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                            .withValues(alpha: .35),
+                                        borderRadius: BorderRadius.circular(2),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              Expanded(
-                                child: RepaintBoundary(
-                                  child: PrimaryScrollController(
-                                    controller: scroll,
-                                    automaticallyInheritForPlatforms:
-                                        TargetPlatform.values.toSet(),
-                                    child: _PanelScope(
-                                      measureAfterLayout: measureAfterLayout,
-                                      bodyKey: _bodyKey,
-                                      contentKey: _contentKey,
-                                      bodyClearance: _bodyClearance,
-                                      child:
-                                          NotificationListener<
-                                            ScrollMetricsNotification
-                                          >(
-                                            onNotification: (_) {
-                                              measureAfterLayout();
-                                              return false;
-                                            },
-                                            child: widget.child,
-                                          ),
-                                    ),
+                            ),
+                            Expanded(
+                              child: RepaintBoundary(
+                                child: PrimaryScrollController(
+                                  controller: scroll,
+                                  automaticallyInheritForPlatforms:
+                                      TargetPlatform.values.toSet(),
+                                  child: _PanelScope(
+                                    measureAfterLayout: measureAfterLayout,
+                                    bodyKey: _bodyKey,
+                                    contentKey: _contentKey,
+                                    bodyClearance: _bodyClearance,
+                                    child:
+                                        NotificationListener<
+                                          ScrollMetricsNotification
+                                        >(
+                                          onNotification: (_) {
+                                            measureAfterLayout();
+                                            return false;
+                                          },
+                                          child: widget.child,
+                                        ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
+              );
+              return Opacity(
+                opacity: measured ? 1 : 0,
+                child: useGlass
+                    ? ClipRRect(
+                        borderRadius: sheetRadius,
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                          child: sheetBody,
+                        ),
+                      )
+                    : sheetBody,
               );
             },
           ),

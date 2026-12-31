@@ -93,8 +93,12 @@ void main() {
       );
       await tester.pumpWidget(page());
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Next year'), findsOneWidget);
-      await tester.tap(find.byTooltip('Next year'));
+      expect(find.byKey(const ValueKey('calendar-year-pager')), findsOneWidget);
+      await tester.fling(
+        find.byKey(const ValueKey('calendar-year-pager')),
+        const Offset(-300, 0),
+        900,
+      );
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await Future<void>.delayed(Duration.zero);
@@ -104,7 +108,7 @@ void main() {
       await tester.pumpWidget(page());
       await tester.pumpAndSettle();
       expect(find.text('2024'), findsWidgets);
-      expect(find.byTooltip('Next year'), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-year-pager')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -142,7 +146,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Clock in · 05/10/2026, 3:10 PM'), findsOneWidget);
+      expect(find.text('Clock in'), findsOneWidget);
+      expect(find.text('05/10/2026\n3:10 PM'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

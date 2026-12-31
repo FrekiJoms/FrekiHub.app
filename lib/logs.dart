@@ -50,12 +50,12 @@ class _LogDeleteButtonState extends State<LogDeleteButton> {
   }
 
   @override
-  Widget build(BuildContext context) => AppButton(
-    label: 'Delete log',
-    onPressed: active ? null : remove,
-    busy: busy,
-    quiet: true,
+  Widget build(BuildContext context) => AppIconAction(
+    icon: LucideIcons.trash2,
+    tooltip: 'Delete log',
     destructive: true,
+    busy: busy,
+    onPressed: active ? null : remove,
   );
 }
 
@@ -67,9 +67,35 @@ class LogsSheet extends ConsumerStatefulWidget {
 
 class _LogsSheetState extends ConsumerState<LogsSheet> {
   List<Map<String, dynamic>> lastEvents = [];
+  String filter = 'All';
   late Stream<List<Map<String, dynamic>>> stream = ref
       .read(databaseProvider)
       .watchActivityLogs();
+
+  bool _matchesFilter(Map<String, dynamic> event) {
+    if (filter == 'All') return true;
+    final action = (event['action'] as String? ?? '').toLowerCase();
+    final title = (event['title'] as String? ?? '').toLowerCase();
+    return switch (filter) {
+      'Sessions' =>
+        action.contains('session') ||
+            action.contains('clock') ||
+            title.contains('session') ||
+            title.contains('clock'),
+      'Finance' =>
+        action.contains('entry') ||
+            action.contains('purchase') ||
+            action.contains('rule') ||
+            title.contains('purchased') ||
+            title.contains('expense') ||
+            title.contains('income'),
+      'Locations' =>
+        action.contains('location') ||
+            title.contains('visited') ||
+            title.contains('stayed'),
+      _ => true,
+    };
+  }
 
   Future<void> toggle(BuildContext context, WidgetRef ref, bool value) async {
     ActionFeedback.tap();
@@ -111,59 +137,116 @@ class _LogsSheetState extends ConsumerState<LogsSheet> {
     stream: stream,
     builder: (c, snapshot) {
       if (snapshot.hasData) lastEvents = snapshot.data!;
-      final events = lastEvents;
+      final events = lastEvents.where(_matchesFilter).toList();
       return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 20),
         children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Activity logging'),
-            subtitle: const Text(
-              'Store actions and location snapshots locally',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Activity logging'),
+              subtitle: const Text(
+                'Store actions and location snapshots locally',
+              ),
+              value: data.prefs['activityLogging'] == 'true',
+              onChanged: (v) => toggle(c, ref, v),
             ),
-            value: data.prefs['activityLogging'] == 'true',
-            onChanged: (v) => toggle(c, ref, v),
           ),
-          if (snapshot.hasError) ...[
-            const Text(
-              'Could not load activity logs. Your saved records are retained.',
+          if (lastEvents.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final label in const [
+                    'All',
+                    'Sessions',
+                    'Finance',
+                    'Locations',
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: filter == label,
+                        onSelected: (_) => setState(() => filter = label),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            AppButton(
-              label: 'Retry',
-              onPressed: () => setState(
-                () => stream = ref.read(databaseProvider).watchActivityLogs(),
+            const SizedBox(height: 6),
+            Divider(
+              height: 1,
+              thickness: Design.styleOf(c).borderWidth,
+              indent: 16,
+              endIndent: 16,
+              color: Theme.of(c).colorScheme.outlineVariant.withValues(
+                alpha: Theme.of(c).brightness == Brightness.dark ? .70 : .80,
+              ),
+            ),
+          ],
+          if (snapshot.hasError) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                'Could not load activity logs. Your saved records are retained.',
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AppButton(
+                label: 'Retry',
+                onPressed: () => setState(
+                  () => stream = ref.read(databaseProvider).watchActivityLogs(),
+                ),
               ),
             ),
           ],
           if (!snapshot.hasData && !snapshot.hasError)
-            const SkeletonList(scrollable: false),
-          if (snapshot.hasData && !snapshot.hasError && events.isEmpty)
-            const EmptyState(
-              'No activity yet',
-              'Enable logging to record new actions.',
-              LucideIcons.activity,
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: SkeletonList(scrollable: false),
             ),
-          ...events.map((event) {
-            final time = DateTime.fromMillisecondsSinceEpoch(
-              event['time'] as int,
-            );
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: LogRow(
-                key: ValueKey('activity-log-${event['id']}'),
-                details: logDetails(event),
-                action: LogDeleteButton(
-                  onDelete: () => deleteActivityLog(
-                    context,
-                    ref.read(databaseProvider),
-                    event['id'] as String,
-                  ),
-                ),
-                title: event['title'] as String,
-                dateTime: DateFormat('d MMM yyyy, HH:mm:ss').format(time),
+          if (snapshot.hasData && !snapshot.hasError && events.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: EmptyState(
+                'No activity yet',
+                'Enable logging to record new actions.',
+                LucideIcons.activity,
               ),
-            );
-          }),
+            ),
+          for (var i = 0; i < events.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: Design.styleOf(c).borderWidth,
+                indent: 16,
+                endIndent: 16,
+                color: Theme.of(c).colorScheme.outlineVariant.withValues(
+                  alpha: Theme.of(c).brightness == Brightness.dark ? .70 : .80,
+                ),
+              ),
+            LogRow(
+              key: ValueKey('activity-log-${events[i]['id']}'),
+              flat: true,
+              details: logDetails(events[i]),
+              action: LogDeleteButton(
+                onDelete: () => deleteActivityLog(
+                  context,
+                  ref.read(databaseProvider),
+                  events[i]['id'] as String,
+                ),
+              ),
+              title: events[i]['title'] as String,
+              dateTime: DateFormat('d MMM yyyy, HH:mm').format(
+                DateTime.fromMillisecondsSinceEpoch(events[i]['time'] as int),
+              ),
+            ),
+          ],
         ],
       );
     },

@@ -47,14 +47,19 @@ class FrekiHubApp extends ConsumerWidget {
         (data) => UiStyle.parse(data.value?.prefs['uiStyle']),
       ),
     );
+    final uiDensity = ref.watch(
+      dataProvider.select(
+        (data) => UiDensity.parse(data.value?.prefs['uiDensity']),
+      ),
+    );
     ActionFeedback.soundEnabled = ref.watch(
       dataProvider.select((data) => data.value?.prefs['sound'] == 'true'),
     );
     return MaterialApp.router(
       title: 'FrekiHub',
       debugShowCheckedModeBanner: false,
-      theme: Design.theme(false, style: uiStyle),
-      darkTheme: Design.theme(true, style: uiStyle),
+      theme: Design.theme(false, style: uiStyle, density: uiDensity),
+      darkTheme: Design.theme(true, style: uiStyle, density: uiDensity),
       themeMode: switch (mode) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,

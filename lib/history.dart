@@ -956,19 +956,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   label: 'Sort by ${headers[sortColumn]}',
                                   child: Material(
                                     color: colors.surfaceContainerLow,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
+                                    shape: StadiumBorder(
                                       side: BorderSide(
                                         color: colors.outlineVariant,
                                         width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
+                                      customBorder: const StadiumBorder(),
                                       onTap: withFeedback(() async {
                                         final value = await showChoiceMenu<int>(
                                           anchor,
@@ -1027,19 +1022,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       : 'Descending; switch to ascending',
                                   child: Material(
                                     color: colors.surfaceContainerLow,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
+                                    shape: CircleBorder(
                                       side: BorderSide(
                                         color: colors.outlineVariant,
                                         width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
+                                      customBorder: const CircleBorder(),
                                       onTap: withFeedback(
                                         () => setState(
                                           () => ascending = !ascending,
@@ -1069,19 +1059,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     label: 'View and selection options',
                                     child: Material(
                                       color: colors.surfaceContainerLow,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          pillRadius,
-                                        ),
+                                      shape: CircleBorder(
                                         side: BorderSide(
                                           color: colors.outlineVariant,
                                           width: tokens.borderWidth,
                                         ),
                                       ),
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(
-                                          pillRadius,
-                                        ),
+                                        customBorder: const CircleBorder(),
                                         onTap: withFeedback(() async {
                                           final choices =
                                               <_HistoryMenuAction?, String>{
@@ -1979,7 +1964,7 @@ class _InlineSessionSummary extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (hasLive) ...[
+                    if (hasLive)
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 7,
@@ -2020,16 +2005,6 @@ class _InlineSessionSummary extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      '$count ${count == 1 ? 'session' : 'sessions'}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
                   ],
                 ),
               ),
