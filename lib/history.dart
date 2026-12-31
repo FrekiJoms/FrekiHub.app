@@ -2,6 +2,17 @@ part of 'screens.dart';
 
 enum _HistoryMenuAction { filters, formats, toggleView, toggleSelection }
 
+Color _sessionChartColor(BuildContext context, String kind) {
+  final palette = Design.chartOf(context);
+  return switch (kind) {
+    'Work' => palette[0],
+    'OJT' => palette[1],
+    'Personal' => palette[2],
+    'Study' => palette[3],
+    _ => palette.last,
+  };
+}
+
 class HistoryScreen extends ConsumerStatefulWidget {
   final AppData data;
   const HistoryScreen({super.key, required this.data});
@@ -101,6 +112,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (c, setLocal) {
         final theme = Theme.of(c);
         final colors = theme.colorScheme;
+        final tokens = Design.styleOf(c);
+        final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
         final clockFormat = widget.data.prefs['clockFormat'] ?? '24';
         final dateFormat = widget.data.prefs['dateFormat'] ?? 'EEE, d MMM';
         final now = DateTime.now();
@@ -132,8 +145,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  border: Border.all(
+                    color: colors.outlineVariant,
+                    width: tokens.borderWidth,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -168,12 +184,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                               color: clockFormat == f
                                   ? colors.surface
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(innerRadius),
                               border: clockFormat == f
                                   ? Border.all(
                                       color: colors.primary.withValues(
                                         alpha: .42,
                                       ),
+                                      width: tokens.borderWidth,
                                     )
                                   : null,
                             ),
@@ -226,11 +243,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ? colors.primaryContainer
                       : colors.surfaceContainerLow,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
                     side: BorderSide(
                       color: dateFormat == f
                           ? colors.primary.withValues(alpha: .45)
                           : colors.outlineVariant,
+                      width: tokens.borderWidth,
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -299,6 +317,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     StatefulBuilder(
       builder: (sheetContext, setSheet) {
         final colors = Theme.of(sheetContext).colorScheme;
+        final tokens = Design.styleOf(sheetContext);
         final clockFormat = widget.data.prefs['clockFormat'] ?? '24';
         final dateFormat = widget.data.prefs['dateFormat'] ?? 'EEE, d MMM';
         final filteredCount = rows.length;
@@ -384,8 +403,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Material(
                 color: colors.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  side: BorderSide(
+                    color: colors.outlineVariant,
+                    width: tokens.borderWidth,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
@@ -526,6 +548,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final months = {
       ...widget.data.sessions.map((s) => s.day.substring(0, 7)),
     }.toList()..sort();
@@ -626,13 +651,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 child: Material(
                                   color: colors.surfaceContainerLow,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(
+                                      pillRadius,
+                                    ),
                                     side: BorderSide(
                                       color: colors.outlineVariant,
+                                      width: tokens.borderWidth,
                                     ),
                                   ),
                                   child: InkWell(
-                                    borderRadius: BorderRadius.circular(10),
+                                    borderRadius: BorderRadius.circular(
+                                      pillRadius,
+                                    ),
                                     onTap: withFeedback(
                                       () => openSyntaxBuilder(c),
                                     ),
@@ -769,11 +799,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         color: colors.primary.withValues(
                                           alpha: dark ? .16 : .10,
                                         ),
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(
+                                          chipRadius,
+                                        ),
                                         border: Border.all(
                                           color: colors.primary.withValues(
                                             alpha: dark ? .40 : .28,
                                           ),
+                                          width: tokens.borderWidth,
                                         ),
                                       )
                                     : null,
@@ -807,24 +840,34 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           ],
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: colors.outlineVariant),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
+                          borderSide: BorderSide(
+                            color: colors.outlineVariant,
+                            width: tokens.borderWidth,
+                          ),
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           borderSide: BorderSide(
                             color: activeFilters > 0
                                 ? colors.primary.withValues(
                                     alpha: dark ? .45 : .35,
                                   )
                                 : colors.outlineVariant,
+                            width: tokens.borderWidth,
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           borderSide: BorderSide(
                             color: colors.primary,
-                            width: 1.5,
+                            width: math.max(1.5, tokens.borderWidth),
                           ),
                         ),
                       ),
@@ -873,17 +916,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius: BorderRadius.circular(
-                                            8,
+                                            chipRadius,
                                           ),
                                           side: BorderSide(
                                             color: colors.primary.withValues(
                                               alpha: dark ? .35 : .24,
                                             ),
+                                            width: tokens.borderWidth,
                                           ),
                                         ),
                                         child: InkWell(
                                           borderRadius: BorderRadius.circular(
-                                            8,
+                                            chipRadius,
                                           ),
                                           onTap: withFeedback(resetFilters),
                                           child: Padding(
@@ -913,13 +957,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   child: Material(
                                     color: colors.surfaceContainerLow,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       side: BorderSide(
                                         color: colors.outlineVariant,
+                                        width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       onTap: withFeedback(() async {
                                         final value = await showChoiceMenu<int>(
                                           anchor,
@@ -979,13 +1028,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   child: Material(
                                     color: colors.surfaceContainerLow,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       side: BorderSide(
                                         color: colors.outlineVariant,
+                                        width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       onTap: withFeedback(
                                         () => setState(
                                           () => ascending = !ascending,
@@ -1016,13 +1070,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     child: Material(
                                       color: colors.surfaceContainerLow,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(
+                                          pillRadius,
+                                        ),
                                         side: BorderSide(
                                           color: colors.outlineVariant,
+                                          width: tokens.borderWidth,
                                         ),
                                       ),
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(
+                                          pillRadius,
+                                        ),
                                         onTap: withFeedback(() async {
                                           final choices =
                                               <_HistoryMenuAction?, String>{
@@ -1108,11 +1167,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: colors.surface,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.controlRadius,
+                                    ),
                                     border: Border.all(
                                       color: colors.primary.withValues(
                                         alpha: dark ? .45 : .35,
                                       ),
+                                      width: tokens.borderWidth,
                                     ),
                                   ),
                                   child: Wrap(
@@ -1146,7 +1208,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         children: [
                                           InkWell(
                                             borderRadius: BorderRadius.circular(
-                                              8,
+                                              chipRadius,
                                             ),
                                             onTap: list.isEmpty
                                                 ? null
@@ -1218,7 +1280,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          10,
+                                                          pillRadius,
                                                         ),
                                                     side: BorderSide(
                                                       color: colors.primary
@@ -1230,12 +1292,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                                       : .32)
                                                                 : 1,
                                                           ),
+                                                      width: tokens.borderWidth,
                                                     ),
                                                   ),
                                                   child: InkWell(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          10,
+                                                          pillRadius,
                                                         ),
                                                     onTap: _togglingOt
                                                         ? null
@@ -1330,10 +1393,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                             Material(
                                               color: colors.error,
                                               borderRadius:
-                                                  BorderRadius.circular(10),
+                                                  BorderRadius.circular(
+                                                    pillRadius,
+                                                  ),
                                               child: InkWell(
                                                 borderRadius:
-                                                    BorderRadius.circular(10),
+                                                    BorderRadius.circular(
+                                                      pillRadius,
+                                                    ),
                                                 onTap: withFeedback(bulkDelete),
                                                 child: Padding(
                                                   padding:
@@ -1375,14 +1442,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                             color: colors.surfaceContainerLow,
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
-                                                  BorderRadius.circular(10),
+                                                  BorderRadius.circular(
+                                                    pillRadius,
+                                                  ),
                                               side: BorderSide(
                                                 color: colors.outlineVariant,
+                                                width: tokens.borderWidth,
                                               ),
                                             ),
                                             child: InkWell(
                                               borderRadius:
-                                                  BorderRadius.circular(10),
+                                                  BorderRadius.circular(
+                                                    pillRadius,
+                                                  ),
                                               onTap: withFeedback(() {
                                                 setState(() {
                                                   selection = false;
@@ -1439,7 +1511,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: horizontal),
                     sliver: SliverToBoxAdapter(
-                      child: Container(height: 1, color: hairline),
+                      child: Container(
+                        height: tokens.borderWidth,
+                        color: hairline,
+                      ),
                     ),
                   ),
                   SliverPadding(
@@ -1479,7 +1554,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                 padding: EdgeInsets.symmetric(
                                   horizontal: horizontal,
                                 ),
-                                child: Container(height: 1, color: hairline),
+                                child: Container(
+                                  height: tokens.borderWidth,
+                                  color: hairline,
+                                ),
                               ),
                           ],
                         );
@@ -1529,11 +1607,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ColorScheme colors,
     bool dark,
   ) {
+    final tokens = Design.styleOf(c);
     final totalWidth = widths.fold(0.0, (a, b) => a + b) + (selection ? 48 : 0);
     final maxTableHeight = math.max(240.0, MediaQuery.sizeOf(c).height * .52);
     return Surface(
       padding: EdgeInsets.zero,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      borderRadius: BorderRadius.circular(tokens.cardRadius),
       child: SizedBox(
         height: math.min(maxTableHeight, list.length * 56.0 + 48.0),
         child: SingleChildScrollView(
@@ -1548,7 +1627,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerLow,
                     border: Border(
-                      bottom: BorderSide(color: colors.outlineVariant),
+                      bottom: BorderSide(
+                        color: colors.outlineVariant,
+                        width: tokens.borderWidth,
+                      ),
                     ),
                   ),
                   child: Row(
@@ -1679,7 +1761,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       final running = s.ended == null;
                       final accent = running
                           ? colors.primary
-                          : sessionTypeColor(s.kind, dark);
+                          : _sessionChartColor(c, s.kind);
                       final values = [
                         sessionDate(widget.data, s),
                         s.kind,
@@ -1730,6 +1812,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       color: colors.outlineVariant.withValues(
                                         alpha: .35,
                                       ),
+                                      width: tokens.borderWidth,
                                     ),
                                   )
                                 : null,
@@ -1858,8 +1941,10 @@ class _InlineSessionSummary extends StatelessWidget {
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final avg = count == 0 ? 0 : totalSeconds ~/ count;
-    final liveColor = colors.primary;
+    final liveColor = tokens.positiveColor;
     return Semantics(
       container: true,
       label:
@@ -1902,11 +1987,12 @@ class _InlineSessionSummary extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: liveColor.withValues(alpha: dark ? .16 : .10),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(chipRadius),
                           border: Border.all(
                             color: liveColor.withValues(
                               alpha: dark ? .38 : .26,
                             ),
+                            width: tokens.borderWidth,
                           ),
                         ),
                         child: Row(
@@ -1963,7 +2049,7 @@ class _InlineSessionSummary extends StatelessWidget {
                       Expanded(
                         flex: math.max(1, breakdown[i].value),
                         child: ColoredBox(
-                          color: sessionTypeColor(breakdown[i].key, dark),
+                          color: _sessionChartColor(c, breakdown[i].key),
                         ),
                       ),
                     ],
@@ -1979,9 +2065,9 @@ class _InlineSessionSummary extends StatelessWidget {
                 for (final entry in breakdown)
                   () {
                     final active = activeKind == entry.key;
-                    final chipAccent = sessionTypeColor(entry.key, dark);
+                    final chipAccent = _sessionChartColor(c, entry.key);
                     return InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(chipRadius),
                       onTap: onSelectKind == null
                           ? null
                           : () => onSelectKind!(entry.key),
@@ -1995,11 +2081,12 @@ class _InlineSessionSummary extends StatelessWidget {
                                 color: chipAccent.withValues(
                                   alpha: dark ? .16 : .10,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(chipRadius),
                                 border: Border.all(
                                   color: chipAccent.withValues(
                                     alpha: dark ? .40 : .30,
                                   ),
+                                  width: tokens.borderWidth,
                                 ),
                               )
                             : null,
@@ -2039,7 +2126,7 @@ class _InlineSessionSummary extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 9),
-          Container(height: 1, color: hairline),
+          Container(height: tokens.borderWidth, color: hairline),
           const SizedBox(height: 9),
           Row(
             children: [
@@ -2153,11 +2240,13 @@ class _FlatSessionRow extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final running = session.ended == null;
     final workHours = data.hoursFor(session.id);
     final accent = running
         ? colors.primary
-        : sessionTypeColor(session.kind, dark);
+        : _sessionChartColor(c, session.kind);
     final conditionName = session.note.startsWith('Automatic · ')
         ? session.note.substring('Automatic · '.length)
         : null;
@@ -2290,11 +2379,12 @@ class _FlatSessionRow extends StatelessWidget {
                                 color: colors.primary.withValues(
                                   alpha: dark ? .16 : .10,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(chipRadius),
                                 border: Border.all(
                                   color: colors.primary.withValues(
                                     alpha: dark ? .38 : .26,
                                   ),
+                                  width: tokens.borderWidth,
                                 ),
                               ),
                               child: Row(
@@ -2363,15 +2453,20 @@ class _FlatSessionRow extends StatelessWidget {
                           child: Material(
                             color: accent.withValues(alpha: dark ? .14 : .09),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(7),
+                              borderRadius: BorderRadius.circular(
+                                (tokens.controlRadius - 5).clamp(4.0, 16.0),
+                              ),
                               side: BorderSide(
                                 color: accent.withValues(
                                   alpha: dark ? .30 : .22,
                                 ),
+                                width: tokens.borderWidth,
                               ),
                             ),
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(7),
+                              borderRadius: BorderRadius.circular(
+                                (tokens.controlRadius - 5).clamp(4.0, 16.0),
+                              ),
                               onTap: withFeedback(
                                 () => openSyntaxBuilder(
                                   c,

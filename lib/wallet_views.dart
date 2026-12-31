@@ -536,7 +536,8 @@ class _WalletOverviewCard extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final savedColor = dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final tokens = Design.styleOf(c);
+    final savedColor = tokens.savingsColor;
     final month = this.month;
     final availableLabel = masked
         ? 'Available balance, amounts hidden'
@@ -553,20 +554,21 @@ class _WalletOverviewCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: dark
-                  ? const [Color(0xFF13171E), Color(0xFF0D0F12)]
-                  : const [Color(0xFF0B0D10), Color(0xFF161B23)],
+              colors: [tokens.heroStart, tokens.heroEnd],
             ),
             borderRadius: month == null
-                ? BorderRadius.circular(18)
-                : const BorderRadius.vertical(top: Radius.circular(17)),
+                ? BorderRadius.circular(tokens.cardRadius)
+                : BorderRadius.vertical(
+                    top: Radius.circular(
+                      math.max(0, tokens.cardRadius - tokens.borderWidth),
+                    ),
+                  ),
             border: month == null
                 ? null
                 : Border(
                     bottom: BorderSide(
-                      color: dark
-                          ? colors.outlineVariant
-                          : Colors.white.withValues(alpha: .08),
+                      color: tokens.heroBorder,
+                      width: tokens.borderWidth,
                     ),
                   ),
           ),
@@ -578,8 +580,8 @@ class _WalletOverviewCard extends StatelessWidget {
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF10B981),
+                    decoration: BoxDecoration(
+                      color: tokens.heroAccent,
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -592,7 +594,7 @@ class _WalletOverviewCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: .72),
+                        color: tokens.heroMuted,
                         fontSize: 10,
                         letterSpacing: 1.6,
                         fontWeight: FontWeight.w700,
@@ -605,7 +607,9 @@ class _WalletOverviewCard extends StatelessWidget {
                       button: true,
                       label: 'Finance scope, currently $scope',
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         onTap: withFeedback(onScope!),
                         child: Container(
                           constraints: const BoxConstraints(maxWidth: 156),
@@ -615,14 +619,16 @@ class _WalletOverviewCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: wallet != null
-                                ? const Color(0xFF10B981).withValues(alpha: .16)
-                                : Colors.white.withValues(alpha: .08),
-                            borderRadius: BorderRadius.circular(10),
+                                ? tokens.heroAccent.withValues(alpha: .16)
+                                : tokens.heroForeground.withValues(alpha: .08),
+                            borderRadius: BorderRadius.circular(
+                              tokens.controlRadius,
+                            ),
                             border: Border.all(
                               color: wallet != null
-                                  ? const Color(0xFF10B981)
-                                        .withValues(alpha: .48)
-                                  : Colors.white.withValues(alpha: .14),
+                                  ? tokens.heroAccent.withValues(alpha: .48)
+                                  : tokens.heroBorder,
+                              width: tokens.borderWidth,
                             ),
                           ),
                           child: Row(
@@ -635,8 +641,8 @@ class _WalletOverviewCard extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: wallet != null
-                                        ? const Color(0xFF6EE7B7)
-                                        : const Color(0xFFF8FAFC),
+                                        ? tokens.heroAccent
+                                        : tokens.heroForeground,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -647,8 +653,8 @@ class _WalletOverviewCard extends StatelessWidget {
                                 LucideIcons.chevronDown,
                                 size: 13,
                                 color: wallet != null
-                                    ? const Color(0xFF6EE7B7)
-                                    : Colors.white.withValues(alpha: .78),
+                                    ? tokens.heroAccent
+                                    : tokens.heroMuted,
                               ),
                             ],
                           ),
@@ -667,12 +673,17 @@ class _WalletOverviewCard extends StatelessWidget {
                         minimumSize: const Size(34, 34),
                         maximumSize: const Size(34, 34),
                         padding: EdgeInsets.zero,
-                        backgroundColor: Colors.white.withValues(alpha: .08),
-                        foregroundColor: const Color(0xFFF8FAFC),
+                        backgroundColor: tokens.heroForeground.withValues(
+                          alpha: .08,
+                        ),
+                        foregroundColor: tokens.heroForeground,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           side: BorderSide(
-                            color: Colors.white.withValues(alpha: .12),
+                            color: tokens.heroBorder,
+                            width: tokens.borderWidth,
                           ),
                         ),
                       ),
@@ -694,14 +705,14 @@ class _WalletOverviewCard extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         _short(total),
-                        style: const TextStyle(
-                          color: Color(0xFFF8FAFC),
+                        style: TextStyle(
+                          color: tokens.heroForeground,
                           fontFamily: 'Geist Mono',
                           fontSize: 36,
                           height: 1.05,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -1.5,
-                          fontFeatures: [ui.FontFeature.tabularFigures()],
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -713,16 +724,17 @@ class _WalletOverviewCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .07),
-                      borderRadius: BorderRadius.circular(8),
+                      color: tokens.heroForeground.withValues(alpha: .07),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: .10),
+                        color: tokens.heroBorder,
+                        width: tokens.borderWidth,
                       ),
                     ),
                     child: Text(
                       '$count ${count == 1 ? 'wallet' : 'wallets'}',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: .72),
+                        color: tokens.heroMuted,
                         fontFamily: 'Geist Mono',
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,
@@ -740,7 +752,7 @@ class _WalletOverviewCard extends StatelessWidget {
                       child: _TotalMetric(
                         label: 'Assets',
                         value: _short(assets),
-                        dotColor: const Color(0xFF10B981),
+                        dotColor: tokens.positiveColor,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -771,21 +783,14 @@ class _WalletOverviewCard extends StatelessWidget {
     if (month == null) {
       return Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
           border: Border.all(
             color: dark
                 ? colors.outlineVariant.withValues(alpha: .95)
-                : Colors.black.withValues(alpha: .12),
+                : tokens.heroBorder,
+            width: tokens.borderWidth,
           ),
-          boxShadow: dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+          boxShadow: tokens.cardShadows,
         ),
         clipBehavior: Clip.antiAlias,
         child: topHero,
@@ -797,19 +802,12 @@ class _WalletOverviewCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
         border: Border.all(
           color: colors.outlineVariant.withValues(alpha: dark ? .95 : 1.0),
+          width: tokens.borderWidth,
         ),
-        boxShadow: dark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .04),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+        boxShadow: tokens.cardShadows,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -839,15 +837,22 @@ class _WalletOverviewCard extends StatelessWidget {
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(color: colors.outlineVariant),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
+                          side: BorderSide(
+                            color: colors.outlineVariant,
+                            width: tokens.borderWidth,
+                          ),
                         ),
                       ),
                       icon: const Icon(LucideIcons.chevronLeft, size: 16),
                     ),
                     Expanded(
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         onTap: onPeriod == null
                             ? null
                             : withFeedback(() {
@@ -887,8 +892,13 @@ class _WalletOverviewCard extends StatelessWidget {
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(color: colors.outlineVariant),
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
+                          side: BorderSide(
+                            color: colors.outlineVariant,
+                            width: tokens.borderWidth,
+                          ),
                         ),
                       ),
                       icon: const Icon(LucideIcons.chevronRight, size: 16),
@@ -907,7 +917,9 @@ class _WalletOverviewCard extends StatelessWidget {
                               if (month.income > 0)
                                 Expanded(
                                   flex: month.income,
-                                  child: ColoredBox(color: colors.primary),
+                                  child: ColoredBox(
+                                    color: tokens.positiveColor,
+                                  ),
                                 ),
                               if (month.income > 0 &&
                                   (month.expenses > 0 || month.savings > 0))
@@ -940,7 +952,7 @@ class _WalletOverviewCard extends StatelessWidget {
                             [month.income, month.expenses, month.savings][i],
                           ),
                           dotColor: [
-                            colors.primary,
+                            tokens.positiveColor,
                             colors.error,
                             savedColor,
                           ][i],
@@ -969,62 +981,65 @@ class _TotalMetric extends StatelessWidget {
     this.dotColor,
   });
   @override
-  Widget build(BuildContext c) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .06),
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.white.withValues(alpha: .10)),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (dotColor != null) ...[
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
+  Widget build(BuildContext c) {
+    final tokens = Design.styleOf(c);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: tokens.heroForeground.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(color: tokens.heroBorder, width: tokens.borderWidth),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dotColor != null) ...[
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tokens.heroMuted,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const SizedBox(width: 5),
             ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: .60),
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w600,
-                ),
+          ),
+          const SizedBox(height: 5),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: tokens.heroForeground,
+                fontFamily: numeric ? 'Geist' : 'Geist Mono',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [ui.FontFeature.tabularFigures()],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: TextStyle(
-              color: const Color(0xFFF8FAFC),
-              fontFamily: numeric ? 'Geist' : 'Geist Mono',
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [ui.FontFeature.tabularFigures()],
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _MonthMetric extends StatelessWidget {
@@ -1034,12 +1049,16 @@ class _MonthMetric extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     return Container(
       padding: const EdgeInsets.fromLTRB(9, 9, 9, 10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1108,6 +1127,7 @@ class _WalletScopeSheet extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     Widget optionCard({
       required bool active,
       required Widget leading,
@@ -1120,11 +1140,12 @@ class _WalletScopeSheet extends StatelessWidget {
       child: Material(
         color: active ? colors.primaryContainer : colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
           side: BorderSide(
             color: active
                 ? colors.primary.withValues(alpha: .65)
                 : colors.outlineVariant,
+            width: tokens.borderWidth,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -1220,11 +1241,12 @@ class _WalletScopeSheet extends StatelessWidget {
                 color: selected == null
                     ? colors.primary.withValues(alpha: .16)
                     : colors.surfaceContainer,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
                 border: Border.all(
                   color: selected == null
                       ? colors.primary.withValues(alpha: .35)
                       : colors.outlineVariant,
+                  width: tokens.borderWidth,
                 ),
               ),
               child: Icon(
@@ -1272,6 +1294,8 @@ class _WalletToolbar extends StatelessWidget {
   Widget build(BuildContext c) {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(c);
+    final innerRadius = math.max(0.0, tokens.controlRadius - 3);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1294,8 +1318,11 @@ class _WalletToolbar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                border: Border.all(
+                  color: colors.outlineVariant,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: Text(
                 '$count',
@@ -1313,8 +1340,11 @@ class _WalletToolbar extends StatelessWidget {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                border: Border.all(
+                  color: colors.outlineVariant,
+                  width: tokens.borderWidth,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1327,7 +1357,7 @@ class _WalletToolbar extends StatelessWidget {
                         selected: option == view,
                         label: '${option.label} wallet view',
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(innerRadius),
                           onTap: () => onView(option),
                           child: Container(
                             width: 32,
@@ -1336,12 +1366,13 @@ class _WalletToolbar extends StatelessWidget {
                               color: option == view
                                   ? colors.primaryContainer
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(innerRadius),
                               border: option == view
                                   ? Border.all(
                                       color: colors.primary.withValues(
                                         alpha: .35,
                                       ),
+                                      width: tokens.borderWidth,
                                     )
                                   : null,
                             ),
@@ -1370,9 +1401,10 @@ class _WalletToolbar extends StatelessWidget {
                 backgroundColor: colors.primaryContainer,
                 foregroundColor: colors.onPrimaryContainer,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                   side: BorderSide(
                     color: colors.primary.withValues(alpha: .38),
+                    width: tokens.borderWidth,
                   ),
                 ),
               ),
@@ -1414,6 +1446,7 @@ class _WalletRows extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     return Surface(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: ReorderableListView.builder(
@@ -1439,7 +1472,7 @@ class _WalletRows extends StatelessWidget {
                     vertical: 4,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
                   ),
                   leading: _WalletMark(account: account, size: 40),
                   title: Row(
@@ -1465,9 +1498,12 @@ class _WalletRows extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: colors.primaryContainer,
-                            borderRadius: BorderRadius.circular(6),
+                            borderRadius: BorderRadius.circular(
+                              tokens.tileRadius,
+                            ),
                             border: Border.all(
                               color: colors.primary.withValues(alpha: .35),
+                              width: tokens.borderWidth,
                             ),
                           ),
                           child: Text(
@@ -1564,6 +1600,7 @@ class _WalletGrid extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     return LayoutBuilder(
       builder: (c, constraints) {
         final columns = constraints.maxWidth >= 560 ? 3 : 2;
@@ -1594,11 +1631,12 @@ class _WalletGrid extends StatelessWidget {
                   return DecoratedBox(
                     position: DecorationPosition.foreground,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(tokens.cardRadius),
                       border: Border.all(
                         color: colors.outlineVariant.withValues(
                           alpha: dark ? .85 : .75,
                         ),
+                        width: tokens.borderWidth,
                       ),
                     ),
                     child: card,
@@ -2280,7 +2318,8 @@ class _DeckCardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    final radius = BorderRadius.circular(18);
+    final tokens = Design.styleOf(c);
+    final radius = BorderRadius.circular(tokens.cardRadius);
     Widget result = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -2305,7 +2344,7 @@ class _DeckCardShell extends StatelessWidget {
               ? null
               : Border.all(
                   color: Colors.white.withValues(alpha: dark ? .12 : .24),
-                  width: .8,
+                  width: tokens.borderWidth,
                 ),
           color: scrim > 0.005 ? Colors.black.withValues(alpha: scrim) : null,
         ),
@@ -2616,6 +2655,7 @@ class _WalletDetail extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final savedTotal = entries
         .where((entry) => entry.kind == 'savings')
         .fold(0, (sum, entry) => sum + entry.amount);
@@ -2657,7 +2697,9 @@ class _WalletDetail extends StatelessWidget {
                   value: masked
                       ? walletMaskedAmount(currency)
                       : money(savedTotal, currency),
-                  valueColor: !masked && savedTotal > 0 ? colors.primary : null,
+                  valueColor: !masked && savedTotal > 0
+                      ? tokens.savingsColor
+                      : null,
                 ),
               ),
               const SizedBox(width: 8),
@@ -2739,8 +2781,11 @@ class _WalletDetail extends StatelessWidget {
             Container(
               decoration: BoxDecoration(
                 color: colors.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                border: Border.all(
+                  color: colors.outlineVariant,
+                  width: tokens.borderWidth,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: Column(
@@ -2757,12 +2802,18 @@ class _WalletDetail extends StatelessWidget {
                             entry.kind == 'transfer_in' ||
                             entry.kind == 'transfer_out';
                         final badgeColor = isTransfer
-                            ? (isIn ? colors.primary : colors.onSurfaceVariant)
-                            : (isIn || isSavings)
-                            ? colors.primary
+                            ? (isIn
+                                  ? tokens.positiveColor
+                                  : colors.onSurfaceVariant)
+                            : isSavings
+                            ? tokens.savingsColor
+                            : isIn
+                            ? tokens.positiveColor
                             : colors.error;
-                        final amountColor = (isIn || isSavings)
-                            ? colors.primary
+                        final amountColor = isSavings
+                            ? tokens.savingsColor
+                            : isIn
+                            ? tokens.positiveColor
                             : colors.error;
                         final title = isTransfer
                             ? (entry.note.isEmpty
@@ -2794,11 +2845,14 @@ class _WalletDetail extends StatelessWidget {
                                     color: badgeColor.withValues(
                                       alpha: dark ? .14 : .10,
                                     ),
-                                    borderRadius: BorderRadius.circular(9),
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.controlRadius,
+                                    ),
                                     border: Border.all(
                                       color: badgeColor.withValues(
                                         alpha: dark ? .28 : .22,
                                       ),
+                                      width: tokens.borderWidth,
                                     ),
                                   ),
                                   child: Icon(
@@ -2899,6 +2953,7 @@ class _DetailActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final enabled = onTap != null;
     final fg = active ? colors.onPrimaryContainer : colors.onSurface;
     return Opacity(
@@ -2906,11 +2961,12 @@ class _DetailActionTile extends StatelessWidget {
       child: Material(
         color: active ? colors.primaryContainer : colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
           side: BorderSide(
             color: active
                 ? colors.primary.withValues(alpha: .55)
                 : colors.outlineVariant,
+            width: tokens.borderWidth,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -2960,12 +3016,16 @@ class _DetailStat extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3021,6 +3081,7 @@ class _WalletMenu extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     Widget badge(IconData icon, {bool accent = false, bool danger = false}) =>
         Container(
           width: 34,
@@ -3031,13 +3092,14 @@ class _WalletMenu extends StatelessWidget {
                 : accent
                 ? colors.primaryContainer
                 : colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
             border: Border.all(
               color: danger
                   ? colors.error.withValues(alpha: .28)
                   : accent
                   ? colors.primary.withValues(alpha: .38)
                   : colors.outlineVariant,
+              width: tokens.borderWidth,
             ),
           ),
           child: Icon(
@@ -3415,19 +3477,20 @@ class _SkinTile extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     return Semantics(
       button: true,
       selected: selected,
       label: '${skin.label} card design',
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         onTap: onTap,
         child: AnimatedContainer(
           duration: Motion.duration(c, 150),
           width: 88,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
             border: Border.all(
               color: selected ? colors.primary : Colors.transparent,
               width: 1.8,
@@ -3436,7 +3499,9 @@ class _SkinTile extends StatelessWidget {
           child: Column(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(
+                  math.max(0, tokens.controlRadius - 3),
+                ),
                 child: Container(
                   height: 44,
                   decoration: BoxDecoration(
@@ -4078,6 +4143,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
     required String currency,
   }) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final label = role == 'from'
         ? 'SELECT SOURCE WALLET'
         : 'SELECT DESTINATION';
@@ -4087,8 +4153,11 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4135,11 +4204,12 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
               return Material(
                 color: isSelected ? colors.primaryContainer : colors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                   side: BorderSide(
                     color: isSelected
                         ? colors.primary.withValues(alpha: .65)
                         : colors.outlineVariant,
+                    width: tokens.borderWidth,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -4234,6 +4304,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final dur = Motion.duration(c, 200);
 
     return PanelContent(
@@ -4244,8 +4315,11 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
           height: 38,
           decoration: BoxDecoration(
             color: colors.primaryContainer,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: colors.primary.withValues(alpha: .35)),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
+            border: Border.all(
+              color: colors.primary.withValues(alpha: .35),
+              width: tokens.borderWidth,
+            ),
           ),
           child: Icon(
             LucideIcons.arrowLeftRight,
@@ -4412,8 +4486,11 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
               Material(
                 color: colors.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(tokens.cardRadius),
+                  side: BorderSide(
+                    color: colors.outlineVariant,
+                    width: tokens.borderWidth,
+                  ),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ListTile(
@@ -4490,28 +4567,31 @@ class _TransferWalletTile extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final nextBalance = baseBalance + delta;
     final overdraft = role == 'FROM' && delta != 0 && nextBalance < 0;
     final positive = role == 'TO' && delta > 0;
     final previewColor = overdraft
         ? colors.error
         : positive
-        ? colors.primary
+        ? tokens.positiveColor
         : colors.onSurface;
     final roleDot = delta == 0
         ? colors.onSurfaceVariant.withValues(alpha: .5)
         : role == 'TO'
-        ? colors.primary
+        ? tokens.positiveColor
         : colors.error;
     return Material(
       color: expanded
           ? colors.primaryContainer.withValues(alpha: dark ? .45 : .65)
           : colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
         side: BorderSide(
           color: expanded ? colors.primary : colors.outlineVariant,
-          width: expanded ? 1.5 : 1,
+          width: expanded
+              ? math.max(1.5, tokens.borderWidth + 0.5)
+              : tokens.borderWidth,
         ),
       ),
       clipBehavior: Clip.antiAlias,

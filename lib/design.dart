@@ -23,6 +23,329 @@ abstract final class Motion {
       : Duration(milliseconds: ms);
 }
 
+enum UiStyle {
+  obsidian('obsidian', 'Obsidian', 'Precision dark & emerald'),
+  cupertino('cupertino', 'Cupertino', 'Layered glass & system blue'),
+  atelier('atelier', 'Atelier', 'Warm paper & terracotta');
+
+  final String id;
+  final String label;
+  final String tagline;
+  const UiStyle(this.id, this.label, this.tagline);
+
+  static UiStyle parse(String? raw) => switch (raw?.trim().toLowerCase()) {
+    'cupertino' => UiStyle.cupertino,
+    'atelier' => UiStyle.atelier,
+    _ => UiStyle.obsidian,
+  };
+}
+
+@immutable
+class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
+  final UiStyle style;
+  final double cardRadius;
+  final double controlRadius;
+  final double buttonRadius;
+  final double sheetRadius;
+  final double navRadius;
+  final double tileRadius;
+  final double borderWidth;
+  final double glassBlur;
+  final double glassThickness;
+  final double glassLightAlpha;
+  final double glassDarkAlpha;
+  final bool flatSurfaces;
+  final List<BoxShadow>? cardShadows;
+  final Color heroStart;
+  final Color heroEnd;
+  final Color heroForeground;
+  final Color heroMuted;
+  final Color heroBorder;
+  final Color heroAccent;
+  final Color positiveColor;
+  final Color savingsColor;
+  final List<Color> chartPalette;
+  final double titleTracking;
+  final bool pillNavIndicator;
+
+  const AppStyleTokens({
+    required this.style,
+    required this.cardRadius,
+    required this.controlRadius,
+    required this.buttonRadius,
+    required this.sheetRadius,
+    required this.navRadius,
+    required this.tileRadius,
+    required this.borderWidth,
+    required this.glassBlur,
+    required this.glassThickness,
+    required this.glassLightAlpha,
+    required this.glassDarkAlpha,
+    required this.flatSurfaces,
+    required this.cardShadows,
+    required this.heroStart,
+    required this.heroEnd,
+    required this.heroForeground,
+    required this.heroMuted,
+    required this.heroBorder,
+    required this.heroAccent,
+    required this.positiveColor,
+    required this.savingsColor,
+    required this.chartPalette,
+    required this.titleTracking,
+    required this.pillNavIndicator,
+  });
+
+  static AppStyleTokens forStyle(
+    UiStyle style, {
+    required bool dark,
+  }) => switch (style) {
+    UiStyle.obsidian => AppStyleTokens(
+      style: UiStyle.obsidian,
+      cardRadius: 18,
+      controlRadius: 12,
+      buttonRadius: 14,
+      sheetRadius: 24,
+      navRadius: 28,
+      tileRadius: 8,
+      borderWidth: 1.0,
+      glassBlur: 18,
+      glassThickness: 18,
+      glassLightAlpha: 0.82,
+      glassDarkAlpha: 0.78,
+      flatSurfaces: false,
+      cardShadows: dark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .04),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+      heroStart: dark ? const Color(0xff13171e) : const Color(0xff0b0d10),
+      heroEnd: dark ? const Color(0xff0d0f12) : const Color(0xff161b23),
+      heroForeground: const Color(0xfff8fafc),
+      heroMuted: Colors.white.withValues(alpha: .72),
+      heroBorder: dark
+          ? const Color(0xff232832)
+          : Colors.white.withValues(alpha: .08),
+      heroAccent: const Color(0xff10b981),
+      positiveColor: dark ? const Color(0xff10b981) : const Color(0xff059669),
+      savingsColor: dark ? const Color(0xff60a5fa) : const Color(0xff2563eb),
+      chartPalette: const [
+        Color(0xff10b981),
+        Color(0xff3b82f6),
+        Color(0xfff59e0b),
+        Color(0xff8b5cf6),
+        Color(0xfff43f5e),
+        Color(0xff64748b),
+      ],
+      titleTracking: 0.4,
+      pillNavIndicator: false,
+    ),
+    UiStyle.cupertino => AppStyleTokens(
+      style: UiStyle.cupertino,
+      cardRadius: 22,
+      controlRadius: 14,
+      buttonRadius: 16,
+      sheetRadius: 28,
+      navRadius: 30,
+      tileRadius: 12,
+      borderWidth: 0.65,
+      glassBlur: 24,
+      glassThickness: 22,
+      glassLightAlpha: 0.72,
+      glassDarkAlpha: 0.66,
+      flatSurfaces: false,
+      cardShadows: dark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .06),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .03),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+      heroStart: dark ? const Color(0xff1c1c1e) : const Color(0xff182235),
+      heroEnd: dark ? const Color(0xff141923) : const Color(0xff0f172a),
+      heroForeground: const Color(0xfff5f5f7),
+      heroMuted: Colors.white.withValues(alpha: .72),
+      heroBorder: Colors.white.withValues(alpha: .12),
+      heroAccent: const Color(0xff30d158),
+      positiveColor: dark ? const Color(0xff30d158) : const Color(0xff248a3d),
+      savingsColor: dark ? const Color(0xff5e5ce6) : const Color(0xff5856d6),
+      chartPalette: dark
+          ? const [
+              Color(0xff0a84ff),
+              Color(0xff30d158),
+              Color(0xffff9f0a),
+              Color(0xffbf5af2),
+              Color(0xffff453a),
+              Color(0xff64d2ff),
+            ]
+          : const [
+              Color(0xff007aff),
+              Color(0xff34c759),
+              Color(0xffff9500),
+              Color(0xffaf52de),
+              Color(0xffff3b30),
+              Color(0xff5ac8fa),
+            ],
+      titleTracking: -0.4,
+      pillNavIndicator: true,
+    ),
+    UiStyle.atelier => AppStyleTokens(
+      style: UiStyle.atelier,
+      cardRadius: 12,
+      controlRadius: 8,
+      buttonRadius: 10,
+      sheetRadius: 16,
+      navRadius: 16,
+      tileRadius: 4,
+      borderWidth: 1.0,
+      glassBlur: 12,
+      glassThickness: 10,
+      glassLightAlpha: 0.92,
+      glassDarkAlpha: 0.90,
+      flatSurfaces: true,
+      cardShadows: null,
+      heroStart: dark ? const Color(0xff211d19) : const Color(0xff1e1a17),
+      heroEnd: dark ? const Color(0xff171411) : const Color(0xff2b2520),
+      heroForeground: const Color(0xfff7f3ec),
+      heroMuted: const Color(0xfff7f3ec).withValues(alpha: .72),
+      heroBorder: const Color(0xff332e29),
+      heroAccent: const Color(0xffe67e51),
+      positiveColor: dark ? const Color(0xff52b788) : const Color(0xff2b6a4a),
+      savingsColor: dark ? const Color(0xff7ea8be) : const Color(0xff35637a),
+      chartPalette: dark
+          ? const [
+              Color(0xffe67e51),
+              Color(0xff52b788),
+              Color(0xffd9a05b),
+              Color(0xff7ea8be),
+              Color(0xffc96a6b),
+              Color(0xff8c8275),
+            ]
+          : const [
+              Color(0xffb84a27),
+              Color(0xff2b6a4a),
+              Color(0xffb7791f),
+              Color(0xff35637a),
+              Color(0xff9b2c2c),
+              Color(0xff6b6359),
+            ],
+      titleTracking: 1.4,
+      pillNavIndicator: false,
+    ),
+  };
+
+  static double _lerpDouble(double a, double b, double t) => a + (b - a) * t;
+
+  @override
+  AppStyleTokens copyWith({
+    UiStyle? style,
+    double? cardRadius,
+    double? controlRadius,
+    double? buttonRadius,
+    double? sheetRadius,
+    double? navRadius,
+    double? tileRadius,
+    double? borderWidth,
+    double? glassBlur,
+    double? glassThickness,
+    double? glassLightAlpha,
+    double? glassDarkAlpha,
+    bool? flatSurfaces,
+    List<BoxShadow>? cardShadows,
+    bool clearCardShadows = false,
+    Color? heroStart,
+    Color? heroEnd,
+    Color? heroForeground,
+    Color? heroMuted,
+    Color? heroBorder,
+    Color? heroAccent,
+    Color? positiveColor,
+    Color? savingsColor,
+    List<Color>? chartPalette,
+    double? titleTracking,
+    bool? pillNavIndicator,
+  }) => AppStyleTokens(
+    style: style ?? this.style,
+    cardRadius: cardRadius ?? this.cardRadius,
+    controlRadius: controlRadius ?? this.controlRadius,
+    buttonRadius: buttonRadius ?? this.buttonRadius,
+    sheetRadius: sheetRadius ?? this.sheetRadius,
+    navRadius: navRadius ?? this.navRadius,
+    tileRadius: tileRadius ?? this.tileRadius,
+    borderWidth: borderWidth ?? this.borderWidth,
+    glassBlur: glassBlur ?? this.glassBlur,
+    glassThickness: glassThickness ?? this.glassThickness,
+    glassLightAlpha: glassLightAlpha ?? this.glassLightAlpha,
+    glassDarkAlpha: glassDarkAlpha ?? this.glassDarkAlpha,
+    flatSurfaces: flatSurfaces ?? this.flatSurfaces,
+    cardShadows: clearCardShadows ? null : (cardShadows ?? this.cardShadows),
+    heroStart: heroStart ?? this.heroStart,
+    heroEnd: heroEnd ?? this.heroEnd,
+    heroForeground: heroForeground ?? this.heroForeground,
+    heroMuted: heroMuted ?? this.heroMuted,
+    heroBorder: heroBorder ?? this.heroBorder,
+    heroAccent: heroAccent ?? this.heroAccent,
+    positiveColor: positiveColor ?? this.positiveColor,
+    savingsColor: savingsColor ?? this.savingsColor,
+    chartPalette: chartPalette ?? this.chartPalette,
+    titleTracking: titleTracking ?? this.titleTracking,
+    pillNavIndicator: pillNavIndicator ?? this.pillNavIndicator,
+  );
+
+  @override
+  AppStyleTokens lerp(ThemeExtension<AppStyleTokens>? other, double t) {
+    if (other is! AppStyleTokens) return this;
+    final palette = chartPalette.length == other.chartPalette.length
+        ? [
+            for (var i = 0; i < chartPalette.length; i++)
+              Color.lerp(chartPalette[i], other.chartPalette[i], t) ??
+                  chartPalette[i],
+          ]
+        : (t < 0.5 ? chartPalette : other.chartPalette);
+    return AppStyleTokens(
+      style: t < 0.5 ? style : other.style,
+      cardRadius: _lerpDouble(cardRadius, other.cardRadius, t),
+      controlRadius: _lerpDouble(controlRadius, other.controlRadius, t),
+      buttonRadius: _lerpDouble(buttonRadius, other.buttonRadius, t),
+      sheetRadius: _lerpDouble(sheetRadius, other.sheetRadius, t),
+      navRadius: _lerpDouble(navRadius, other.navRadius, t),
+      tileRadius: _lerpDouble(tileRadius, other.tileRadius, t),
+      borderWidth: _lerpDouble(borderWidth, other.borderWidth, t),
+      glassBlur: _lerpDouble(glassBlur, other.glassBlur, t),
+      glassThickness: _lerpDouble(glassThickness, other.glassThickness, t),
+      glassLightAlpha: _lerpDouble(glassLightAlpha, other.glassLightAlpha, t),
+      glassDarkAlpha: _lerpDouble(glassDarkAlpha, other.glassDarkAlpha, t),
+      flatSurfaces: t < 0.5 ? flatSurfaces : other.flatSurfaces,
+      cardShadows: BoxShadow.lerpList(cardShadows, other.cardShadows, t),
+      heroStart: Color.lerp(heroStart, other.heroStart, t) ?? heroStart,
+      heroEnd: Color.lerp(heroEnd, other.heroEnd, t) ?? heroEnd,
+      heroForeground:
+          Color.lerp(heroForeground, other.heroForeground, t) ?? heroForeground,
+      heroMuted: Color.lerp(heroMuted, other.heroMuted, t) ?? heroMuted,
+      heroBorder: Color.lerp(heroBorder, other.heroBorder, t) ?? heroBorder,
+      heroAccent: Color.lerp(heroAccent, other.heroAccent, t) ?? heroAccent,
+      positiveColor:
+          Color.lerp(positiveColor, other.positiveColor, t) ?? positiveColor,
+      savingsColor:
+          Color.lerp(savingsColor, other.savingsColor, t) ?? savingsColor,
+      chartPalette: palette,
+      titleTracking: _lerpDouble(titleTracking, other.titleTracking, t),
+      pillNavIndicator: t < 0.5 ? pillNavIndicator : other.pillNavIndicator,
+    );
+  }
+}
+
 abstract final class Design {
   static const radius = 18.0;
   static const space = 24.0;
@@ -34,53 +357,207 @@ abstract final class Design {
     Color(0xfff43f5e),
     Color(0xff64748b),
   ];
-  static ThemeData theme(bool dark) {
-    final foreground = dark ? const Color(0xfff8fafc) : const Color(0xff0b0d10);
-    final surface = dark ? const Color(0xff0d0f12) : const Color(0xffffffff);
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: dark ? const Color(0xff10b981) : const Color(0xff059669),
-          brightness: dark ? Brightness.dark : Brightness.light,
-        ).copyWith(
-          primary: dark ? const Color(0xff10b981) : const Color(0xff059669),
-          onPrimary: dark ? const Color(0xff04150e) : const Color(0xffffffff),
-          primaryContainer: dark
-              ? const Color(0xff0b291e)
-              : const Color(0xffecfdf5),
-          onPrimaryContainer: dark
-              ? const Color(0xff6ee7b7)
-              : const Color(0xff065f46),
-          surface: surface,
-          onSurface: foreground,
-          onSurfaceVariant: dark
-              ? const Color(0xff8e97a4)
-              : const Color(0xff5c6573),
-          surfaceContainerLow: dark
-              ? const Color(0xff14171c)
-              : const Color(0xfff2f4f7),
-          surfaceContainer: dark
-              ? const Color(0xff1a1e25)
-              : const Color(0xffeaedf2),
-          surfaceContainerHigh: dark
-              ? const Color(0xff222730)
-              : const Color(0xffe2e6ed),
-          surfaceContainerHighest: dark
-              ? const Color(0xff2a303b)
-              : const Color(0xffd8dee7),
-          outline: dark ? const Color(0xff525a69) : const Color(0xff717a88),
-          outlineVariant: dark
-              ? const Color(0xff232832)
-              : const Color(0xffe2e6ed),
-          error: dark ? const Color(0xfff87171) : const Color(0xffdc2626),
-          onError: dark ? const Color(0xff2b0707) : const Color(0xffffffff),
+
+  static AppStyleTokens styleOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<AppStyleTokens>() ??
+        AppStyleTokens.forStyle(
+          UiStyle.obsidian,
+          dark: theme.brightness == Brightness.dark,
         );
+  }
+
+  static List<Color> chartOf(BuildContext context) =>
+      styleOf(context).chartPalette;
+
+  static ({Color canvas, ColorScheme scheme}) _paletteFor(
+    UiStyle style,
+    bool dark,
+  ) {
+    switch (style) {
+      case UiStyle.obsidian:
+        final foreground = dark
+            ? const Color(0xfff8fafc)
+            : const Color(0xff0b0d10);
+        final surface = dark
+            ? const Color(0xff0d0f12)
+            : const Color(0xffffffff);
+        final canvas = dark ? const Color(0xff000000) : const Color(0xfff6f7f9);
+        final primary = dark
+            ? const Color(0xff10b981)
+            : const Color(0xff059669);
+        return (
+          canvas: canvas,
+          scheme:
+              ColorScheme.fromSeed(
+                seedColor: primary,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              ).copyWith(
+                primary: primary,
+                onPrimary: dark
+                    ? const Color(0xff04150e)
+                    : const Color(0xffffffff),
+                primaryContainer: dark
+                    ? const Color(0xff0b291e)
+                    : const Color(0xffecfdf5),
+                onPrimaryContainer: dark
+                    ? const Color(0xff6ee7b7)
+                    : const Color(0xff065f46),
+                surface: surface,
+                onSurface: foreground,
+                onSurfaceVariant: dark
+                    ? const Color(0xff8e97a4)
+                    : const Color(0xff5c6573),
+                surfaceContainerLow: dark
+                    ? const Color(0xff14171c)
+                    : const Color(0xfff2f4f7),
+                surfaceContainer: dark
+                    ? const Color(0xff1a1e25)
+                    : const Color(0xffeaedf2),
+                surfaceContainerHigh: dark
+                    ? const Color(0xff222730)
+                    : const Color(0xffe2e6ed),
+                surfaceContainerHighest: dark
+                    ? const Color(0xff2a303b)
+                    : const Color(0xffd8dee7),
+                outline: dark
+                    ? const Color(0xff525a69)
+                    : const Color(0xff717a88),
+                outlineVariant: dark
+                    ? const Color(0xff232832)
+                    : const Color(0xffe2e6ed),
+                error: dark ? const Color(0xfff87171) : const Color(0xffdc2626),
+                onError: dark
+                    ? const Color(0xff2b0707)
+                    : const Color(0xffffffff),
+              ),
+        );
+      case UiStyle.cupertino:
+        final foreground = dark
+            ? const Color(0xfff5f5f7)
+            : const Color(0xff000000);
+        final surface = dark
+            ? const Color(0xff1c1c1e)
+            : const Color(0xffffffff);
+        final canvas = dark ? const Color(0xff000000) : const Color(0xfff2f2f7);
+        final primary = dark
+            ? const Color(0xff0a84ff)
+            : const Color(0xff007aff);
+        return (
+          canvas: canvas,
+          scheme:
+              ColorScheme.fromSeed(
+                seedColor: primary,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              ).copyWith(
+                primary: primary,
+                onPrimary: const Color(0xffffffff),
+                primaryContainer: dark
+                    ? const Color(0xff0b2545)
+                    : const Color(0xffe5f1ff),
+                onPrimaryContainer: dark
+                    ? const Color(0xff64b5ff)
+                    : const Color(0xff004c99),
+                surface: surface,
+                onSurface: foreground,
+                onSurfaceVariant: dark
+                    ? const Color(0xff98989d)
+                    : const Color(0xff6c6c70),
+                surfaceContainerLow: dark
+                    ? const Color(0xff2c2c2e)
+                    : const Color(0xffe5e5ea),
+                surfaceContainer: dark
+                    ? const Color(0xff3a3a3c)
+                    : const Color(0xffdcdce1),
+                surfaceContainerHigh: dark
+                    ? const Color(0xff48484a)
+                    : const Color(0xffd1d1d6),
+                surfaceContainerHighest: dark
+                    ? const Color(0xff636366)
+                    : const Color(0xffc7c7cc),
+                outline: dark
+                    ? const Color(0xff636366)
+                    : const Color(0xff8e8e93),
+                outlineVariant: dark
+                    ? const Color(0xff38383a)
+                    : const Color(0xffd1d1d6),
+                error: dark ? const Color(0xffff453a) : const Color(0xffff3b30),
+                onError: const Color(0xffffffff),
+              ),
+        );
+      case UiStyle.atelier:
+        final foreground = dark
+            ? const Color(0xfff5f1ea)
+            : const Color(0xff1f1b16);
+        final surface = dark
+            ? const Color(0xff1b1917)
+            : const Color(0xfffffdf9);
+        final canvas = dark ? const Color(0xff11100e) : const Color(0xfff6f3ec);
+        final primary = dark
+            ? const Color(0xffe67e51)
+            : const Color(0xffb84a27);
+        return (
+          canvas: canvas,
+          scheme:
+              ColorScheme.fromSeed(
+                seedColor: primary,
+                brightness: dark ? Brightness.dark : Brightness.light,
+              ).copyWith(
+                primary: primary,
+                onPrimary: dark
+                    ? const Color(0xff1e0f08)
+                    : const Color(0xffffffff),
+                primaryContainer: dark
+                    ? const Color(0xff331e15)
+                    : const Color(0xfffbeae3),
+                onPrimaryContainer: dark
+                    ? const Color(0xfff8b696)
+                    : const Color(0xff7a2e16),
+                surface: surface,
+                onSurface: foreground,
+                onSurfaceVariant: dark
+                    ? const Color(0xffa89f92)
+                    : const Color(0xff665e52),
+                surfaceContainerLow: dark
+                    ? const Color(0xff24211e)
+                    : const Color(0xffefeae0),
+                surfaceContainer: dark
+                    ? const Color(0xff2c2824)
+                    : const Color(0xffe7e0d3),
+                surfaceContainerHigh: dark
+                    ? const Color(0xff332e29)
+                    : const Color(0xffdfd8ca),
+                surfaceContainerHighest: dark
+                    ? const Color(0xff3f3933)
+                    : const Color(0xffd4cbba),
+                outline: dark
+                    ? const Color(0xff6e655b)
+                    : const Color(0xff7e7568),
+                outlineVariant: dark
+                    ? const Color(0xff332e29)
+                    : const Color(0xffdfd8ca),
+                error: dark ? const Color(0xffe05a5a) : const Color(0xffc53030),
+                onError: dark
+                    ? const Color(0xff280909)
+                    : const Color(0xffffffff),
+              ),
+        );
+    }
+  }
+
+  static ThemeData theme(bool dark, {UiStyle style = UiStyle.obsidian}) {
+    final tokens = AppStyleTokens.forStyle(style, dark: dark);
+    final palette = _paletteFor(style, dark);
+    final scheme = palette.scheme;
+    final surface = scheme.surface;
+    final foreground = scheme.onSurface;
+    final chipRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0).toDouble();
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      extensions: [tokens],
       fontFamily: 'Geist',
-      scaffoldBackgroundColor: dark
-          ? const Color(0xff000000)
-          : const Color(0xfff6f7f9),
+      scaffoldBackgroundColor: palette.canvas,
       textTheme: TextTheme(
         displayLarge: TextStyle(
           fontSize: 56,
@@ -200,23 +677,32 @@ abstract final class Design {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant,
+            width: tokens.borderWidth,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant,
+            width: tokens.borderWidth,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.error),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          borderSide: BorderSide(
+            color: scheme.error,
+            width: tokens.borderWidth,
+          ),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
       ),
@@ -225,7 +711,7 @@ abstract final class Design {
           minimumSize: const Size(48, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(tokens.buttonRadius),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Geist',
@@ -238,9 +724,12 @@ abstract final class Design {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          side: BorderSide(color: scheme.outlineVariant),
+          side: BorderSide(
+            color: scheme.outlineVariant,
+            width: tokens.borderWidth,
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(tokens.buttonRadius),
           ),
         ),
       ),
@@ -248,8 +737,13 @@ abstract final class Design {
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.primaryContainer,
         checkmarkColor: scheme.onPrimaryContainer,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .7)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(chipRadius),
+        ),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: .7),
+          width: tokens.borderWidth,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
       dialogTheme: DialogThemeData(
@@ -272,8 +766,11 @@ abstract final class Design {
           color: scheme.onSurfaceVariant,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(tokens.cardRadius + 2),
+          side: BorderSide(
+            color: scheme.outlineVariant,
+            width: tokens.borderWidth,
+          ),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -281,13 +778,15 @@ abstract final class Design {
         surfaceTintColor: Colors.transparent,
         dragHandleColor: scheme.onSurface.withValues(alpha: .22),
         dragHandleSize: const Size(36, 4),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens.sheetRadius),
+          ),
         ),
       ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant,
-        thickness: 1,
+        thickness: tokens.borderWidth,
         space: 24,
       ),
     );
@@ -1009,7 +1508,10 @@ class _PillNavigationState extends State<PillNavigation>
   Widget _buildPlusOrb(BuildContext c, {required bool active}) {
     final scheme = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final disableAnimations = MediaQuery.disableAnimationsOf(c);
+    final isAtelier = tokens.style == UiStyle.atelier;
+    final isCupertino = tokens.style == UiStyle.cupertino;
     return AnimatedBuilder(
       animation: _radialController,
       builder: (context, _) {
@@ -1020,31 +1522,52 @@ class _PillNavigationState extends State<PillNavigation>
           height: 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(
-                  alpha: dark ? (.16 + .10 * progress) : (.72 + .16 * progress),
-                ),
-                scheme.onSurface.withValues(
-                  alpha: dark ? (.08 + .08 * progress) : (.05 + .06 * progress),
-                ),
-              ],
-            ),
+            gradient: isAtelier
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      scheme.primaryContainer.withValues(
+                        alpha: .85 + .15 * progress,
+                      ),
+                      scheme.surfaceContainerLow,
+                    ],
+                  )
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(
+                        alpha: dark
+                            ? ((isCupertino ? .20 : .16) + .10 * progress)
+                            : ((isCupertino ? .82 : .72) + .14 * progress),
+                      ),
+                      scheme.onSurface.withValues(
+                        alpha: dark
+                            ? (.08 + .08 * progress)
+                            : (.05 + .06 * progress),
+                      ),
+                    ],
+                  ),
             border: Border.all(
-              color: Colors.white.withValues(
-                alpha: dark ? (.22 + .12 * progress) : (.78 + .14 * progress),
-              ),
-              width: 0.9,
+              color: isAtelier
+                  ? scheme.outlineVariant
+                  : Colors.white.withValues(
+                      alpha: dark
+                          ? ((isCupertino ? .28 : .22) + .12 * progress)
+                          : ((isCupertino ? .86 : .78) + .12 * progress),
+                    ),
+              width: isAtelier ? tokens.borderWidth : 0.9,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: dark ? .26 : .10),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            boxShadow: isAtelier
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? .26 : .10),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
           ),
           child: Center(
             child: Transform.rotate(
@@ -1052,7 +1575,9 @@ class _PillNavigationState extends State<PillNavigation>
               child: Icon(
                 LucideIcons.plus,
                 size: 17,
-                color: active
+                color: isAtelier
+                    ? scheme.primary
+                    : active
                     ? scheme.onSurface
                     : scheme.onSurface.withValues(alpha: .92),
               ),
@@ -1070,6 +1595,7 @@ class _PillNavigationState extends State<PillNavigation>
     final disableAnimations = media.disableAnimations;
     final scheme = Theme.of(overlayContext).colorScheme;
     final dark = Theme.of(overlayContext).brightness == Brightness.dark;
+    final tokens = Design.styleOf(overlayContext);
     final origin = _resolvePlusCenter(overlayContext);
     const orbSize = 48.0;
     final targets = List<Offset>.generate(
@@ -1207,22 +1733,30 @@ class _PillNavigationState extends State<PillNavigation>
                     ),
                     decoration: BoxDecoration(
                       color: scheme.surface.withValues(alpha: dark ? .94 : .97),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: scheme.outlineVariant.withValues(
-                          alpha: dark ? .45 : .65,
-                        ),
-                        width: 0.9,
+                      borderRadius: BorderRadius.circular(
+                        tokens.style == UiStyle.atelier
+                            ? tokens.controlRadius
+                            : 999,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: dark ? .40 : .14,
-                          ),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: dark && tokens.style == UiStyle.cupertino
+                            ? Colors.white.withValues(alpha: .14)
+                            : scheme.outlineVariant.withValues(
+                                alpha: dark ? .45 : .65,
+                              ),
+                        width: tokens.borderWidth,
+                      ),
+                      boxShadow: tokens.flatSurfaces
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: dark ? .40 : .14,
+                                ),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                     ),
                     child: Text(
                       actionLabels[hovered!],
@@ -1348,9 +1882,10 @@ class _PillNavigationState extends State<PillNavigation>
 
   Widget _buildTabItem(BuildContext c, int i) {
     final scheme = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final selected = widget.index == i;
     final color = selected
-        ? scheme.onSurface
+        ? (tokens.pillNavIndicator ? scheme.primary : scheme.onSurface)
         : scheme.onSurfaceVariant.withValues(alpha: .82);
     return Expanded(
       child: Semantics(
@@ -1388,6 +1923,8 @@ class _PillNavigationState extends State<PillNavigation>
 
   @override
   Widget build(BuildContext c) {
+    final tokens = Design.styleOf(c);
+    final navRadius = tokens.navRadius;
     return Semantics(
       label:
           'Navigation. Tap center to expand actions, or hold and drag to add.',
@@ -1407,18 +1944,18 @@ class _PillNavigationState extends State<PillNavigation>
         onPointerCancel: _onPlusPointerCancel,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(navRadius),
             boxShadow: LiquidGlassStyle.shadows(c),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(navRadius),
             child: ValueListenableBuilder<bool>(
               valueListenable:
                   widget.swiping ?? const AlwaysStoppedAnimation(false),
               builder: (context, swiping, child) => GlassContainer(
                 useOwnLayer: true,
-                shape: const LiquidRoundedSuperellipse(borderRadius: 28),
-                settings: LiquidGlassStyle.settings(swiping: swiping),
+                shape: LiquidRoundedSuperellipse(borderRadius: navRadius),
+                settings: LiquidGlassStyle.settingsFor(c, swiping: swiping),
                 padding: EdgeInsets.zero,
                 child: child!,
               ),
@@ -1426,7 +1963,10 @@ class _PillNavigationState extends State<PillNavigation>
                 height: 46,
                 width: 252,
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                decoration: LiquidGlassStyle.surfaceDecoration(c, radius: 28),
+                decoration: LiquidGlassStyle.surfaceDecoration(
+                  c,
+                  radius: navRadius,
+                ),
                 child: Stack(
                   key: track,
                   clipBehavior: Clip.none,
@@ -1440,8 +1980,29 @@ class _PillNavigationState extends State<PillNavigation>
                       builder: (c, _) {
                         final rect = current;
                         if (rect == null) return const SizedBox.shrink();
-                        const underlineWidth = 14.0;
-                        const underlineHeight = 3.0;
+                        final styleTokens = Design.styleOf(c);
+                        if (styleTokens.pillNavIndicator) {
+                          final dark =
+                              Theme.of(c).brightness == Brightness.dark;
+                          return Positioned(
+                            left: rect.left + 2,
+                            width: math.max(0.0, rect.width - 4),
+                            top: rect.top + 1,
+                            height: math.max(0.0, rect.height - 2),
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Theme.of(c).colorScheme.primary
+                                      .withValues(alpha: dark ? .22 : .14),
+                                  borderRadius: BorderRadius.circular(18),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        final isAtelier = styleTokens.style == UiStyle.atelier;
+                        final underlineWidth = isAtelier ? 18.0 : 14.0;
+                        final underlineHeight = isAtelier ? 2.0 : 3.0;
                         return Positioned(
                           left: rect.left,
                           width: rect.width,
@@ -1454,7 +2015,9 @@ class _PillNavigationState extends State<PillNavigation>
                                 height: underlineHeight,
                                 decoration: BoxDecoration(
                                   color: Theme.of(c).colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(2),
+                                  borderRadius: BorderRadius.circular(
+                                    isAtelier ? 1 : 2,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1537,6 +2100,7 @@ class _RadialActionOrb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = Design.styleOf(context);
     return Transform.scale(
       scale: hovered ? 1.12 : 1.0,
       alignment: Alignment.center,
@@ -1549,16 +2113,20 @@ class _RadialActionOrb extends StatelessWidget {
           border: Border.all(
             color: hovered
                 ? scheme.primary.withValues(alpha: .85)
+                : dark && tokens.style == UiStyle.cupertino
+                ? Colors.white.withValues(alpha: .14)
                 : scheme.outlineVariant.withValues(alpha: dark ? .45 : .65),
-            width: hovered ? 1.5 : 1.0,
+            width: hovered ? 1.5 : tokens.borderWidth,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: dark ? .36 : .14),
-              blurRadius: hovered ? 14 : 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          boxShadow: tokens.flatSurfaces && !hovered
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .36 : .14),
+                    blurRadius: hovered ? 14 : 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
         ),
         child: SizedBox(
           width: size,
@@ -1698,7 +2266,9 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
         child: Surface(
           key: const ValueKey('top-toast-pill'),
           floating: true,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(
+            Design.styleOf(c).controlRadius + 4,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           child: Semantics(
             liveRegion: true,
@@ -1818,6 +2388,7 @@ class _NavTooltipState extends State<_NavTooltip>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
     final fade = CurvedAnimation(
       parent: _c,
       curve: Curves.easeOut,
@@ -1836,17 +2407,24 @@ class _NavTooltipState extends State<_NavTooltip>
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
               color: scheme.surface.withValues(alpha: dark ? .94 : .97),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: scheme.onSurface.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(
+                (tokens.controlRadius - 2).clamp(4.0, 20.0).toDouble(),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .14),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              border: Border.all(
+                color: dark && tokens.style == UiStyle.cupertino
+                    ? Colors.white.withValues(alpha: .14)
+                    : scheme.onSurface.withValues(alpha: .08),
+                width: tokens.borderWidth,
+              ),
+              boxShadow: tokens.flatSurfaces
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .14),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
             ),
             child: Text(
               widget.label,

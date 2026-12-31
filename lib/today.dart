@@ -335,10 +335,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                 Builder(
                   builder: (c) {
                     final colors = Theme.of(c).colorScheme;
+                    final tokens = Design.styleOf(c);
                     final isRunning = running != null;
                     final dotColor = isRunning
                         ? colors.primary
                         : colors.onSurfaceVariant.withValues(alpha: .55);
+                    final pillRadius = tokens.style == UiStyle.atelier
+                        ? tokens.controlRadius
+                        : 999.0;
                     return Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -348,8 +352,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
                         color: isRunning
                             ? colors.primary.withValues(alpha: .12)
                             : colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(pillRadius),
                         border: Border.all(
+                          width: tokens.borderWidth,
                           color: isRunning
                               ? colors.primary.withValues(alpha: .32)
                               : colors.outlineVariant,
@@ -720,6 +725,7 @@ class _AnalogClockState extends State<AnalogClock>
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     return Semantics(
       label: 'Current time ${DateFormat('HH:mm').format(widget.now)}',
       child: SizedBox(
@@ -732,6 +738,8 @@ class _AnalogClockState extends State<AnalogClock>
             colors.surfaceContainerLow,
             colors.outlineVariant,
             colors.primary,
+            tokens.style,
+            tokens.borderWidth,
             widget.now,
             MediaQuery.disableAnimationsOf(c) ? null : widget.clockNow,
           ),
@@ -743,6 +751,8 @@ class _AnalogClockState extends State<AnalogClock>
 
 class _ClockPainter extends CustomPainter {
   final Color ink, face, rim, accent;
+  final UiStyle style;
+  final double borderWidth;
   final DateTime sampledTime;
   final DateTime Function()? clockNow;
   _ClockPainter(
@@ -751,12 +761,21 @@ class _ClockPainter extends CustomPainter {
     this.face,
     this.rim,
     this.accent,
+    this.style,
+    this.borderWidth,
     this.sampledTime,
     this.clockNow,
   ) : super(repaint: animation);
+
   @override
   void paint(Canvas c, Size s) {
-    final center = s.center(Offset.zero), radius = s.width / 2;
+    final center = s.center(Offset.zero);
+    final radius = s.width / 2;
+    final now = clockNow?.call() ?? sampledTime;
+    final seconds = now.second + now.millisecond / 1000;
+    final minuteValue = now.minute + seconds / 60;
+    final hourValue = now.hour % 12 + minuteValue / 60;
+
     c.drawCircle(center, radius - .5, Paint()..color = face);
     c.drawCircle(
       center,
@@ -764,7 +783,34 @@ class _ClockPainter extends CustomPainter {
       Paint()
         ..color = rim
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
+        ..strokeWidth = style == UiStyle.cupertino ? 0.75 : borderWidth,
+    );
+
+    switch (style) {
+      case UiStyle.obsidian:
+        _paintObsidian(c, center, radius, hourValue, minuteValue, seconds);
+      case UiStyle.cupertino:
+        _paintCupertino(c, center, radius, hourValue, minuteValue, seconds);
+      case UiStyle.atelier:
+        _paintAtelier(c, center, radius, hourValue, minuteValue, seconds);
+    }
+  }
+
+  void _paintObsidian(
+    Canvas c,
+    Offset center,
+    double radius,
+    double hourValue,
+    double minuteValue,
+    double seconds,
+  ) {
+    c.drawCircle(
+      center,
+      radius - 5.5,
+      Paint()
+        ..color = rim.withValues(alpha: .5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75,
     );
     for (var i = 0; i < 60; i++) {
       final cardinal = i % 15 == 0;
@@ -785,37 +831,202 @@ class _ClockPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       );
     }
-    final now = clockNow?.call() ?? sampledTime;
-    final seconds = now.second + now.millisecond / 1000;
-    void hand(
-      double value,
-      double maximum,
-      double length,
-      double width,
-      Color color,
-    ) {
-      final a = value / maximum * 2 * math.pi - math.pi / 2;
-      final vector = Offset(math.cos(a), math.sin(a));
+    _drawHand(c, center, hourValue, 12, radius * .46, 4.5, ink);
+    _drawHand(c, center, minuteValue, 60, radius * .67, 2.8, ink);
+    _drawHand(c, center, seconds, 60, radius * .78, 1.5, accent);
+    c.drawCircle(center, 4.2, Paint()..color = accent);
+  }
+
+  void _paintCupertino(
+    Canvas c,
+    Offset center,
+    double radius,
+    double hourValue,
+    double minuteValue,
+    double seconds,
+  ) {
+    const cupertinoOrange = Color(0xFFFF9F0A);
+    for (var i = 0; i < 60; i++) {
+      final hourTick = i % 5 == 0;
+      final angle = i * math.pi / 30 - math.pi / 2;
+      final outer =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 7);
+      final inner =
+          center +
+          Offset(math.cos(angle), math.sin(angle)) *
+              (radius - (hourTick ? 15.5 : 11.5));
       c.drawLine(
-        center - vector * 9,
-        center + vector * length,
+        inner,
+        outer,
         Paint()
-          ..color = color
-          ..strokeWidth = width
+          ..color = hourTick ? ink : ink.withValues(alpha: .28)
+          ..strokeWidth = hourTick ? 2.2 : 0.9
           ..strokeCap = StrokeCap.round,
       );
     }
 
-    hand(
-      now.hour % 12 + (now.minute + seconds / 60) / 60,
+    const numerals = [(0, '12'), (3, '3'), (6, '6'), (9, '9')];
+    for (final (hour, text) in numerals) {
+      final angle = hour * math.pi / 6 - math.pi / 2;
+      final pos =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 27);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'Geist',
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: ink,
+          ),
+        ),
+        textDirection: ui.TextDirection.ltr,
+      )..layout();
+      painter.paint(c, pos - Offset(painter.width / 2, painter.height / 2));
+    }
+
+    _drawTaperedHand(c, center, hourValue, 12, radius * .43, 2.6, 1.3, ink);
+    _drawTaperedHand(c, center, minuteValue, 60, radius * .66, 2.1, 0.95, ink);
+
+    final secAngle = seconds / 60 * 2 * math.pi - math.pi / 2;
+    final secDir = Offset(math.cos(secAngle), math.sin(secAngle));
+    c.drawLine(
+      center - secDir * 17,
+      center + secDir * (radius * .78),
+      Paint()
+        ..color = cupertinoOrange
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round,
+    );
+    c.drawCircle(center, 4.2, Paint()..color = cupertinoOrange);
+    c.drawCircle(center, 1.7, Paint()..color = face);
+  }
+
+  void _paintAtelier(
+    Canvas c,
+    Offset center,
+    double radius,
+    double hourValue,
+    double minuteValue,
+    double seconds,
+  ) {
+    c.drawCircle(
+      center,
+      radius - 20,
+      Paint()
+        ..color = rim.withValues(alpha: .70)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75,
+    );
+    for (var i = 0; i < 60; i++) {
+      final cardinal = i % 15 == 0;
+      final hourTick = i % 5 == 0;
+      final angle = i * math.pi / 30 - math.pi / 2;
+      final outer =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 7.5);
+      final inner =
+          center +
+          Offset(math.cos(angle), math.sin(angle)) *
+              (radius - (cardinal ? 18 : (hourTick ? 15.5 : 12)));
+      c.drawLine(
+        inner,
+        outer,
+        Paint()
+          ..color = cardinal ? ink : ink.withValues(alpha: hourTick ? .72 : .28)
+          ..strokeWidth = cardinal ? 1.6 : (hourTick ? 1.15 : 0.75)
+          ..strokeCap = StrokeCap.butt,
+      );
+    }
+
+    _drawHand(
+      c,
+      center,
+      hourValue,
       12,
       radius * .46,
-      4.5,
+      3.5,
       ink,
+      tail: 8,
+      cap: StrokeCap.butt,
     );
-    hand(now.minute + seconds / 60, 60, radius * .67, 2.8, ink);
-    hand(seconds, 60, radius * .78, 1.5, accent);
-    c.drawCircle(center, 4.2, Paint()..color = accent);
+    _drawHand(
+      c,
+      center,
+      minuteValue,
+      60,
+      radius * .68,
+      2.1,
+      ink,
+      tail: 10,
+      cap: StrokeCap.butt,
+    );
+    _drawHand(
+      c,
+      center,
+      seconds,
+      60,
+      radius * .79,
+      1.3,
+      accent,
+      tail: 16,
+      cap: StrokeCap.round,
+    );
+    c.drawCircle(center, 3.6, Paint()..color = accent);
+    c.drawCircle(center, 1.4, Paint()..color = face);
+  }
+
+  void _drawHand(
+    Canvas c,
+    Offset center,
+    double value,
+    double maximum,
+    double length,
+    double width,
+    Color color, {
+    double tail = 9,
+    StrokeCap cap = StrokeCap.round,
+  }) {
+    final a = value / maximum * 2 * math.pi - math.pi / 2;
+    final vector = Offset(math.cos(a), math.sin(a));
+    c.drawLine(
+      center - vector * tail,
+      center + vector * length,
+      Paint()
+        ..color = color
+        ..strokeWidth = width
+        ..strokeCap = cap,
+    );
+  }
+
+  void _drawTaperedHand(
+    Canvas c,
+    Offset center,
+    double value,
+    double maximum,
+    double length,
+    double baseHalfWidth,
+    double tipHalfWidth,
+    Color color,
+  ) {
+    final a = value / maximum * 2 * math.pi - math.pi / 2;
+    final dir = Offset(math.cos(a), math.sin(a));
+    final perp = Offset(-dir.dy, dir.dx);
+    final base = center - dir * 5;
+    final tip = center + dir * length;
+    final path = ui.Path()
+      ..moveTo(
+        base.dx + perp.dx * baseHalfWidth,
+        base.dy + perp.dy * baseHalfWidth,
+      )
+      ..lineTo(tip.dx + perp.dx * tipHalfWidth, tip.dy + perp.dy * tipHalfWidth)
+      ..lineTo(tip.dx - perp.dx * tipHalfWidth, tip.dy - perp.dy * tipHalfWidth)
+      ..lineTo(
+        base.dx - perp.dx * baseHalfWidth,
+        base.dy - perp.dy * baseHalfWidth,
+      )
+      ..close();
+    c.drawPath(path, Paint()..color = color);
+    c.drawCircle(tip, tipHalfWidth, Paint()..color = color);
   }
 
   @override
@@ -824,6 +1035,8 @@ class _ClockPainter extends CustomPainter {
       face != old.face ||
       rim != old.rim ||
       accent != old.accent ||
+      style != old.style ||
+      borderWidth != old.borderWidth ||
       sampledTime != old.sampledTime ||
       clockNow != old.clockNow;
 }

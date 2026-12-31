@@ -136,6 +136,7 @@ class _SessionFormState extends ConsumerState<SessionForm> {
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     return PanelContent(
       header: PanelHeading(
         title: widget.session == null ? 'Add a session' : 'Session details',
@@ -185,8 +186,9 @@ class _SessionFormState extends ConsumerState<SessionForm> {
               Material(
                 color: colors.primaryContainer,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                   side: BorderSide(
+                    width: tokens.borderWidth,
                     color: colors.primary.withValues(alpha: dark ? .42 : .28),
                   ),
                 ),
@@ -837,12 +839,18 @@ class _KindSegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final outerRadius = tokens.controlRadius;
+    final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(outerRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Row(
         children: [
@@ -852,6 +860,8 @@ class _KindSegmentedControl extends StatelessWidget {
               child: _buildSegment(
                 context,
                 colors: colors,
+                tokens: tokens,
+                innerRadius: innerRadius,
                 dark: dark,
                 id: _options[i].id,
                 label: _options[i].label,
@@ -867,13 +877,19 @@ class _KindSegmentedControl extends StatelessWidget {
   Widget _buildSegment(
     BuildContext context, {
     required ColorScheme colors,
+    required AppStyleTokens tokens,
+    required double innerRadius,
     required bool dark,
     required String id,
     required String label,
     required IconData icon,
   }) {
     final active = value == id;
-    final accent = id == 'expense' ? colors.error : colors.primary;
+    final accent = switch (id) {
+      'expense' => colors.error,
+      'savings' => tokens.savingsColor,
+      _ => tokens.positiveColor,
+    };
     return Semantics(
       button: true,
       selected: active,
@@ -882,17 +898,23 @@ class _KindSegmentedControl extends StatelessWidget {
         duration: Motion.duration(context, 160),
         curve: Motion.curve,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(innerRadius),
           color: active
               ? accent.withValues(alpha: dark ? .20 : .12)
               : Colors.transparent,
           border: active
-              ? Border.all(color: accent.withValues(alpha: dark ? .50 : .35))
-              : Border.all(color: Colors.transparent),
+              ? Border.all(
+                  color: accent.withValues(alpha: dark ? .50 : .35),
+                  width: tokens.borderWidth,
+                )
+              : Border.all(
+                  color: Colors.transparent,
+                  width: tokens.borderWidth,
+                ),
         ),
         child: Material(
           type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(innerRadius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: withFeedback(() {
@@ -949,12 +971,19 @@ class _FormPickerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
     final iconColor = accent ?? colors.onSurfaceVariant;
+    final iconBoxRadius = (tokens.controlRadius - 4)
+        .clamp(4.0, 12.0)
+        .toDouble();
     return Material(
       color: colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        side: BorderSide(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -972,8 +1001,9 @@ class _FormPickerButton extends StatelessWidget {
                     color: accent != null
                         ? accent!.withValues(alpha: dark ? .16 : .10)
                         : colors.surface,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(iconBoxRadius),
                     border: Border.all(
+                      width: tokens.borderWidth,
                       color: accent != null
                           ? accent!.withValues(alpha: dark ? .35 : .24)
                           : colors.outlineVariant,

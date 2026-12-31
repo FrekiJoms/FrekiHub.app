@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.6.9', versionCode: 14);
+          const AppVersionInfo(versionName: '1.7.0', versionCode: 15);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -81,6 +81,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         () => ref.read(databaseProvider).pref('theme', mode),
       ),
       success: 'Theme updated',
+      successIcon: DataAction.updated.icon,
+    );
+  }
+
+  Future<void> changeUiStyle(UiStyle next) async {
+    ActionFeedback.tap(transition: true);
+    await guarded(
+      context,
+      () => ThemeReveal.change(
+        context,
+        themeOrigin,
+        () => ref.read(databaseProvider).pref('uiStyle', next.id),
+      ),
+      success: 'Interface style updated',
       successIcon: DataAction.updated.icon,
     );
   }
@@ -325,17 +339,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext c) {
     final d = widget.data;
     final theme = d.prefs['theme'] ?? 'system';
+    final uiStyle = UiStyle.parse(d.prefs['uiStyle']);
+    final tokens = Design.styleOf(c);
     final colors = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
+    final cardRadius = BorderRadius.circular(tokens.cardRadius);
+    final badgeRadius = (tokens.controlRadius - 2).clamp(4.0, 14.0).toDouble();
+    final pillRadius = (tokens.controlRadius - 4).clamp(4.0, 12.0).toDouble();
     final divider = Divider(
       height: 1,
-      thickness: 1,
+      thickness: tokens.borderWidth,
       indent: 50,
       color: colors.outlineVariant.withValues(alpha: dark ? .85 : .95),
     );
     final fullDivider = Divider(
       height: 1,
-      thickness: 1,
+      thickness: tokens.borderWidth,
       color: colors.outlineVariant.withValues(alpha: dark ? .85 : .95),
     );
 
@@ -352,13 +371,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ),
     );
 
+    Widget fieldEyebrow(String text) => Padding(
+      padding: const EdgeInsets.only(left: 2, bottom: 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 10,
+          letterSpacing: 1.2,
+          fontWeight: FontWeight.w700,
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+    );
+
     Widget iconBadge(IconData icon, {bool accent = false}) => Container(
       width: 34,
       height: 34,
       decoration: BoxDecoration(
         color: accent ? colors.primaryContainer : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(badgeRadius),
         border: Border.all(
+          width: tokens.borderWidth,
           color: accent
               ? colors.primary.withValues(alpha: dark ? .40 : .28)
               : colors.outlineVariant,
@@ -375,8 +408,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: accent ? colors.primaryContainer : colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(pillRadius),
         border: Border.all(
+          width: tokens.borderWidth,
           color: accent
               ? colors.primary.withValues(alpha: dark ? .40 : .28)
               : colors.outlineVariant,
@@ -410,7 +444,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('WORKSPACE'),
             Surface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 children: [
                   ListTile(
@@ -445,7 +479,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('NOTIFICATIONS & OVERLAYS'),
             Surface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 children: [
                   ListTile(
@@ -513,10 +547,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('APPEARANCE'),
             Surface(
               padding: const EdgeInsets.all(16),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  fieldEyebrow('COLOR MODE'),
                   Listener(
                     onPointerDown: (event) => themeOrigin = event.position,
                     child: _SettingsThemeControl(
@@ -524,7 +559,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: changeTheme,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
+                  fieldEyebrow('INTERFACE STYLE'),
+                  Listener(
+                    onPointerDown: (event) => themeOrigin = event.position,
+                    child: _SettingsUiStyleControl(
+                      selected: uiStyle,
+                      onChanged: changeUiStyle,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  fieldEyebrow('CURRENCY'),
                   selectField(
                     'Display currency',
                     d.currency,
@@ -562,7 +607,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('DATA & FEEDBACK'),
             Surface(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 children: [
                   ListTile(
@@ -633,7 +678,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('BACKUP & STORAGE'),
             Surface(
               padding: const EdgeInsets.all(16),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -701,7 +746,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             groupLabel('ABOUT & UPDATES'),
             Surface(
               padding: EdgeInsets.zero,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cardRadius,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -725,14 +770,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             valuePill(
-                              'v${appVersion?.versionName ?? '1.6.9'}',
+                              'v${appVersion?.versionName ?? '1.7.0'}',
                               accent: true,
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.6.9'} · Local storage · No account',
+                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.7.0'} · Local storage · No account',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.6,
@@ -792,6 +837,9 @@ class _SettingsThemeControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
+    final outerRadius = tokens.controlRadius;
+    final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
     final index = math.max(0, _modes.indexWhere((m) => m.id == selected));
     final alignment = Alignment(-1 + (2 * index) / (_modes.length - 1), 0);
     final dur = Motion.duration(context, 210);
@@ -800,8 +848,11 @@ class _SettingsThemeControl extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(outerRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: SizedBox(
         height: 36,
@@ -816,7 +867,7 @@ class _SettingsThemeControl extends StatelessWidget {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(innerRadius),
                     color: colors.primary,
                   ),
                 ),
@@ -832,7 +883,7 @@ class _SettingsThemeControl extends StatelessWidget {
                     selected: active,
                     label: item.label,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(innerRadius),
                       onTap: () => onChanged(item.id),
                       child: Center(
                         child: Padding(
@@ -874,6 +925,256 @@ class _SettingsThemeControl extends StatelessWidget {
               }),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsUiStyleControl extends StatelessWidget {
+  final UiStyle selected;
+  final ValueChanged<UiStyle> onChanged;
+  const _SettingsUiStyleControl({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  static final Map<(UiStyle, bool), ThemeData> _previewThemes = {};
+
+  static ThemeData _themeFor(UiStyle style, bool dark) => _previewThemes
+      .putIfAbsent((style, dark), () => Design.theme(dark, style: style));
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final cardOuterRadius = tokens.controlRadius.clamp(8.0, 18.0).toDouble();
+    final dur = Motion.duration(context, 180);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < UiStyle.values.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: _buildCard(
+              context,
+              item: UiStyle.values[i],
+              active: selected == UiStyle.values[i],
+              dark: dark,
+              colors: colors,
+              tokens: tokens,
+              outerRadius: cardOuterRadius,
+              duration: dur,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCard(
+    BuildContext context, {
+    required UiStyle item,
+    required bool active,
+    required bool dark,
+    required ColorScheme colors,
+    required AppStyleTokens tokens,
+    required double outerRadius,
+    required Duration duration,
+  }) {
+    final itemTokens = AppStyleTokens.forStyle(item, dark: dark);
+    final previewTheme = _themeFor(item, dark);
+    final previewColors = previewTheme.colorScheme;
+    final previewCanvas = previewTheme.scaffoldBackgroundColor;
+    final previewRadius = (itemTokens.controlRadius * 0.72)
+        .clamp(5.0, 12.0)
+        .toDouble();
+    final miniCardRadius = (itemTokens.cardRadius * 0.42)
+        .clamp(4.0, 10.0)
+        .toDouble();
+    final miniPillRadius = (itemTokens.buttonRadius * 0.5)
+        .clamp(2.5, 999.0)
+        .toDouble();
+
+    return Semantics(
+      button: true,
+      selected: active,
+      label: '${item.label} style, ${item.tagline}',
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Motion.curve,
+        decoration: BoxDecoration(
+          color: active
+              ? colors.primaryContainer.withValues(alpha: dark ? .52 : .68)
+              : colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(outerRadius),
+          border: Border.all(
+            color: active ? colors.primary : colors.outlineVariant,
+            width: active
+                ? math.max(1.6, tokens.borderWidth + 0.6)
+                : tokens.borderWidth,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(outerRadius),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              if (!active) onChanged(item);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 50,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: previewCanvas,
+                              borderRadius: BorderRadius.circular(
+                                previewRadius,
+                              ),
+                              border: Border.all(
+                                color: previewColors.outlineVariant,
+                                width: itemTokens.borderWidth,
+                              ),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: previewColors.surface,
+                                borderRadius: BorderRadius.circular(
+                                  miniCardRadius,
+                                ),
+                                border: Border.all(
+                                  color: item == UiStyle.cupertino && dark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : previewColors.outlineVariant,
+                                  width: itemTokens.borderWidth,
+                                ),
+                                boxShadow: itemTokens.flatSurfaces
+                                    ? null
+                                    : itemTokens.cardShadows,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: previewColors.onSurface
+                                                .withValues(alpha: .70),
+                                            borderRadius: BorderRadius.circular(
+                                              2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: previewColors.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 3,
+                                        child: Container(
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: previewColors.primary,
+                                            borderRadius: BorderRadius.circular(
+                                              miniPillRadius,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        flex: 2,
+                                        child: Container(
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: previewColors
+                                                .surfaceContainerLow,
+                                            borderRadius: BorderRadius.circular(
+                                              miniPillRadius,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (active)
+                          Positioned(
+                            top: 3,
+                            right: 3,
+                            child: Container(
+                              width: 15,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                LucideIcons.check,
+                                size: 9.5,
+                                color: colors.onPrimary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        letterSpacing: item == UiStyle.atelier ? 0.3 : -0.1,
+                        color: active
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

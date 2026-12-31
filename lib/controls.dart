@@ -41,6 +41,7 @@ class _SelectionFieldState extends State<_SelectionField> {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final value = widget.values.contains(widget.value)
         ? widget.value
         : widget.values.firstOrNull ?? 'No options';
@@ -62,14 +63,18 @@ class _SelectionFieldState extends State<_SelectionField> {
             foregroundColor: WidgetStatePropertyAll(colors.onSurface),
             alignment: Alignment.centerLeft,
             shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+              ),
             ),
             side: WidgetStateProperty.resolveWith(
               (states) => BorderSide(
                 color: open || states.contains(WidgetState.focused)
                     ? colors.primary
                     : colors.outlineVariant,
-                width: open || states.contains(WidgetState.focused) ? 1.5 : 1,
+                width: open || states.contains(WidgetState.focused)
+                    ? 1.5
+                    : tokens.borderWidth,
               ),
             ),
           ),
@@ -138,6 +143,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
   @override
   Widget build(BuildContext c) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final values = widget.values
         .where((v) => v.toLowerCase().contains(query.toLowerCase()))
         .toList();
@@ -192,11 +198,12 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
                         ? colors.primaryContainer
                         : colors.surfaceContainerLow,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                       side: BorderSide(
                         color: selected
                             ? colors.primary
                             : colors.outlineVariant,
+                        width: tokens.borderWidth,
                       ),
                     ),
                     clipBehavior: Clip.antiAlias,

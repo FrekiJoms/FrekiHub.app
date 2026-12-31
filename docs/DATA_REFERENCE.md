@@ -66,7 +66,7 @@ The exact saved keys are visible in `pref` call sites. These are the important f
 
 | Keys | Purpose / default |
 | --- | --- |
-| `theme`, `sound` | System appearance; in-app sounds off |
+| `theme`, `uiStyle`, `sound` | System appearance; interface style (`obsidian` \| `cupertino` \| `atelier`, default `obsidian`); in-app sounds off |
 | `currency`, `categories`, `methods` | PHP default; JSON lists with fallback category/payment options |
 | `dateFormat`, `clockFormat`, `columnWidths` | Session display formats and six table widths |
 | `savingsGoal:CURRENCY` | Minor-unit goal for that currency |

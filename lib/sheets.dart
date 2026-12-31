@@ -50,7 +50,7 @@ class PanelContent extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(bottom: 12), child: header),
             Divider(
               height: 1,
-              thickness: 1,
+              thickness: Design.styleOf(context).borderWidth,
               color: Theme.of(context).colorScheme.outlineVariant,
             ),
             const SizedBox(height: 14),
@@ -368,11 +368,12 @@ class _PanelSheetState extends State<_PanelSheet> {
                   shadowColor: FloatingDepth.color(context),
                   color: Theme.of(context).colorScheme.surface,
                   shape: RoundedRectangleBorder(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(24),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(Design.styleOf(context).sheetRadius),
                     ),
                     side: BorderSide(
                       color: Theme.of(context).colorScheme.outlineVariant,
+                      width: Design.styleOf(context).borderWidth,
                     ),
                   ),
                   clipBehavior: Clip.antiAlias,

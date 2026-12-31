@@ -164,6 +164,8 @@ class _OvertimeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final active = enabled && onTap != null;
     final bg = selected ? colors.primary : colors.surfaceContainerLow;
     final fg = selected
@@ -179,15 +181,16 @@ class _OvertimeChip extends StatelessWidget {
         builder: (onHighlightChanged) => Material(
           color: bg,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(pillRadius),
             side: BorderSide(
               color: selected
                   ? colors.primary
                   : colors.outlineVariant.withValues(alpha: active ? 1.0 : .5),
+              width: tokens.borderWidth,
             ),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(pillRadius),
             onHighlightChanged: active ? onHighlightChanged : null,
             onTap: active ? withFeedback(onTap) : null,
             child: ConstrainedBox(
@@ -242,6 +245,8 @@ class _OvertimeTabBar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
     final duration = Motion.duration(context, 200);
     final alignment = switch (active) {
       _OvertimeTab.dates => Alignment.centerLeft,
@@ -330,8 +335,11 @@ class _OvertimeTabBar extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Stack(
         children: [
@@ -346,11 +354,12 @@ class _OvertimeTabBar extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(innerRadius),
                     border: Border.all(
                       color: colors.outlineVariant.withValues(
                         alpha: dark ? .95 : 1.0,
                       ),
+                      width: tokens.borderWidth,
                     ),
                   ),
                 ),
@@ -554,6 +563,8 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
     );
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final badgeCount = unbatched.isNotEmpty
         ? unbatched.length
         : data.work.batches.length;
@@ -633,21 +644,22 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: totalOtMs > 0
-                              ? colors.primary.withValues(
+                              ? tokens.positiveColor.withValues(
                                   alpha: theme.brightness == Brightness.dark
                                       ? .16
                                       : .10,
                                 )
                               : colors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(pillRadius),
                           border: Border.all(
                             color: totalOtMs > 0
-                                ? colors.primary.withValues(
+                                ? tokens.positiveColor.withValues(
                                     alpha: theme.brightness == Brightness.dark
                                         ? .42
                                         : .30,
                                   )
                                 : colors.outlineVariant,
+                            width: tokens.borderWidth,
                           ),
                         ),
                         child: AnimatedSwitcher(
@@ -665,7 +677,7 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                                 FontFeature.tabularFigures(),
                               ],
                               color: totalOtMs > 0
-                                  ? colors.primary
+                                  ? tokens.positiveColor
                                   : colors.onSurfaceVariant,
                               fontWeight: FontWeight.w700,
                             ),
@@ -687,6 +699,7 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                 ),
                 Divider(
                   height: 1,
+                  thickness: tokens.borderWidth,
                   color: colors.outlineVariant.withValues(alpha: .75),
                 ),
                 Expanded(
@@ -787,7 +800,10 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
                           decoration: BoxDecoration(
                             color: colors.surface,
                             border: Border(
-                              top: BorderSide(color: colors.outlineVariant),
+                              top: BorderSide(
+                                color: colors.outlineVariant,
+                                width: tokens.borderWidth,
+                              ),
                             ),
                           ),
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -822,6 +838,8 @@ class _OvertimeDatesTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final countLabel = dates.isEmpty
         ? 'No dates'
         : dates.length == 1
@@ -853,15 +871,16 @@ class _OvertimeDatesTab extends StatelessWidget {
                     child: Material(
                       color: colors.primary.withValues(alpha: dark ? .14 : .09),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(chipRadius),
                         side: BorderSide(
                           color: colors.primary.withValues(
                             alpha: dark ? .36 : .26,
                           ),
+                          width: tokens.borderWidth,
                         ),
                       ),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(chipRadius),
                         onTap: withFeedback(onOpenBatches),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -894,8 +913,11 @@ class _OvertimeDatesTab extends StatelessWidget {
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: colors.outlineVariant),
+                        borderRadius: BorderRadius.circular(tokens.cardRadius),
+                        border: Border.all(
+                          color: colors.outlineVariant,
+                          width: tokens.borderWidth,
+                        ),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -905,8 +927,13 @@ class _OvertimeDatesTab extends StatelessWidget {
                             height: 48,
                             decoration: BoxDecoration(
                               color: colors.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: colors.outlineVariant),
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                              border: Border.all(
+                                color: colors.outlineVariant,
+                                width: tokens.borderWidth,
+                              ),
                             ),
                             child: Icon(
                               LucideIcons.calendarClock,
@@ -961,6 +988,9 @@ class _OvertimeDateRow extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final iconRadius = (tokens.controlRadius - 1).clamp(4.0, 16.0);
+    final badgeRadius = (tokens.controlRadius - 3).clamp(4.0, 16.0);
     final earnedMs = data.overtimeForDate(date.day);
     final earned = _workDuration(earnedMs);
     final hasRecordedWork =
@@ -986,16 +1016,17 @@ class _OvertimeDateRow extends StatelessWidget {
         builder: (onHighlightChanged) => Material(
           color: colors.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
             side: BorderSide(
               color: hasEarned
-                  ? colors.primary.withValues(alpha: dark ? .38 : .28)
+                  ? tokens.positiveColor.withValues(alpha: dark ? .38 : .28)
                   : colors.outlineVariant,
+              width: tokens.borderWidth,
             ),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
             onHighlightChanged: onHighlightChanged,
             onTap: withFeedback(
               () => panel(context, _OvertimeDateSheet(data, date)),
@@ -1009,13 +1040,18 @@ class _OvertimeDateRow extends StatelessWidget {
                     height: 38,
                     decoration: BoxDecoration(
                       color: hasEarned
-                          ? colors.primary.withValues(alpha: dark ? .16 : .10)
+                          ? tokens.positiveColor.withValues(
+                              alpha: dark ? .16 : .10,
+                            )
                           : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(iconRadius),
                       border: Border.all(
                         color: hasEarned
-                            ? colors.primary.withValues(alpha: dark ? .35 : .24)
+                            ? tokens.positiveColor.withValues(
+                                alpha: dark ? .35 : .24,
+                              )
                             : colors.outlineVariant,
+                        width: tokens.borderWidth,
                       ),
                     ),
                     child: Icon(
@@ -1024,7 +1060,7 @@ class _OvertimeDateRow extends StatelessWidget {
                           : LucideIcons.clock,
                       size: 16,
                       color: hasEarned
-                          ? colors.primary
+                          ? tokens.positiveColor
                           : colors.onSurfaceVariant,
                     ),
                   ),
@@ -1072,13 +1108,18 @@ class _OvertimeDateRow extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: hasEarned
-                          ? colors.primary.withValues(alpha: dark ? .16 : .10)
+                          ? tokens.positiveColor.withValues(
+                              alpha: dark ? .16 : .10,
+                            )
                           : colors.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(badgeRadius),
                       border: Border.all(
                         color: hasEarned
-                            ? colors.primary.withValues(alpha: dark ? .38 : .26)
+                            ? tokens.positiveColor.withValues(
+                                alpha: dark ? .38 : .26,
+                              )
                             : colors.outlineVariant,
+                        width: tokens.borderWidth,
                       ),
                     ),
                     child: AnimatedSwitcher(
@@ -1093,7 +1134,7 @@ class _OvertimeDateRow extends StatelessWidget {
                           fontFamily: 'Geist Mono',
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: hasEarned
-                              ? colors.primary
+                              ? tokens.positiveColor
                               : colors.onSurfaceVariant,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1142,6 +1183,8 @@ class _OvertimeBatchesTab extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final batches = data.work.batches;
     final hasAny = unbatched.isNotEmpty || batches.isNotEmpty;
     if (!hasAny) {
@@ -1152,8 +1195,11 @@ class _OvertimeBatchesTab extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1163,8 +1209,11 @@ class _OvertimeBatchesTab extends StatelessWidget {
                   height: 48,
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
+                    border: Border.all(
+                      color: colors.outlineVariant,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                   child: Icon(
                     LucideIcons.layers,
@@ -1207,11 +1256,12 @@ class _OvertimeBatchesTab extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(tokens.cardRadius),
                   border: Border.all(
                     color: selectedIds.isNotEmpty
                         ? colors.primary.withValues(alpha: dark ? .45 : .35)
                         : colors.outlineVariant,
+                    width: tokens.borderWidth,
                   ),
                 ),
                 child: Column(
@@ -1225,11 +1275,14 @@ class _OvertimeBatchesTab extends StatelessWidget {
                         Material(
                           color: colors.surfaceContainerLow,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            side: BorderSide(color: colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(chipRadius),
+                            side: BorderSide(
+                              color: colors.outlineVariant,
+                              width: tokens.borderWidth,
+                            ),
                           ),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(chipRadius),
                             onTap: withFeedback(onSelectAll),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -1275,7 +1328,9 @@ class _OvertimeBatchesTab extends StatelessWidget {
                         final est = policy.estimatedPay(otMs);
                         return _OvertimePressScale(
                           builder: (onHighlightChanged) => InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(
+                              tokens.controlRadius,
+                            ),
                             onHighlightChanged: onHighlightChanged,
                             onTap: withFeedback(() => onToggleSession(s.id)),
                             child: AnimatedContainer(
@@ -1291,13 +1346,16 @@ class _OvertimeBatchesTab extends StatelessWidget {
                                         alpha: dark ? .12 : .07,
                                       )
                                     : colors.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(
+                                  tokens.controlRadius,
+                                ),
                                 border: Border.all(
                                   color: selected
                                       ? colors.primary.withValues(
                                           alpha: dark ? .55 : .45,
                                         )
                                       : colors.outlineVariant,
+                                  width: tokens.borderWidth,
                                 ),
                               ),
                               child: Row(
@@ -1368,16 +1426,19 @@ class _OvertimeBatchesTab extends StatelessWidget {
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: colors.primary.withValues(
-                                            alpha: dark ? .16 : .10,
-                                          ),
+                                          color: tokens.positiveColor
+                                              .withValues(
+                                                alpha: dark ? .16 : .10,
+                                              ),
                                           borderRadius: BorderRadius.circular(
-                                            8,
+                                            chipRadius,
                                           ),
                                           border: Border.all(
-                                            color: colors.primary.withValues(
-                                              alpha: dark ? .38 : .26,
-                                            ),
+                                            color: tokens.positiveColor
+                                                .withValues(
+                                                  alpha: dark ? .38 : .26,
+                                                ),
+                                            width: tokens.borderWidth,
                                           ),
                                         ),
                                         child: Text(
@@ -1388,7 +1449,7 @@ class _OvertimeBatchesTab extends StatelessWidget {
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),
                                                 ],
-                                                color: colors.primary,
+                                                color: tokens.positiveColor,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                         ),
@@ -1460,6 +1521,9 @@ class _OvertimeBatchCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
+    final iconRadius = (tokens.controlRadius - 3).clamp(4.0, 16.0);
     final members = data.work.members(batch.id, data.sessions).toList()
       ..sort((a, b) => a.started.compareTo(b.started));
     final ledger = data.batchLedger(batch);
@@ -1480,7 +1544,7 @@ class _OvertimeBatchCard extends StatelessWidget {
 
     return _OvertimePressScale(
       builder: (onHighlightChanged) => InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
         onHighlightChanged: onHighlightChanged,
         onTap: withFeedback(
           () => panel(context, _OvertimeBatchSheet(data, batch.id)),
@@ -1491,8 +1555,11 @@ class _OvertimeBatchCard extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: palette.background,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: palette.border),
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
+            border: Border.all(
+              color: palette.border,
+              width: tokens.borderWidth,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1521,8 +1588,11 @@ class _OvertimeBatchCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: colors.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(chipRadius),
+                            border: Border.all(
+                              color: colors.outlineVariant,
+                              width: tokens.borderWidth,
+                            ),
                           ),
                           child: Text(
                             countText,
@@ -1544,8 +1614,11 @@ class _OvertimeBatchCard extends StatelessWidget {
                   Material(
                     color: colors.surfaceContainerLow,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9),
-                      side: BorderSide(color: colors.outlineVariant),
+                      borderRadius: BorderRadius.circular(iconRadius),
+                      side: BorderSide(
+                        color: colors.outlineVariant,
+                        width: tokens.borderWidth,
+                      ),
                     ),
                     child: IconButton(
                       tooltip: 'Rename batch',
@@ -1586,6 +1659,7 @@ class _OvertimeBatchCard extends StatelessWidget {
                             color: palette.accent.withValues(
                               alpha: dark ? .40 : .28,
                             ),
+                            width: tokens.borderWidth,
                           ),
                         ),
                         child: InkWell(
@@ -1763,12 +1837,16 @@ class _OvertimePolicyTab extends StatelessWidget {
 
   Widget _policyCard(BuildContext context, {required List<Widget> children}) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1803,6 +1881,8 @@ class _OvertimePolicyTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     int? parsedRate;
     final rawRate = rateController.text.trim();
     if (rawRate.isNotEmpty) {
@@ -1860,7 +1940,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                         ? '1h OT = ${money(parsedRate, rateCurrency)} (prefills income when batch is marked Received)'
                         : '1h OT = ${money(parsedRate, rateCurrency)} (saved in $rateCurrency; income prefill applies when currency matches)',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.primary,
+                      color: tokens.positiveColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -2021,7 +2101,7 @@ class _OvertimePolicyTab extends StatelessWidget {
               context,
               children: [
                 InkWell(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(pillRadius),
                   onTap: withFeedback(onToggleMore),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
@@ -2062,6 +2142,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               child: Divider(
                                 height: 1,
+                                thickness: tokens.borderWidth,
                                 color: colors.outlineVariant,
                               ),
                             ),
@@ -2087,6 +2168,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Divider(
                                 height: 1,
+                                thickness: tokens.borderWidth,
                                 color: colors.outlineVariant,
                               ),
                             ),
@@ -2108,6 +2190,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Divider(
                                 height: 1,
+                                thickness: tokens.borderWidth,
                                 color: colors.outlineVariant,
                               ),
                             ),
@@ -2136,6 +2219,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Divider(
                                 height: 1,
+                                thickness: tokens.borderWidth,
                                 color: colors.outlineVariant,
                               ),
                             ),
@@ -2266,6 +2350,8 @@ class _OvertimeModeToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
+    final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
     final duration = Motion.duration(context, 180);
     Widget segment(String label, bool value) {
       final selected = allDay == value;
@@ -2310,8 +2396,11 @@ class _OvertimeModeToggle extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: Stack(
         children: [
@@ -2326,8 +2415,11 @@ class _OvertimeModeToggle extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(innerRadius),
+                    border: Border.all(
+                      color: colors.outlineVariant,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                 ),
               ),
@@ -2357,6 +2449,7 @@ class _OvertimeTimeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
     return Semantics(
       button: true,
       label: '$label $value',
@@ -2364,11 +2457,14 @@ class _OvertimeTimeCard extends StatelessWidget {
         builder: (onHighlightChanged) => Material(
           color: colors.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: colors.outlineVariant),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
+            side: BorderSide(
+              color: colors.outlineVariant,
+              width: tokens.borderWidth,
+            ),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(tokens.controlRadius),
             onHighlightChanged: onTap == null ? null : onHighlightChanged,
             onTap: onTap == null ? null : withFeedback(onTap),
             child: Padding(
@@ -2533,6 +2629,8 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
     options.insert(0, selectedOption);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final validRange = end > start;
     final lengthLabel = validRange
         ? _workDuration((end - start) * Duration.millisecondsPerMinute)
@@ -2668,7 +2766,7 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(
                 color: colors.error.withValues(alpha: .08),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(pillRadius),
               ),
               child: Row(
                 children: [
@@ -2717,21 +2815,24 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                       ),
                       decoration: BoxDecoration(
                         color: previewOtMs > 0
-                            ? colors.primary.withValues(
+                            ? tokens.positiveColor.withValues(
                                 alpha: theme.brightness == Brightness.dark
                                     ? .12
                                     : .07,
                               )
                             : colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         border: Border.all(
                           color: previewOtMs > 0
-                              ? colors.primary.withValues(
+                              ? tokens.positiveColor.withValues(
                                   alpha: theme.brightness == Brightness.dark
                                       ? .38
                                       : .28,
                                 )
                               : colors.outlineVariant,
+                          width: tokens.borderWidth,
                         ),
                       ),
                       child: Row(
@@ -2753,7 +2854,7 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                 FontFeature.tabularFigures(),
                               ],
                               color: previewOtMs > 0
-                                  ? colors.primary
+                                  ? tokens.positiveColor
                                   : colors.onSurfaceVariant,
                               fontWeight: FontWeight.w700,
                             ),
@@ -2850,7 +2951,7 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: previewOtMs > 0
-                                      ? colors.primary.withValues(
+                                      ? tokens.positiveColor.withValues(
                                           alpha:
                                               theme.brightness ==
                                                   Brightness.dark
@@ -2858,10 +2959,12 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                               : .07,
                                         )
                                       : colors.surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    pillRadius,
+                                  ),
                                   border: Border.all(
                                     color: previewOtMs > 0
-                                        ? colors.primary.withValues(
+                                        ? tokens.positiveColor.withValues(
                                             alpha:
                                                 theme.brightness ==
                                                     Brightness.dark
@@ -2869,6 +2972,7 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                                 : .26,
                                           )
                                         : colors.outlineVariant,
+                                    width: tokens.borderWidth,
                                   ),
                                 ),
                                 child: Row(
@@ -2926,7 +3030,7 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                                   FontFeature.tabularFigures(),
                                                 ],
                                                 color: previewOtMs > 0
-                                                    ? colors.primary
+                                                    ? tokens.positiveColor
                                                     : colors.onSurfaceVariant,
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -2944,9 +3048,12 @@ class _OvertimeDateSheetState extends ConsumerState<_OvertimeDateSheet> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: colors.error.withValues(alpha: .10),
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    pillRadius,
+                                  ),
                                   border: Border.all(
                                     color: colors.error.withValues(alpha: .35),
+                                    width: tokens.borderWidth,
                                   ),
                                 ),
                                 child: Row(

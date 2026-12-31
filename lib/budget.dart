@@ -393,6 +393,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     });
     final accounts = walletAccounts(d, null, committed);
     final totalBalance = summary.closing;
+    final tokens = Design.styleOf(c);
     return Stack(
       children: [
         PageBody(
@@ -413,7 +414,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               onWallet: (name) => setState(() => wallet = name),
               belowMonthCard: Surface(
                 padding: const EdgeInsets.all(6),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
                 child: Row(
                   children: [
                     Expanded(
@@ -450,6 +451,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                               final live = ref.watch(dataProvider).value ?? d;
                               final rules = _scopedRules(live);
                               final scheme = Theme.of(c).colorScheme;
+                              final sheetTokens = Design.styleOf(c);
                               final dark =
                                   Theme.of(c).brightness == Brightness.dark;
                               return PanelContent(
@@ -495,7 +497,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                   r.kind == 'savings';
                                               final tint = isOut
                                                   ? scheme.error
-                                                  : scheme.primary;
+                                                  : isSave
+                                                  ? sheetTokens.savingsColor
+                                                  : sheetTokens.positiveColor;
                                               final icon = isSave
                                                   ? LucideIcons.piggyBank
                                                   : isOut
@@ -513,11 +517,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          14,
+                                                          sheetTokens
+                                                              .cardRadius,
                                                         ),
                                                     side: BorderSide(
                                                       color:
                                                           scheme.outlineVariant,
+                                                      width: sheetTokens
+                                                          .borderWidth,
                                                     ),
                                                   ),
                                                   clipBehavior: Clip.antiAlias,
@@ -545,7 +552,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                                   ),
                                                               borderRadius:
                                                                   BorderRadius.circular(
-                                                                    10,
+                                                                    sheetTokens
+                                                                        .controlRadius,
                                                                   ),
                                                               border: Border.all(
                                                                 color: tint
@@ -555,6 +563,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                                           ? .30
                                                                           : .22,
                                                                     ),
+                                                                width: sheetTokens
+                                                                    .borderWidth,
                                                               ),
                                                             ),
                                                             child: Icon(
@@ -691,6 +701,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                     (a, b) => b.value.compareTo(a.value),
                                   );
                               final scheme = Theme.of(c).colorScheme;
+                              final sheetTokens = Design.styleOf(c);
+                              final chartColors = Design.chartOf(c);
                               return PanelContent(
                                 header: PanelHeading(
                                   title: 'Analytics',
@@ -730,9 +742,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                                   .value
                                                                   .toDouble(),
                                                           color:
-                                                              Design.chart[i %
-                                                                  Design
-                                                                      .chart
+                                                              chartColors[i %
+                                                                  chartColors
                                                                       .length],
                                                           radius: 24,
                                                           showTitle: false,
@@ -806,8 +817,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                           ...List.generate(liveCategories.length, (
                                             i,
                                           ) {
-                                            final swatch = Design
-                                                .chart[i % Design.chart.length];
+                                            final swatch =
+                                                chartColors[i %
+                                                    chartColors.length];
                                             final share =
                                                 liveSummary.expenses <= 0
                                                 ? 0.0
@@ -834,10 +846,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                   color: scheme
                                                       .surfaceContainerLow,
                                                   borderRadius:
-                                                      BorderRadius.circular(14),
+                                                      BorderRadius.circular(
+                                                        sheetTokens.cardRadius,
+                                                      ),
                                                   border: Border.all(
                                                     color:
                                                         scheme.outlineVariant,
+                                                    width:
+                                                        sheetTokens.borderWidth,
                                                   ),
                                                 ),
                                                 child: Column(
@@ -961,6 +977,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                   final live =
                                       ref.watch(dataProvider).value ?? d;
                                   final scheme = Theme.of(sheetCtx).colorScheme;
+                                  final sheetTokens = Design.styleOf(sheetCtx);
                                   final liveEligibleAll = live
                                       .eligibleWalletKeys();
                                   final liveGoal =
@@ -1007,10 +1024,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                           decoration: BoxDecoration(
                                             color: scheme.surfaceContainerLow,
                                             borderRadius: BorderRadius.circular(
-                                              16,
+                                              sheetTokens.cardRadius,
                                             ),
                                             border: Border.all(
                                               color: scheme.outlineVariant,
+                                              width: sheetTokens.borderWidth,
                                             ),
                                           ),
                                           child: Column(
@@ -1023,7 +1041,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                     width: 6,
                                                     height: 6,
                                                     decoration: BoxDecoration(
-                                                      color: scheme.primary,
+                                                      color: sheetTokens
+                                                          .savingsColor,
                                                       shape: BoxShape.circle,
                                                     ),
                                                   ),
@@ -1063,7 +1082,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                       : (liveSaved / liveGoal)
                                                             .clamp(0, 1),
                                                   minHeight: 6,
-                                                  color: scheme.primary,
+                                                  color:
+                                                      sheetTokens.savingsColor,
                                                   backgroundColor: scheme
                                                       .surfaceContainerHighest,
                                                 ),
@@ -1154,7 +1174,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          14,
+                                                          sheetTokens
+                                                              .cardRadius,
                                                         ),
                                                     side: BorderSide(
                                                       color: active
@@ -1164,6 +1185,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                                 )
                                                           : scheme
                                                                 .outlineVariant,
+                                                      width: sheetTokens
+                                                          .borderWidth,
                                                     ),
                                                   ),
                                                   clipBehavior: Clip.antiAlias,
@@ -1261,8 +1284,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                                               color: active
                                                                   ? scheme
                                                                         .onPrimaryContainer
-                                                                  : scheme
-                                                                        .primary,
+                                                                  : sheetTokens
+                                                                        .savingsColor,
                                                             ),
                                                           ),
                                                           if (active) ...[
@@ -1443,7 +1466,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                   ),
                             ),
                             InkWell(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
                               onTap: withFeedback(
                                 () => setState(
                                   () => _historyShowAll = !_historyShowAll,
@@ -1497,8 +1522,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF10B981),
+                  decoration: BoxDecoration(
+                    color: tokens.heroAccent,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -1510,7 +1535,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: .64),
+                      color: tokens.heroMuted,
                       fontSize: 8.5,
                       letterSpacing: 1.0,
                       fontWeight: FontWeight.w700,
@@ -1526,14 +1551,14 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                         masked
                             ? walletMaskedAmount(d.currency)
                             : money(totalBalance, d.currency),
-                        style: const TextStyle(
-                          color: Color(0xFFF8FAFC),
+                        style: TextStyle(
+                          color: tokens.heroForeground,
                           fontFamily: 'Geist Mono',
                           fontSize: 15,
                           height: 1,
                           fontWeight: FontWeight.w600,
                           letterSpacing: -.3,
-                          fontFeatures: [ui.FontFeature.tabularFigures()],
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -1550,12 +1575,17 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       minimumSize: const Size(32, 32),
                       maximumSize: const Size(32, 32),
                       padding: EdgeInsets.zero,
-                      backgroundColor: Colors.white.withValues(alpha: .08),
-                      foregroundColor: const Color(0xFFF8FAFC),
+                      backgroundColor: tokens.heroForeground.withValues(
+                        alpha: .08,
+                      ),
+                      foregroundColor: tokens.heroForeground,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         side: BorderSide(
-                          color: Colors.white.withValues(alpha: .12),
+                          color: tokens.heroBorder,
+                          width: tokens.borderWidth,
                         ),
                       ),
                     ),
@@ -1573,7 +1603,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               final t = reduce ? (progress >= 0.5 ? 1.0 : 0.0) : progress;
               final curved = Curves.easeOutCubic.transform(t);
               final dark = Theme.of(context).brightness == Brightness.dark;
-              final scheme = Theme.of(context).colorScheme;
+              final pillTokens = Design.styleOf(context);
               return IgnorePointer(
                 ignoring: t <= 0.01,
                 child: Opacity(
@@ -1588,14 +1618,13 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                           height: 48,
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            color: dark
-                                ? scheme.surface
-                                : const Color(0xFF0B0D10),
-                            borderRadius: BorderRadius.circular(24),
+                            color: pillTokens.heroStart,
+                            borderRadius: BorderRadius.circular(
+                              pillTokens.navRadius,
+                            ),
                             border: Border.all(
-                              color: dark
-                                  ? scheme.outlineVariant
-                                  : Colors.white.withValues(alpha: .12),
+                              color: pillTokens.heroBorder,
+                              width: pillTokens.borderWidth,
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -1623,6 +1652,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
   Widget _scopeTag(BuildContext c) {
     final scheme = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final scoped = wallet != null;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 132),
@@ -1630,11 +1660,12 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: scoped ? scheme.primaryContainer : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           border: Border.all(
             color: scoped
                 ? scheme.primary.withValues(alpha: .35)
                 : scheme.outlineVariant,
+            width: tokens.borderWidth,
           ),
         ),
         child: Text(
@@ -1750,9 +1781,8 @@ class _TimelineRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final plannedBlue = dark
-        ? const Color(0xFF60A5FA)
-        : const Color(0xFF2563EB);
+    final tokens = Design.styleOf(context);
+    final plannedBlue = tokens.savingsColor;
     final isCarryover = item.kind == 'carryover';
     final isIncome = item.kind == 'income' || item.kind == 'transfer_in';
     final isExpense = item.kind == 'expense' || item.kind == 'transfer_out';
@@ -1768,13 +1798,13 @@ class _TimelineRow extends StatelessWidget {
       amountColor = scheme.onSurfaceVariant;
       sign = '';
     } else if (isIncome) {
-      amountColor = scheme.primary;
+      amountColor = tokens.positiveColor;
       sign = '+';
     } else if (isExpense) {
       amountColor = scheme.error;
       sign = '−';
     } else if (isSavings) {
-      amountColor = scheme.primary;
+      amountColor = tokens.savingsColor;
       sign = '−';
     } else {
       amountColor = scheme.onSurface;
@@ -1798,16 +1828,16 @@ class _TimelineRow extends StatelessWidget {
       badgeColor = scheme.onSurfaceVariant;
     } else if (isSavings) {
       badgeIcon = LucideIcons.piggyBank;
-      badgeColor = scheme.primary;
+      badgeColor = tokens.savingsColor;
     } else if (isIncome) {
       badgeIcon = LucideIcons.arrowDownLeft;
-      badgeColor = scheme.primary;
+      badgeColor = tokens.positiveColor;
     } else {
       badgeIcon = LucideIcons.arrowUpRight;
       badgeColor = scheme.error;
     }
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(tokens.controlRadius),
       onTap: item.onTap == null ? null : withFeedback(item.onTap!),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 11),
@@ -1821,11 +1851,12 @@ class _TimelineRow extends StatelessWidget {
                 color: isNeutral
                     ? scheme.surfaceContainerLow
                     : badgeColor.withValues(alpha: dark ? .14 : .10),
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
                 border: Border.all(
                   color: isNeutral
                       ? scheme.outlineVariant
                       : badgeColor.withValues(alpha: dark ? .30 : .22),
+                  width: tokens.borderWidth,
                 ),
               ),
               child: Icon(badgeIcon, size: 16, color: badgeColor),
@@ -1916,23 +1947,25 @@ class _CompactPillButton extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
     final fg = accent ? colors.onPrimaryContainer : colors.onSurface;
     final button = Material(
       color: accent
           ? colors.primaryContainer.withValues(alpha: dark ? .70 : .90)
           : colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         side: BorderSide(
           color: accent
               ? colors.primary.withValues(alpha: dark ? .42 : .30)
               : colors.outlineVariant.withValues(alpha: dark ? .80 : .90),
+          width: tokens.borderWidth,
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: withFeedback(onTap),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 54),
           child: Padding(

@@ -281,8 +281,18 @@ Widget sessionTile(
   final theme = Theme.of(c);
   final colors = theme.colorScheme;
   final dark = theme.brightness == Brightness.dark;
+  final tokens = Design.styleOf(c);
+  final cardRadius = BorderRadius.circular(tokens.cardRadius);
+  final badgeRadius = (tokens.controlRadius - 1).clamp(4.0, 14.0).toDouble();
+  final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 12.0).toDouble();
   final running = s.ended == null;
-  final accent = running ? colors.primary : sessionTypeColor(s.kind, dark);
+  final accent = running
+      ? colors.primary
+      : switch (s.kind) {
+          'OJT' => tokens.savingsColor,
+          'Work' => tokens.positiveColor,
+          _ => sessionTypeColor(s.kind, dark),
+        };
   final conditionName = s.note.startsWith('Automatic · ')
       ? s.note.substring('Automatic · '.length)
       : null;
@@ -291,14 +301,17 @@ Widget sessionTile(
     duration: Motion.duration(c, 160),
     curve: Motion.curve,
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: cardRadius,
       border: selecting && selected
-          ? Border.all(color: colors.primary, width: 1.5)
+          ? Border.all(
+              color: colors.primary,
+              width: math.max(1.5, tokens.borderWidth + 0.5),
+            )
           : null,
     ),
     child: Surface(
       padding: EdgeInsets.zero,
-      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      borderRadius: cardRadius,
       child: Material(
         color: selecting && selected
             ? colors.primary.withValues(alpha: dark ? .12 : .06)
@@ -343,8 +356,9 @@ Widget sessionTile(
                   height: 38,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: dark ? .14 : .10),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(badgeRadius),
                     border: Border.all(
+                      width: tokens.borderWidth,
                       color: accent.withValues(alpha: dark ? .28 : .22),
                     ),
                   ),
@@ -406,8 +420,9 @@ Widget sessionTile(
                     ),
                     decoration: BoxDecoration(
                       color: accent.withValues(alpha: dark ? .14 : .10),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(chipRadius),
                       border: Border.all(
+                        width: tokens.borderWidth,
                         color: accent.withValues(alpha: dark ? .28 : .22),
                       ),
                     ),
@@ -467,13 +482,14 @@ Widget sessionTile(
                   child: Material(
                     color: accent.withValues(alpha: dark ? .14 : .09),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(chipRadius),
                       side: BorderSide(
+                        width: tokens.borderWidth,
                         color: accent.withValues(alpha: dark ? .28 : .22),
                       ),
                     ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(chipRadius),
                       onTap: withFeedback(
                         () =>
                             openSyntaxBuilder(c, conditionName: conditionName),

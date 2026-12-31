@@ -28,6 +28,8 @@ class _HoursLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     if (pill) {
       final text = Text(
         label,
@@ -42,13 +44,14 @@ class _HoursLink extends StatelessWidget {
       return Material(
         color: colors.primary.withValues(alpha: dark ? .14 : .09),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(pillRadius),
           side: BorderSide(
             color: colors.primary.withValues(alpha: dark ? .38 : .26),
+            width: tokens.borderWidth,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(pillRadius),
           onTap: withFeedback(onPressed),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -88,8 +91,11 @@ class _HoursRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(
+        (tokens.controlRadius - 4).clamp(4.0, 16.0),
+      ),
       onTap: onTap == null ? null : withFeedback(onTap),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: onTap == null ? 32 : 44),
@@ -144,6 +150,7 @@ class _HoursTotals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return Column(
       children: [
         _HoursRow('Actual', _workDuration(actual ?? totals.gross)),
@@ -154,13 +161,14 @@ class _HoursTotals extends StatelessWidget {
           'Overtime',
           _workDuration(totals.overtime),
           valueColor: totals.overtime > 0
-              ? colors.primary
+              ? tokens.positiveColor
               : colors.onSurfaceVariant,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Divider(
             height: 1,
+            thickness: tokens.borderWidth,
             color: colors.outlineVariant.withValues(alpha: .75),
           ),
         ),
@@ -191,8 +199,10 @@ _BatchPalette _batchPalette(
 ) {
   final colors = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
+  final tokens = Design.styleOf(context);
+  final chart = Design.chartOf(context);
   if (status == OvertimeStatus.received && paymentRecorded) {
-    final accent = colors.primary;
+    final accent = tokens.positiveColor;
     return _BatchPalette(
       background: Color.alphaBlend(
         accent.withValues(alpha: dark ? .11 : .06),
@@ -205,7 +215,9 @@ _BatchPalette _batchPalette(
     );
   }
   if (status == OvertimeStatus.received) {
-    final accent = dark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+    final accent =
+        Color.lerp(tokens.positiveColor, tokens.savingsColor, 0.35) ??
+        tokens.positiveColor;
     return _BatchPalette(
       background: Color.alphaBlend(
         accent.withValues(alpha: dark ? .10 : .06),
@@ -219,7 +231,7 @@ _BatchPalette _batchPalette(
   }
   return switch (status) {
     OvertimeStatus.filed => () {
-      final accent = dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+      final accent = tokens.savingsColor;
       return _BatchPalette(
         background: Color.alphaBlend(
           accent.withValues(alpha: dark ? .10 : .05),
@@ -232,7 +244,7 @@ _BatchPalette _batchPalette(
       );
     }(),
     OvertimeStatus.submitted => () {
-      final accent = dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+      final accent = chart.length > 2 ? chart[2] : colors.primary;
       return _BatchPalette(
         background: Color.alphaBlend(
           accent.withValues(alpha: dark ? .10 : .06),
@@ -280,6 +292,7 @@ class _BatchSessionsTable extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
     final visible = maxRows != null && members.length > maxRows!
         ? members.take(maxRows!).toList()
         : members;
@@ -321,9 +334,10 @@ class _BatchSessionsTable extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow.withValues(alpha: dark ? .72 : .65),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         border: Border.all(
           color: colors.outlineVariant.withValues(alpha: dark ? .75 : .85),
+          width: tokens.borderWidth,
         ),
       ),
       child: Column(
@@ -348,6 +362,7 @@ class _BatchSessionsTable extends StatelessWidget {
           ),
           Divider(
             height: 1,
+            thickness: tokens.borderWidth,
             color: colors.outlineVariant.withValues(alpha: dark ? .70 : .80),
           ),
           for (var i = 0; i < visible.length; i++) ...[
@@ -393,6 +408,7 @@ class _BatchSessionsTable extends StatelessWidget {
             if (i < visible.length - 1)
               Divider(
                 height: 1,
+                thickness: tokens.borderWidth,
                 color: colors.outlineVariant.withValues(alpha: .42),
               ),
           ],
@@ -408,6 +424,7 @@ class _BatchSessionsTable extends StatelessWidget {
             ),
           Divider(
             height: 1,
+            thickness: tokens.borderWidth,
             color: colors.outlineVariant.withValues(alpha: dark ? .75 : .85),
           ),
           Padding(
@@ -463,6 +480,8 @@ class _BatchReceiptCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final iconRadius = (tokens.controlRadius - 3).clamp(4.0, 16.0);
     final entry = payment;
     final body = Container(
       padding: EdgeInsets.symmetric(
@@ -474,9 +493,10 @@ class _BatchReceiptCard extends StatelessWidget {
           palette.accent.withValues(alpha: dark ? .14 : .08),
           colors.surface,
         ),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         border: Border.all(
           color: palette.accent.withValues(alpha: dark ? .42 : .32),
+          width: tokens.borderWidth,
         ),
       ),
       child: Row(
@@ -486,9 +506,10 @@ class _BatchReceiptCard extends StatelessWidget {
             height: 30,
             decoration: BoxDecoration(
               color: palette.accent.withValues(alpha: dark ? .18 : .12),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(iconRadius),
               border: Border.all(
                 color: palette.accent.withValues(alpha: dark ? .32 : .24),
+                width: tokens.borderWidth,
               ),
             ),
             child: Icon(
@@ -546,7 +567,7 @@ class _BatchReceiptCard extends StatelessWidget {
     );
     if (entry == null) return body;
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(tokens.controlRadius),
       onTap: withFeedback(
         () => panel(
           context,
@@ -656,6 +677,7 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
               data.work.sessions[s.id]?.batchId == null,
         );
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return PanelContent(
       header: const PanelHeading(title: 'Combined hours'),
       footer: canGroup
@@ -672,8 +694,11 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: tokens.borderWidth,
+              ),
             ),
             child: _HoursTotals(data.workLedger.combined(sessions)),
           ),
@@ -682,8 +707,11 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Column(
               children: [
@@ -697,6 +725,7 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
                   if (i < sessions.length - 1)
                     Divider(
                       height: 1,
+                      thickness: tokens.borderWidth,
                       color: colors.outlineVariant.withValues(alpha: .55),
                     ),
                 ],
@@ -806,6 +835,8 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
     final countText =
         '(${members.length} ${members.length == 1 ? 'session' : 'sessions'})';
     final theme = Theme.of(context);
+    final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     return PanelContent(
       header: PanelHeading(
         title: data.batchName(batch.id),
@@ -847,8 +878,11 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: palette.background,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.border),
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: palette.border,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -875,9 +909,10 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
                       ),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(chipRadius),
                         border: Border.all(
                           color: theme.colorScheme.outlineVariant,
+                          width: tokens.borderWidth,
                         ),
                       ),
                       child: Text(
@@ -1033,6 +1068,7 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
         ? data.workPolicy
         : WorkPolicy.decode(batch.policy);
     final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return PanelContent(
       header: const PanelHeading(title: 'Session hours'),
       footer: AppButton(label: 'Save hours', busy: busy, onPressed: save),
@@ -1043,8 +1079,11 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outlineVariant),
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Column(
               children: [
@@ -1053,7 +1092,7 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
                   'Overtime eligibility',
                   policy.includes(s.kind) ? 'Eligible' : 'Ineligible',
                   valueColor: policy.includes(s.kind)
-                      ? colors.primary
+                      ? tokens.positiveColor
                       : colors.onSurfaceVariant,
                 ),
               ],
@@ -1064,11 +1103,12 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
             Material(
               color: colors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
                 side: BorderSide(
                   color: isAllDayOt
                       ? colors.primary.withValues(alpha: .42)
                       : colors.outlineVariant,
+                  width: tokens.borderWidth,
                 ),
               ),
               clipBehavior: Clip.antiAlias,
@@ -1111,8 +1151,11 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
             Material(
               color: colors.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: colors.outlineVariant),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
+                side: BorderSide(
+                  color: colors.outlineVariant,
+                  width: tokens.borderWidth,
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: Padding(

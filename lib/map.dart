@@ -179,6 +179,21 @@ class _MapScreenState extends ConsumerState<MapScreen>
     'Locations': Color(0xFFF59E0B),
     'Other': Color(0xFF8B5CF6),
   };
+  static Color categoryColor(BuildContext context, String category) {
+    final palette = Design.styleOf(context).chartPalette;
+    final idx = switch (category) {
+      'Finance' => 0,
+      'Sessions' => 1,
+      'Locations' => 2,
+      'Other' => 3,
+      _ => -1,
+    };
+    if (idx >= 0 && idx < palette.length) {
+      return palette[idx];
+    }
+    return colors[category] ?? const Color(0xFF64748B);
+  }
+
   static const icons = <String, IconData>{
     'Sessions': LucideIcons.clock3,
     'Finance': LucideIcons.wallet,
@@ -722,6 +737,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
     bool busy = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     return IconButton(
       tooltip: label,
       isSelected: active,
@@ -745,7 +761,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
               ? scheme.primary.withValues(alpha: .12)
               : Colors.transparent,
           border: active == true
-              ? Border.all(color: scheme.primary.withValues(alpha: .38))
+              ? Border.all(
+                  color: scheme.primary.withValues(alpha: .38),
+                  width: tokens.borderWidth,
+                )
               : null,
         ),
         child: SkeletonValue(
@@ -791,6 +810,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
     final viewBottom = MediaQuery.viewPaddingOf(c).bottom;
     final scheme = Theme.of(c).colorScheme;
     final dark = Theme.of(c).brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final dateLabel = period == 'day'
         ? DateFormat('EEE, d MMM yyyy').format(range.from)
         : period == 'month'
@@ -985,7 +1005,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       final dimmed = hasSelectionFocus && !highlighted;
                       final markerColor = isCluster
                           ? clusterAmber
-                          : colors[record.category]!;
+                          : categoryColor(c, record.category);
                       final markerSize = isCluster
                           ? (highlighted ? 38.0 : 32.0)
                           : (highlighted ? 22.0 : 15.0);
@@ -1130,7 +1150,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             ),
                             child: Chrome(
                               key: const ValueKey('map-date-pill'),
-                              borderRadius: 20,
+                              borderRadius: tokens.navRadius,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 5,
@@ -1178,7 +1198,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                               child: InkWell(
                                                 onTap: withFeedback(selectDate),
                                                 borderRadius:
-                                                    BorderRadius.circular(10),
+                                                    BorderRadius.circular(
+                                                      tokens.controlRadius,
+                                                    ),
                                                 child: AnimatedSwitcher(
                                                   duration: Motion.duration(
                                                     c,
@@ -1347,7 +1369,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     alignment: Alignment.topCenter,
                     child: Chrome(
                       key: const ValueKey('map-legends'),
-                      borderRadius: 16,
+                      borderRadius: tokens.cardRadius,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 5,
                         vertical: 4,
@@ -1388,17 +1410,17 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                   }
                                 },
                               ),
-                              ...colors.entries.map(
-                                (entry) => _MapSegmentItem(
-                                  label: entry.key,
-                                  icon: icons[entry.key]!,
-                                  color: entry.value,
-                                  selected: categories.contains(entry.key),
+                              ...colors.keys.map(
+                                (category) => _MapSegmentItem(
+                                  label: category,
+                                  icon: icons[category]!,
+                                  color: categoryColor(c, category),
+                                  selected: categories.contains(category),
                                   onTap: () {
                                     ActionFeedback.tap();
                                     setState(() {
-                                      if (!categories.remove(entry.key)) {
-                                        categories.add(entry.key);
+                                      if (!categories.remove(category)) {
+                                        categories.add(category);
                                       }
                                     });
                                     publishContext();
@@ -1417,7 +1439,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       alignment: Alignment.topCenter,
                       child: Chrome(
                         key: const ValueKey('map-trace-pill'),
-                        borderRadius: 14,
+                        borderRadius: tokens.controlRadius,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
@@ -1455,7 +1477,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               child: Material(
                                 type: MaterialType.transparency,
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    math.max(6.0, tokens.controlRadius - 2),
+                                  ),
                                   onTap: withFeedback(clearTraceFocus),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -1498,7 +1522,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       children: [
                         Chrome(
                           key: const ValueKey('map-tools-rail'),
-                          borderRadius: 16,
+                          borderRadius: tokens.cardRadius,
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -1508,7 +1532,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         const SizedBox(height: 10),
                         Chrome(
                           key: const ValueKey('map-zoom-rail'),
-                          borderRadius: 16,
+                          borderRadius: tokens.cardRadius,
                           padding: const EdgeInsets.symmetric(vertical: 2),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -1522,7 +1546,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               }, enabled: ready),
                               Container(
                                 width: 24,
-                                height: 1,
+                                height: tokens.borderWidth,
                                 color: scheme.outlineVariant,
                               ),
                               control('Zoom out', LucideIcons.minus, () {
@@ -1551,7 +1575,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   alignment: Alignment.bottomCenter,
                   child: Chrome(
                     key: const ValueKey('map-unlocated-pill'),
-                    borderRadius: 14,
+                    borderRadius: tokens.controlRadius,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 5,
@@ -1559,7 +1583,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     child: Material(
                       type: MaterialType.transparency,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          math.max(6.0, tokens.controlRadius - 2),
+                        ),
                         onTap: withFeedback(() => showRecords()),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1603,11 +1629,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     ),
                     decoration: BoxDecoration(
                       color: scheme.surface.withValues(alpha: dark ? .78 : .86),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                       border: Border.all(
                         color: scheme.outlineVariant.withValues(
                           alpha: dark ? .85 : .95,
                         ),
+                        width: tokens.borderWidth,
                       ),
                     ),
                     child: Text(
@@ -1663,6 +1690,8 @@ class _MapSegmentItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final itemRadius = math.max(6.0, tokens.controlRadius - 2);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: Semantics(
@@ -1676,13 +1705,13 @@ class _MapSegmentItem extends StatelessWidget {
             type: MaterialType.transparency,
             child: InkWell(
               onTap: enabled ? onTap : null,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(itemRadius),
               child: AnimatedContainer(
                 duration: Motion.duration(context, 150),
                 curve: Motion.curve,
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(itemRadius),
                   color: selected
                       ? color.withValues(alpha: dark ? .18 : .11)
                       : Colors.transparent,
@@ -1690,6 +1719,7 @@ class _MapSegmentItem extends StatelessWidget {
                     color: selected
                         ? color.withValues(alpha: dark ? .36 : .24)
                         : Colors.transparent,
+                    width: tokens.borderWidth,
                   ),
                 ),
                 child: Row(
@@ -1724,10 +1754,12 @@ Widget _mapSheetBadge(
   Color? color,
   double size = 34,
   double iconSize = 17,
-  double radius = 10,
+  double? radius,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final dark = Theme.of(context).brightness == Brightness.dark;
+  final tokens = Design.styleOf(context);
+  final resolvedRadius = radius ?? math.max(6.0, tokens.controlRadius - 2);
   final accented = color != null;
   final tint = color ?? scheme.onSurfaceVariant;
   return Container(
@@ -1737,11 +1769,12 @@ Widget _mapSheetBadge(
       color: accented
           ? tint.withValues(alpha: dark ? .16 : .10)
           : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: BorderRadius.circular(resolvedRadius),
       border: Border.all(
         color: accented
             ? tint.withValues(alpha: dark ? .38 : .25)
             : scheme.outlineVariant,
+        width: tokens.borderWidth,
       ),
     ),
     child: Icon(icon, size: iconSize, color: tint),
@@ -1783,9 +1816,10 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     final hairline = Divider(
       height: 1,
-      thickness: 1,
+      thickness: tokens.borderWidth,
       color: scheme.outlineVariant,
     );
     return PanelContent(
@@ -1797,7 +1831,7 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
           color: scheme.primary,
           size: 36,
           iconSize: 18,
-          radius: 11,
+          radius: tokens.controlRadius,
         ),
       ),
       child: Column(
@@ -1806,7 +1840,6 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
         children: [
           Surface(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(16),
             child: Column(
               children: [
                 SwitchListTile(
@@ -1838,7 +1871,6 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
           const SizedBox(height: 12),
           Surface(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(16),
             child: Column(
               children: [
                 if (widget.showJumpToToday) ...[
@@ -1859,7 +1891,7 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
                   ),
                   Divider(
                     height: 1,
-                    thickness: 1,
+                    thickness: tokens.borderWidth,
                     indent: 66,
                     color: scheme.outlineVariant,
                   ),
@@ -1885,7 +1917,7 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
                 if (selectedCount > 0) ...[
                   Divider(
                     height: 1,
-                    thickness: 1,
+                    thickness: tokens.borderWidth,
                     indent: 66,
                     color: scheme.outlineVariant,
                   ),
@@ -1926,6 +1958,8 @@ class _MapClusterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final itemRadius = math.max(tokens.controlRadius, tokens.cardRadius - 4);
     final countLabel = records.length > 99 ? '99+' : '${records.length}';
     return PanelContent(
       header: Padding(
@@ -1943,11 +1977,12 @@ class _MapClusterSheet extends StatelessWidget {
                     color: _MapScreenState.clusterAmber.withValues(
                       alpha: dark ? .18 : .12,
                     ),
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(tokens.controlRadius),
                     border: Border.all(
                       color: _MapScreenState.clusterAmber.withValues(
                         alpha: dark ? .48 : .36,
                       ),
+                      width: tokens.borderWidth,
                     ),
                   ),
                   alignment: Alignment.center,
@@ -1986,7 +2021,7 @@ class _MapClusterSheet extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: scheme.primary,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(tokens.controlRadius),
                     ),
                   ),
                   onPressed: withFeedback(() {
@@ -2037,11 +2072,14 @@ class _MapClusterSheet extends StatelessWidget {
         itemBuilder: (context, index) {
           final record = records[index];
           final kind = record.details['kind']?.toString();
-          final catColor = _MapScreenState.colors[record.category]!;
+          final catColor = _MapScreenState.categoryColor(
+            context,
+            record.category,
+          );
           final isTraced = selected.contains(record.id);
           return Surface(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(itemRadius),
             child: ListTile(
               leading: _mapSheetBadge(
                 context,
@@ -2049,7 +2087,6 @@ class _MapClusterSheet extends StatelessWidget {
                 color: catColor,
                 size: 32,
                 iconSize: 15,
-                radius: 9,
               ),
               title: Text(
                 record.title,
@@ -2117,7 +2154,8 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
   Widget build(BuildContext context) {
     final record = widget.record;
     final scheme = Theme.of(context).colorScheme;
-    final catColor = _MapScreenState.colors[record.category]!;
+    final tokens = Design.styleOf(context);
+    final catColor = _MapScreenState.categoryColor(context, record.category);
     final kind = record.details['kind']?.toString();
     final categoryTag = kind != null && kind.isNotEmpty
         ? kind
@@ -2131,7 +2169,7 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
             color: catColor,
             size: 38,
             iconSize: 18,
-            radius: 11,
+            radius: tokens.controlRadius,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2186,7 +2224,6 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
         children: [
           Surface(
             padding: const EdgeInsets.all(16),
-            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2195,7 +2232,11 @@ class _MapLocationSheetState extends State<_MapLocationSheet> {
                   style: Theme.of(context).textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                Divider(height: 20, thickness: 1, color: scheme.outlineVariant),
+                Divider(
+                  height: 20,
+                  thickness: tokens.borderWidth,
+                  color: scheme.outlineVariant,
+                ),
                 SelectableText(
                   logDetails(record.row),
                   style: Theme.of(context).textTheme.bodySmall
@@ -2236,6 +2277,8 @@ class _MapRouteSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final itemRadius = math.max(tokens.controlRadius, tokens.cardRadius - 4);
     final span =
         '${DateFormat('d MMM · HH:mm').format(route.start)} – ${DateFormat('HH:mm').format(route.end)}';
     return PanelContent(
@@ -2247,7 +2290,7 @@ class _MapRouteSheet extends StatelessWidget {
             color: scheme.primary,
             size: 38,
             iconSize: 18,
-            radius: 11,
+            radius: tokens.controlRadius,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2274,7 +2317,7 @@ class _MapRouteSheet extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: scheme.primary,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(tokens.controlRadius),
               ),
             ),
             onPressed: withFeedback(
@@ -2291,10 +2334,13 @@ class _MapRouteSheet extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final record = route.records[index];
-          final catColor = _MapScreenState.colors[record.category]!;
+          final catColor = _MapScreenState.categoryColor(
+            context,
+            record.category,
+          );
           return Surface(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(itemRadius),
             child: ListTile(
               leading: Container(
                 width: 28,
@@ -2302,9 +2348,10 @@ class _MapRouteSheet extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: catColor.withValues(alpha: dark ? .18 : .12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(tokens.tileRadius),
                   border: Border.all(
                     color: catColor.withValues(alpha: dark ? .40 : .28),
+                    width: tokens.borderWidth,
                   ),
                 ),
                 child: Text(
@@ -2386,6 +2433,9 @@ class _MapLogSheetState extends State<_MapLogSheet> {
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Design.styleOf(c).controlRadius),
+        ),
       ),
     ),
     child: PanelContent(
@@ -2516,7 +2566,10 @@ class _MapLogSheetState extends State<_MapLogSheet> {
                         .format(record.time),
                     leading: Checkbox(
                       value: selected.contains(record.id),
-                      activeColor: _MapScreenState.colors[record.category],
+                      activeColor: _MapScreenState.categoryColor(
+                        c,
+                        record.category,
+                      ),
                       semanticLabel: 'Select ${record.title}',
                       onChanged: (_) {
                         ActionFeedback.tap();
@@ -2610,9 +2663,10 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
   Widget build(BuildContext context) {
     final valid = draft.until.isAfter(draft.from);
     final scheme = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
     final hairline = Divider(
       height: 1,
-      thickness: 1,
+      thickness: tokens.borderWidth,
       color: scheme.outlineVariant,
     );
 
@@ -2635,7 +2689,7 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
                 color: accent ? scheme.primary : null,
                 size: 30,
                 iconSize: 15,
-                radius: 8,
+                radius: tokens.tileRadius,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -2695,7 +2749,6 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
         children: [
           Surface(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2712,7 +2765,7 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
                       ),
                       VerticalDivider(
                         width: 1,
-                        thickness: 1,
+                        thickness: tokens.borderWidth,
                         color: scheme.outlineVariant,
                       ),
                       rangeCell(
@@ -2756,7 +2809,7 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
                         ),
                         VerticalDivider(
                           width: 1,
-                          thickness: 1,
+                          thickness: tokens.borderWidth,
                           color: scheme.outlineVariant,
                         ),
                         rangeCell(

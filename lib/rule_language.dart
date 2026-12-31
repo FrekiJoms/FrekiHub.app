@@ -130,6 +130,7 @@ abstract final class RuleCatalog {
         'Foreground Map fix accuracy in meters; zero when absent',
     'map.current_location_sample_epoch': 'User-location fix epoch milliseconds; zero when absent, expires after two minutes',
     'settings.theme': 'light, dark or system',
+    'settings.uiStyle': 'obsidian, cupertino or atelier',
     'settings.sound': 'Sound effects enabled',
     'activity_logs.enabled': 'Activity logging enabled',
     'activity_logs.count': 'Saved activity count',
@@ -286,6 +287,7 @@ abstract final class RuleCatalog {
           ? mapContext['map.current_location_accuracy']
           : 0,
       'settings.theme': data.prefs['theme'] ?? 'system',
+      'settings.uiStyle': data.prefs['uiStyle'] ?? 'obsidian',
       'settings.sound': data.prefs['sound'] == 'true',
       'activity_logs.enabled': data.prefs['activityLogging'] == 'true',
       'activity_logs.count':
@@ -315,6 +317,7 @@ abstract final class RuleCatalog {
         'settings.${pref.key}': pref.value,
     }..addAll({
       'settings.theme': data.prefs['theme'] ?? 'system',
+      'settings.uiStyle': data.prefs['uiStyle'] ?? 'obsidian',
       'settings.sound': data.prefs['sound'] == 'true',
     });
   }

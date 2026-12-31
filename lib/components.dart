@@ -12,7 +12,7 @@ class PageTitle extends StatelessWidget {
       style: Theme.of(context).textTheme.headlineSmall?.copyWith(
         fontSize: 24,
         fontWeight: FontWeight.w700,
-        letterSpacing: 0.4,
+        letterSpacing: Design.styleOf(context).titleTracking,
       ),
     ),
   );
@@ -475,13 +475,13 @@ abstract final class FloatingDepth {
 class Surface extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  final BorderRadius borderRadius;
+  final BorderRadius? borderRadius;
   final bool floating;
   const Surface({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(20),
-    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.borderRadius,
     this.floating = false,
   });
   @override
@@ -489,28 +489,23 @@ class Surface extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final radius = borderRadius ?? BorderRadius.circular(tokens.cardRadius);
+    final borderColor = dark && tokens.style == UiStyle.cupertino
+        ? Colors.white.withValues(alpha: 0.09)
+        : colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0);
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0),
-        ),
+        borderRadius: radius,
+        border: Border.all(color: borderColor, width: tokens.borderWidth),
         boxShadow: floating
             ? FloatingDepth.shadows(context)
-            : dark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: .04),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+            : tokens.cardShadows,
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: borderRadius,
+        borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: Padding(padding: padding, child: child),
       ),
@@ -524,6 +519,16 @@ abstract final class LiquidGlassStyle {
 
   static List<BoxShadow> shadows(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    if (tokens.flatSurfaces) {
+      return [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: dark ? .22 : .06),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ];
+    }
     return [
       BoxShadow(
         color: Colors.black.withValues(alpha: dark ? .34 : .14),
@@ -541,20 +546,46 @@ abstract final class LiquidGlassStyle {
   static LiquidGlassSettings settings({bool swiping = false}) =>
       LiquidGlassSettings(blur: swiping ? 0 : 18, thickness: swiping ? 8 : 18);
 
+  static LiquidGlassSettings settingsFor(
+    BuildContext context, {
+    bool swiping = false,
+  }) {
+    final tokens = Design.styleOf(context);
+    return LiquidGlassSettings(
+      blur: swiping ? 0 : tokens.glassBlur,
+      thickness: swiping ? 8 : tokens.glassThickness,
+    );
+  }
+
   static BoxDecoration surfaceDecoration(
     BuildContext context, {
-    double radius = defaultRadius,
+    double? radius,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return BoxDecoration(
-      borderRadius: BorderRadius.circular(radius),
-      color: scheme.surface.withValues(alpha: dark ? .78 : .82),
-      border: Border.all(
-        color: dark
+    final tokens = Design.styleOf(context);
+    final resolvedRadius = radius ?? defaultRadius;
+    final borderColor = switch (tokens.style) {
+      UiStyle.atelier => scheme.outlineVariant.withValues(
+        alpha: dark ? .95 : .90,
+      ),
+      UiStyle.cupertino =>
+        dark
+            ? Colors.white.withValues(alpha: 0.14)
+            : Colors.white.withValues(alpha: .88),
+      UiStyle.obsidian =>
+        dark
             ? scheme.outlineVariant.withValues(alpha: .95)
             : Colors.white.withValues(alpha: .82),
-        width: 0.9,
+    };
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(resolvedRadius),
+      color: scheme.surface.withValues(
+        alpha: dark ? tokens.glassDarkAlpha : tokens.glassLightAlpha,
+      ),
+      border: Border.all(
+        color: borderColor,
+        width: tokens.style == UiStyle.obsidian ? 0.9 : tokens.borderWidth,
       ),
     );
   }
@@ -581,7 +612,7 @@ class Chrome extends StatelessWidget {
       child: GlassContainer(
         useOwnLayer: true,
         shape: LiquidRoundedSuperellipse(borderRadius: borderRadius),
-        settings: LiquidGlassStyle.settings(),
+        settings: LiquidGlassStyle.settingsFor(context),
         padding: EdgeInsets.zero,
         child: Container(
           padding: padding,
@@ -668,6 +699,8 @@ Future<T?> showChoiceMenu<T>(
       Navigator.of(anchor).overlay!.context.findRenderObject()! as RenderBox;
   final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
   final theme = Theme.of(anchor);
+  final tokens = Design.styleOf(anchor);
+  final itemRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0).toDouble();
   return showMenu<T>(
     context: anchor,
     position: RelativeRect.fromRect(
@@ -684,8 +717,11 @@ Future<T?> showChoiceMenu<T>(
     elevation: FloatingDepth.elevation,
     shadowColor: FloatingDepth.color(anchor),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-      side: BorderSide(color: theme.colorScheme.outlineVariant),
+      borderRadius: BorderRadius.circular(tokens.cardRadius),
+      side: BorderSide(
+        color: theme.colorScheme.outlineVariant,
+        width: tokens.borderWidth,
+      ),
     ),
     popUpAnimationStyle: AnimationStyle(
       duration: Motion.duration(anchor, 150),
@@ -700,7 +736,7 @@ Future<T?> showChoiceMenu<T>(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(itemRadius),
               color: entry.key == selected
                   ? theme.colorScheme.primaryContainer
                   : Colors.transparent,

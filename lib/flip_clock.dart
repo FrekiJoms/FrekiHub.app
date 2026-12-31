@@ -87,6 +87,7 @@ class _FlapDigitState extends State<_FlapDigit>
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final height = widget.size * 1.5;
     final cardColor = dark
         ? colors.surfaceContainer
@@ -126,11 +127,14 @@ class _FlapDigitState extends State<_FlapDigit>
       width: widget.size * .75,
       height: height,
       foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.tileRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(tokens.tileRadius),
         child: AnimatedBuilder(
           animation: controller,
           builder: (c, _) {

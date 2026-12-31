@@ -310,6 +310,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final navInner = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final today = _dayOnly(DateTime.now());
     final isTodaySelected = _isSameDay(selected, today);
     final modeUnit = ['year', 'month', 'week', 'day'][mode];
@@ -343,7 +345,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       children: [
                         Flexible(
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(navInner),
                             onTap: withFeedback(() async {
                               final picked = await showWheelDatePicker(
                                 context: c,
@@ -447,8 +449,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.outlineVariant),
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
+                  border: Border.all(
+                    color: colors.outlineVariant,
+                    width: tokens.borderWidth,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -463,14 +468,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(navInner),
                         ),
                       ),
                       onPressed: withFeedback(() => shift(-1)),
                       icon: const Icon(LucideIcons.chevronLeft, size: 17),
                     ),
                     Container(
-                      width: 1,
+                      width: tokens.borderWidth,
                       height: 18,
                       color: colors.outlineVariant.withValues(alpha: 0.7),
                     ),
@@ -484,14 +489,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       visualDensity: VisualDensity.compact,
                       style: IconButton.styleFrom(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(navInner),
                         ),
                       ),
                       onPressed: withFeedback(() => shift(1)),
                       icon: const Icon(LucideIcons.chevronRight, size: 17),
                     ),
                     Container(
-                      width: 1,
+                      width: tokens.borderWidth,
                       height: 18,
                       color: colors.outlineVariant.withValues(alpha: 0.7),
                     ),
@@ -506,7 +511,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         visualDensity: VisualDensity.compact,
                         style: IconButton.styleFrom(
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(navInner),
                           ),
                         ),
                         onPressed: withFeedback(() async {
@@ -644,6 +649,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final cardRadius = BorderRadius.circular(tokens.cardRadius);
     final today = _dayOnly(DateTime.now());
     final isCurrentMonth =
         first.year == today.year && first.month == today.month;
@@ -660,26 +667,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return Container(
       foregroundDecoration: isCurrentMonth
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: cardRadius,
               border: Border.all(
                 color: colors.primary.withValues(alpha: dark ? 0.65 : 0.50),
-                width: 1.2,
+                width: math.max(1.2, tokens.borderWidth),
               ),
             )
           : isSelectedMonth
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: colors.outline.withValues(alpha: 0.55)),
+              borderRadius: cardRadius,
+              border: Border.all(
+                color: colors.outline.withValues(alpha: 0.55),
+                width: tokens.borderWidth,
+              ),
             )
           : null,
       child: Surface(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: cardRadius,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             InkWell(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(
+                (tokens.controlRadius - 4).clamp(4.0, 16.0),
+              ),
               onTap: withFeedback(() {
                 _periodDir = 0;
                 setState(() {
@@ -719,7 +731,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: colors.primaryContainer,
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(
+                            (tokens.tileRadius - 2).clamp(3.0, 12.0),
+                          ),
                           border: Border.all(
                             color: colors.primary.withValues(
                               alpha: dark ? 0.38 : 0.25,
@@ -859,6 +873,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final gridStart = DateTime(selected.year, selected.month, 1 - offset);
     final monthKey = ValueKey('month:${selected.year}-${selected.month}');
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final dur = Motion.duration(c);
 
     return LayoutBuilder(
@@ -906,7 +921,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               },
               child: Surface(
                 padding: const EdgeInsets.fromLTRB(8, 10, 8, 4),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -971,7 +986,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     ),
                     Divider(
                       height: 1,
-                      thickness: 1,
+                      thickness: tokens.borderWidth,
                       color: colors.outlineVariant.withValues(alpha: 0.55),
                     ),
                     Semantics(
@@ -980,7 +995,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           ? 'Expand month grid'
                           : 'Collapse month grid',
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          (tokens.controlRadius - 2).clamp(4.0, 16.0),
+                        ),
                         onTap: compactHeight
                             ? null
                             : withFeedback(() => _setCollapsed(!collapsed)),
@@ -1079,6 +1096,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final today = _dayOnly(DateTime.now());
     final isSelected = _isSameDay(date, selected);
     final isToday = _isSameDay(date, today);
@@ -1092,7 +1110,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       label:
           '${DateFormat('EEEE, d MMMM yyyy').format(date)}, ${items.length} records',
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         onTap: withFeedback(() => _selectDate(date)),
         onLongPress: withFeedback(
           () => panel(c, DayPanel(day: dayKey(date), initialData: widget.data)),
@@ -1120,7 +1138,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           color: colors.primary.withValues(
                             alpha: dark ? 0.65 : 0.55,
                           ),
-                          width: 1.2,
+                          width: math.max(1.2, tokens.borderWidth),
                         )
                       : null,
                 ),
@@ -1171,7 +1189,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: colors.primaryContainer,
-                                    borderRadius: BorderRadius.circular(5),
+                                    borderRadius: BorderRadius.circular(
+                                      (tokens.tileRadius - 2).clamp(3.0, 10.0),
+                                    ),
                                     border: Border.all(
                                       color: colors.primary.withValues(
                                         alpha: dark ? 0.34 : 0.22,
@@ -1226,10 +1246,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     required bool isSelected,
     required bool dimmed,
   }) {
-    final colors = Theme.of(c).colorScheme;
     final dotColors = <Color>[
-      for (final s in daySessions.take(2)) sessionTypeColor(s.kind, dark),
-      for (final e in dayEntries.take(2)) _entryColor(colors, e, dark),
+      for (final s in daySessions.take(2)) _sessionChartColor(c, s.kind),
+      for (final e in dayEntries.take(2)) _entryColor(c, e),
     ];
     final alpha = dimmed ? 0.45 : 0.92;
     return SizedBox(
@@ -1263,6 +1282,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final colors = Theme.of(c).colorScheme;
     final dark = themeBrightness(c);
     final theme = Theme.of(c);
+    final tokens = Design.styleOf(c);
+    final cardRadius = BorderRadius.circular(tokens.cardRadius);
+    final dayPillRadius = (tokens.controlRadius - 2).clamp(4.0, 16.0);
     final today = _dayOnly(DateTime.now());
     final now = DateTime.now();
     final bottomClearance = MediaQuery.viewPaddingOf(c).bottom + 96;
@@ -1280,7 +1302,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               onHorizontalDragEnd: _handleHorizontalSwipe,
               child: Surface(
                 padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: cardRadius,
                 child: Column(
                   children: [
                     Row(
@@ -1315,7 +1337,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           final dayEntries = entries(d);
                           return Expanded(
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(
+                                dayPillRadius,
+                              ),
                               onTap: withFeedback(() {
                                 _selectDate(d);
                                 panel(
@@ -1332,7 +1356,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(
+                                    dayPillRadius,
+                                  ),
                                   color: isSel
                                       ? (isToday
                                             ? colors.primaryContainer
@@ -1345,6 +1371,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                                   alpha: 0.45,
                                                 )
                                               : colors.outlineVariant,
+                                          width: tokens.borderWidth,
                                         )
                                       : null,
                                 ),
@@ -1411,7 +1438,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                                   color:
                                                       colors.primaryContainer,
                                                   borderRadius:
-                                                      BorderRadius.circular(5),
+                                                      BorderRadius.circular(
+                                                        (tokens.tileRadius - 2)
+                                                            .clamp(3.0, 10.0),
+                                                      ),
                                                   border: Border.all(
                                                     color: colors.primary
                                                         .withValues(
@@ -1459,9 +1489,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             Expanded(
               child: Surface(
                 padding: EdgeInsets.zero,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: cardRadius,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: cardRadius,
                   child: SingleChildScrollView(
                     controller: _weekScroll,
                     padding: EdgeInsets.only(bottom: bottomClearance),
@@ -1522,6 +1552,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                                     .withValues(
                                                       alpha: dark ? 0.55 : 0.75,
                                                     ),
+                                                width: tokens.borderWidth,
                                               ),
                                             ),
                                           ),
@@ -1576,6 +1607,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     required bool dark,
   }) {
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     final colLeft = _timeGutter + colIndex * colWidth;
     final dayStart = DateTime(date.year, date.month, date.day);
     final dayEnd = dayStart.add(const Duration(days: 1));
@@ -1617,6 +1649,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   color: colors.outlineVariant.withValues(
                     alpha: dark ? 0.55 : 0.75,
                   ),
+                  width: tokens.borderWidth,
                 ),
               ),
             ),
@@ -1711,15 +1744,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   Widget _buildWeekSessionBlock(BuildContext c, Session s, bool dark) {
-    final accent = sessionTypeColor(s.kind, dark);
+    final accent = _sessionChartColor(c, s.kind);
     final colors = Theme.of(c).colorScheme;
+    final tokens = Design.styleOf(c);
     return Material(
       color: accent.withValues(alpha: dark ? 0.20 : 0.12),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(
+          (tokens.controlRadius - 4).clamp(4.0, 16.0),
+        ),
         side: BorderSide(
           color: accent.withValues(alpha: dark ? 0.42 : 0.30),
-          width: 0.8,
+          width: math.max(0.8, tokens.borderWidth),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1794,6 +1830,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
     final today = _dayOnly(DateTime.now());
     final isToday = _isSameDay(selected, today);
     final daySessions = sessions(selected);
@@ -1802,7 +1839,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     return Surface(
       padding: const EdgeInsets.all(16),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(tokens.cardRadius),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -1945,6 +1982,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final es = entries(selected);
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(c);
     final bottomClearance = MediaQuery.viewPaddingOf(c).bottom + 96;
     final isToday = _isSameDay(selected, _dayOnly(DateTime.now()));
 
@@ -2006,7 +2044,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         if (ss.isEmpty && es.isEmpty)
           Surface(
             padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(tokens.cardRadius),
             child: Column(
               children: [
                 Container(
@@ -2014,8 +2052,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   height: 38,
                   decoration: BoxDecoration(
                     color: colors.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: colors.outlineVariant),
+                    borderRadius: BorderRadius.circular(
+                      (tokens.controlRadius - 1).clamp(4.0, 16.0),
+                    ),
+                    border: Border.all(
+                      color: colors.outlineVariant,
+                      width: tokens.borderWidth,
+                    ),
                   ),
                   child: Icon(
                     LucideIcons.calendarCheck2,
@@ -2112,6 +2155,8 @@ class _CalendarModeControl extends StatelessWidget {
   Widget build(BuildContext c) {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
+    final tokens = Design.styleOf(c);
+    final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
     final dur = Motion.duration(c, 210);
     final alignment = Alignment(-1 + (2 * index) / (_labels.length - 1), 0);
 
@@ -2119,8 +2164,11 @@ class _CalendarModeControl extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        border: Border.all(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
       ),
       child: SizedBox(
         height: 34,
@@ -2135,7 +2183,7 @@ class _CalendarModeControl extends StatelessWidget {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(innerRadius),
                     color: colors.primary,
                   ),
                 ),
@@ -2149,7 +2197,7 @@ class _CalendarModeControl extends StatelessWidget {
                     button: true,
                     selected: active,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(9),
+                      borderRadius: BorderRadius.circular(innerRadius),
                       onTap: () => onChanged(i),
                       child: Center(
                         child: Padding(
@@ -2200,6 +2248,8 @@ class _CompactActionPill extends StatelessWidget {
     final theme = Theme.of(c);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(c);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     final fg = filled ? colors.primary : colors.onSurface;
     final bg = filled ? colors.primaryContainer : colors.surfaceContainerLow;
     final border = filled
@@ -2209,8 +2259,8 @@ class _CompactActionPill extends StatelessWidget {
     return Material(
       color: bg,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: border),
+        borderRadius: BorderRadius.circular(pillRadius),
+        side: BorderSide(color: border, width: tokens.borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -2241,12 +2291,16 @@ class _CompactActionPill extends StatelessWidget {
 bool themeBrightness(BuildContext c) =>
     Theme.of(c).brightness == Brightness.dark;
 
-Color _entryColor(ColorScheme colors, Entry e, bool dark) => switch (e.kind) {
-  'income' => colors.primary,
-  'savings' => dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
-  'transfer_in' || 'transfer_out' => colors.onSurfaceVariant,
-  _ => colors.error,
-};
+Color _entryColor(BuildContext c, Entry e) {
+  final colors = Theme.of(c).colorScheme;
+  final tokens = Design.styleOf(c);
+  return switch (e.kind) {
+    'income' => tokens.positiveColor,
+    'savings' => tokens.savingsColor,
+    'transfer_in' || 'transfer_out' => colors.onSurfaceVariant,
+    _ => colors.error,
+  };
+}
 
 IconData _entryIcon(Entry e) {
   final isTransfer = e.kind == 'transfer_in' || e.kind == 'transfer_out';
@@ -2262,8 +2316,11 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
   final theme = Theme.of(c);
   final colors = theme.colorScheme;
   final dark = theme.brightness == Brightness.dark;
+  final tokens = Design.styleOf(c);
+  final cardRadius = BorderRadius.circular(tokens.cardRadius);
+  final iconRadius = (tokens.controlRadius - 2).clamp(4.0, 16.0);
   final isTransfer = e.kind == 'transfer_in' || e.kind == 'transfer_out';
-  final accent = _entryColor(colors, e, dark);
+  final accent = _entryColor(c, e);
   final title = isTransfer
       ? (e.kind == 'transfer_out'
             ? '${e.method} -> ${e.category}'
@@ -2275,17 +2332,18 @@ Widget _buildEntryCard(BuildContext c, AppData d, Entry e) {
 
   return Surface(
     padding: EdgeInsets.zero,
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: cardRadius,
     child: ListTile(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: cardRadius),
       leading: Container(
         width: 34,
         height: 34,
         decoration: BoxDecoration(
           color: accent.withValues(alpha: dark ? 0.16 : 0.10),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(iconRadius),
           border: Border.all(
             color: accent.withValues(alpha: dark ? 0.34 : 0.22),
+            width: tokens.borderWidth,
           ),
         ),
         child: Icon(_entryIcon(e), size: 16, color: accent),
