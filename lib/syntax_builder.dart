@@ -903,9 +903,10 @@ class _SyntaxBuilderScreenState extends ConsumerState<SyntaxBuilderScreen>
                                       ),
                                       IconButton(
                                         tooltip: 'Delete condition',
-                                        icon: const Icon(
+                                        icon: Icon(
                                           LucideIcons.trash2,
                                           size: 17,
+                                          color: colors.error,
                                         ),
                                         onPressed: busy
                                             ? null

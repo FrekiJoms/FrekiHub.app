@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.8.0', versionCode: 16);
+          const AppVersionInfo(versionName: '1.8.1', versionCode: 17);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -318,13 +318,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               AppButton(
                 label: 'Clear all data',
+                quiet: true,
+                destructive: true,
                 onPressed: typed.text == 'DELETE'
                     ? () => Navigator.pop(c, true)
                     : null,
               ),
               AppButton(
                 label: 'Cancel',
-                secondary: true,
+                quiet: true,
                 onPressed: () => Navigator.pop(c, false),
               ),
             ],
@@ -698,8 +700,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  OutlinedButton.icon(
+                  TextButton.icon(
                     onPressed: withFeedback(busy ? null : clearCache),
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      side: BorderSide.none,
+                      foregroundColor: colors.onSurfaceVariant,
+                    ),
                     icon: const Icon(LucideIcons.sparkles, size: 18),
                     label: SkeletonValue(
                       loading: busy && busyAction == 'cache',
@@ -757,14 +764,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             valuePill(
-                              'v${appVersion?.versionName ?? '1.8.0'}',
+                              'v${appVersion?.versionName ?? '1.8.1'}',
                               accent: true,
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.8.0'} · Local storage · No account',
+                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.8.1'} · Local storage · No account',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.6,
@@ -974,7 +981,7 @@ class _ExportOptionsSheetState extends State<_ExportOptionsSheet> {
           ),
           AppButton(
             label: 'Cancel',
-            secondary: true,
+            quiet: true,
             onPressed: () => Navigator.pop(context),
           ),
         ],
@@ -1885,7 +1892,13 @@ class _ManageListState extends ConsumerState<_ManageList> {
                 icon: SkeletonValue(
                   loading: saving && savingItem == item,
                   semanticsLabel: 'Removing $item',
-                  child: const Icon(LucideIcons.x, size: 18),
+                  child: Icon(
+                    LucideIcons.x,
+                    size: 18,
+                    color: saving || items.length <= 1
+                        ? null
+                        : Theme.of(c).colorScheme.error,
+                  ),
                 ),
               ),
             ),

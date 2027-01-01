@@ -102,30 +102,43 @@ Future<bool> confirm(
   String title,
   String detail, {
   String action = 'Delete',
-}) async =>
-    await panel<bool>(
-      context,
-      Builder(
-        builder: (context) => PanelContent(
-          header: PanelHeading(title: title),
-          footer: PanelActions(
-            children: [
-              AppButton(
-                label: action,
-                onPressed: () => Navigator.pop(context, true),
-              ),
-              AppButton(
-                label: 'Cancel',
-                secondary: true,
-                onPressed: () => Navigator.pop(context, false),
-              ),
-            ],
+  bool? destructive,
+}) async {
+  final isDestructive =
+      destructive ??
+      const [
+        'delete',
+        'remove',
+        'clear',
+        'dissolve',
+        'ungroup',
+      ].any((w) => action.toLowerCase().contains(w));
+  return await panel<bool>(
+        context,
+        Builder(
+          builder: (context) => PanelContent(
+            header: PanelHeading(title: title),
+            footer: PanelActions(
+              children: [
+                AppButton(
+                  label: action,
+                  quiet: isDestructive,
+                  destructive: isDestructive,
+                  onPressed: () => Navigator.pop(context, true),
+                ),
+                AppButton(
+                  label: 'Cancel',
+                  quiet: true,
+                  onPressed: () => Navigator.pop(context, false),
+                ),
+              ],
+            ),
+            child: Text(detail),
           ),
-          child: Text(detail),
         ),
-      ),
-    ) ??
-    false;
+      ) ??
+      false;
+}
 
 class _PanelScope extends InheritedWidget {
   final VoidCallback measureAfterLayout;

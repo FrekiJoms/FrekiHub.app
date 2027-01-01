@@ -357,16 +357,24 @@ class AppButton extends StatelessWidget {
       semanticsLabel: '$label in progress',
       child: Text(label),
     );
-    if (quiet) {
-      return TextButton(
-        onPressed: action,
-        style: destructive
-            ? TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-              )
-            : null,
-        child: text,
+    if (quiet || destructive) {
+      final colors = Theme.of(context).colorScheme;
+      final style = TextButton.styleFrom(
+        backgroundColor: Colors.transparent,
+        side: BorderSide.none,
+        foregroundColor: destructive ? colors.error : colors.onSurfaceVariant,
+        textStyle: TextStyle(
+          fontWeight: destructive ? FontWeight.w700 : FontWeight.w600,
+        ),
       );
+      return icon == null
+          ? TextButton(onPressed: action, style: style, child: text)
+          : TextButton.icon(
+              onPressed: action,
+              style: style,
+              icon: Icon(icon, size: 18),
+              label: text,
+            );
     }
     if (secondary) {
       return icon == null
@@ -387,12 +395,12 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// Compact circular icon-only action button (e.g. destructive Delete/Remove or Reset).
+/// Compact icon-only action button (e.g. destructive Delete/Remove or Reset).
 class AppIconAction extends StatefulWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
-  final bool destructive, busy, secondary;
+  final bool destructive, busy, secondary, bordered;
   const AppIconAction({
     super.key,
     required this.icon,
@@ -401,6 +409,7 @@ class AppIconAction extends StatefulWidget {
     this.destructive = false,
     this.busy = false,
     this.secondary = true,
+    this.bordered = false,
   });
 
   @override
@@ -426,13 +435,34 @@ class _AppIconActionState extends State<AppIconAction> {
     final fg = widget.destructive
         ? colors.error
         : widget.secondary
-        ? colors.onSurface
-        : colors.onPrimary;
+        ? (widget.bordered ? colors.onSurface : colors.onSurfaceVariant)
+        : (widget.bordered ? colors.onPrimary : colors.primary);
     final border = widget.destructive
         ? colors.error.withValues(alpha: dark ? .42 : .30)
         : widget.secondary
         ? colors.outlineVariant
         : colors.primary;
+    final inkChild = InkWell(
+      customBorder: const CircleBorder(),
+      onTap: withFeedback(widget.busy ? null : widget.onPressed),
+      child: SizedBox(
+        width: dim,
+        height: dim,
+        child: Center(
+          child: SkeletonValue(
+            loading: widget.busy,
+            semanticsLabel: '${widget.tooltip} in progress',
+            child: Icon(
+              widget.icon,
+              size: 18,
+              color: enabled
+                  ? fg
+                  : colors.onSurfaceVariant.withValues(alpha: .45),
+            ),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       enabled: enabled,
@@ -454,39 +484,25 @@ class _AppIconActionState extends State<AppIconAction> {
             scale: _pressed ? 0.92 : 1.0,
             duration: Motion.duration(context, 100),
             curve: Curves.easeOutCubic,
-            child: Material(
-              color: enabled ? bg : colors.surfaceContainerLow,
-              shape: CircleBorder(
-                side: BorderSide(
-                  color: enabled
-                      ? border
-                      : colors.outlineVariant.withValues(alpha: .5),
-                  width: tokens.borderWidth,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: withFeedback(widget.busy ? null : widget.onPressed),
-                child: SizedBox(
-                  width: dim,
-                  height: dim,
-                  child: Center(
-                    child: SkeletonValue(
-                      loading: widget.busy,
-                      semanticsLabel: '${widget.tooltip} in progress',
-                      child: Icon(
-                        widget.icon,
-                        size: 18,
+            child: widget.bordered
+                ? Material(
+                    color: enabled ? bg : colors.surfaceContainerLow,
+                    shape: CircleBorder(
+                      side: BorderSide(
                         color: enabled
-                            ? fg
-                            : colors.onSurfaceVariant.withValues(alpha: .45),
+                            ? border
+                            : colors.outlineVariant.withValues(alpha: .5),
+                        width: tokens.borderWidth,
                       ),
                     ),
+                    clipBehavior: Clip.antiAlias,
+                    child: inkChild,
+                  )
+                : Material(
+                    type: MaterialType.transparency,
+                    clipBehavior: Clip.antiAlias,
+                    child: inkChild,
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

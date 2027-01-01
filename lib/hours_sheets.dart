@@ -978,6 +978,7 @@ class _OvertimeBatchSheetState extends ConsumerState<_OvertimeBatchSheet> {
             AppButton(
               label: 'Ungroup',
               quiet: true,
+              destructive: true,
               onPressed: busy ? null : _dissolve,
             ),
           ],

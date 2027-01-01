@@ -362,7 +362,7 @@ class _UpdateSheetState extends State<_UpdateSheet>
           ),
           AppButton(
             label: 'Later',
-            secondary: true,
+            quiet: true,
             onPressed: _busy ? null : () => Navigator.pop(context),
           ),
         ],

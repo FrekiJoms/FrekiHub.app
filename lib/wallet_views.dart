@@ -3621,7 +3621,7 @@ class _AddWalletSheetState extends ConsumerState<_AddWalletSheet> {
             ),
             footer: AppButton(
               label: 'Cancel',
-              secondary: true,
+              quiet: true,
               onPressed: () => Navigator.pop(c),
             ),
             scrollable: true,

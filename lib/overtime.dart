@@ -1221,13 +1221,17 @@ class _OvertimeBatchesTab extends StatelessWidget {
                           child: Text('READY TO BATCH', style: sectionStyle),
                         ),
                         Material(
-                          color: colors.surfaceContainerLow,
+                          color: selectedIds.length == unbatched.length
+                              ? Colors.transparent
+                              : colors.surfaceContainerLow,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(chipRadius),
-                            side: BorderSide(
-                              color: colors.outlineVariant,
-                              width: tokens.borderWidth,
-                            ),
+                            side: selectedIds.length == unbatched.length
+                                ? BorderSide.none
+                                : BorderSide(
+                                    color: colors.outlineVariant,
+                                    width: tokens.borderWidth,
+                                  ),
                           ),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(chipRadius),
@@ -1244,7 +1248,9 @@ class _OvertimeBatchesTab extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: colors.primary,
+                                  color: selectedIds.length == unbatched.length
+                                      ? colors.onSurfaceVariant
+                                      : colors.primary,
                                 ),
                               ),
                             ),

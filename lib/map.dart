@@ -1922,12 +1922,18 @@ class _MapOptionsSheetState extends State<_MapOptionsSheet> {
                     color: scheme.outlineVariant,
                   ),
                   ListTile(
-                    leading: _mapSheetBadge(
-                      context,
+                    leading: Icon(
                       LucideIcons.xCircle,
+                      size: 20,
                       color: scheme.error,
                     ),
-                    title: Text('Clear trace selection ($selectedCount)'),
+                    title: Text(
+                      'Clear trace selection ($selectedCount)',
+                      style: TextStyle(
+                        color: scheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     onTap: withFeedback(() {
                       setState(() => selectedCount = 0);
                       widget.onClearSelection();
@@ -2836,7 +2842,7 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
           ),
           AppButton(
             label: 'Cancel',
-            secondary: true,
+            quiet: true,
             onPressed: () => Navigator.pop(context),
           ),
         ],

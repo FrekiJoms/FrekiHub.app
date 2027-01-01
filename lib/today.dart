@@ -542,7 +542,7 @@ class _EndSessionConfirmationState extends State<_EndSessionConfirmation> {
         ),
         AppButton(
           label: 'Keep running',
-          secondary: true,
+          quiet: true,
           onPressed: () => choose(context, false),
         ),
       ],

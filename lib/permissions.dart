@@ -116,7 +116,8 @@ abstract final class PermissionHints {
       benefit: 'In-app updates',
       detail: 'Downloaded updates open Android’s update prompt without leaving the app.',
       control: 'Updates only run when you tap Update. You can revoke this access in Android settings.',
-      next: 'Enable Allow from this source on the next screen, then return here.',
+      next:
+          'Enable Allow from this source on the next screen, then return here.',
       action: 'Allow app installs',
       icon: LucideIcons.download,
     ),
@@ -194,7 +195,7 @@ class PermissionHint extends StatelessWidget {
         ),
         AppButton(
           label: 'Not now',
-          secondary: true,
+          quiet: true,
           onPressed: () => Navigator.pop(context, false),
         ),
       ],

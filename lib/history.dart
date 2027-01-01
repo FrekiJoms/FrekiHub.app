@@ -911,20 +911,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     if (hasActiveQuery) ...[
                                       const SizedBox(width: 8),
                                       Material(
-                                        color: colors.primary.withValues(
-                                          alpha: dark ? .14 : .09,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            chipRadius,
-                                          ),
-                                          side: BorderSide(
-                                            color: colors.primary.withValues(
-                                              alpha: dark ? .35 : .24,
-                                            ),
-                                            width: tokens.borderWidth,
-                                          ),
-                                        ),
+                                        type: MaterialType.transparency,
                                         child: InkWell(
                                           borderRadius: BorderRadius.circular(
                                             chipRadius,
@@ -1255,30 +1242,21 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                     : 'Marking all-day overtime',
                                                 child: Material(
                                                   color: allMarkedAllDay
-                                                      ? colors.primary
-                                                            .withValues(
-                                                              alpha: dark
-                                                                  ? .16
-                                                                  : .10,
-                                                            )
+                                                      ? Colors.transparent
                                                       : colors.primary,
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                           pillRadius,
                                                         ),
-                                                    side: BorderSide(
-                                                      color: colors.primary
-                                                          .withValues(
-                                                            alpha:
-                                                                allMarkedAllDay
-                                                                ? (dark
-                                                                      ? .42
-                                                                      : .32)
-                                                                : 1,
+                                                    side: allMarkedAllDay
+                                                        ? BorderSide.none
+                                                        : BorderSide(
+                                                            color:
+                                                                colors.primary,
+                                                            width: tokens
+                                                                .borderWidth,
                                                           ),
-                                                      width: tokens.borderWidth,
-                                                    ),
                                                   ),
                                                   child: InkWell(
                                                     borderRadius:
@@ -1376,11 +1354,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                             ),
                                           if (selected.isNotEmpty)
                                             Material(
-                                              color: colors.error,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    pillRadius,
-                                                  ),
+                                              type: MaterialType.transparency,
                                               child: InkWell(
                                                 borderRadius:
                                                     BorderRadius.circular(
@@ -1400,7 +1374,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                       Icon(
                                                         LucideIcons.trash2,
                                                         size: 13,
-                                                        color: colors.onError,
+                                                        color: colors.error,
                                                       ),
                                                       const SizedBox(width: 5),
                                                       Flexible(
@@ -1413,8 +1387,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                             fontSize: 12,
                                                             fontWeight:
                                                                 FontWeight.w700,
-                                                            color:
-                                                                colors.onError,
+                                                            color: colors.error,
                                                           ),
                                                         ),
                                                       ),

@@ -165,7 +165,7 @@ class _SessionFormState extends ConsumerState<SessionForm> {
           AppButton(label: 'Save session', busy: saving, onPressed: save),
           AppButton(
             label: 'Cancel',
-            secondary: true,
+            quiet: true,
             onPressed: () => Navigator.pop(c),
           ),
         ],
@@ -444,7 +444,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         ),
         AppButton(
           label: overtimePayment ? 'Dismiss' : 'Cancel',
-          secondary: true,
+          quiet: true,
           onPressed: () => Navigator.pop(c),
         ),
       ],
@@ -691,7 +691,7 @@ class _RuleFormState extends ConsumerState<RuleForm> {
         AppButton(label: 'Save rule', busy: saving, onPressed: save),
         AppButton(
           label: 'Cancel',
-          secondary: true,
+          quiet: true,
           onPressed: () => Navigator.pop(c),
         ),
       ],

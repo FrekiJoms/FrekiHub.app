@@ -270,7 +270,7 @@ void main() {
             ),
             children: [
               AppButton(label: 'Save', onPressed: () {}),
-              AppButton(label: 'Cancel', secondary: true, onPressed: () {}),
+              AppButton(label: 'Cancel', quiet: true, onPressed: () {}),
             ],
           ),
           child: const SizedBox(height: 60, child: Text('Fields')),
@@ -283,6 +283,77 @@ void main() {
       expect(cancelRect.center.dy, closeTo(saveRect.center.dy, 4));
       expect(deleteRect.right, lessThan(cancelRect.left));
       expect(cancelRect.right, lessThan(saveRect.left));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Cancel, Delete, and destructive icon actions render without boxes or borders',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: Design.theme(false),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    confirm(context, 'Delete item?', 'Remove permanently.'),
+                child: const Text('Open confirm'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open confirm'));
+      await tester.pumpAndSettle();
+
+      final deleteButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Delete'),
+      );
+      final cancelButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Cancel'),
+      );
+      final colors = Theme.of(tester.element(find.text('Delete'))).colorScheme;
+      expect(
+        deleteButton.style?.backgroundColor?.resolve(const {}),
+        Colors.transparent,
+      );
+      expect(deleteButton.style?.side?.resolve(const {}), BorderSide.none);
+      expect(
+        deleteButton.style?.foregroundColor?.resolve(const {}),
+        colors.error,
+      );
+      expect(
+        cancelButton.style?.backgroundColor?.resolve(const {}),
+        Colors.transparent,
+      );
+      expect(cancelButton.style?.side?.resolve(const {}), BorderSide.none);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await openSheet(
+        tester,
+        PanelContent(
+          header: const Text('Icon action'),
+          footer: AppIconAction(
+            icon: Icons.delete_outline,
+            tooltip: 'Remove item',
+            destructive: true,
+            onPressed: () {},
+          ),
+          child: const Text('Body'),
+        ),
+      );
+      final iconMaterial = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(AppIconAction),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(iconMaterial.type, MaterialType.transparency);
       expect(tester.takeException(), isNull);
     },
   );
