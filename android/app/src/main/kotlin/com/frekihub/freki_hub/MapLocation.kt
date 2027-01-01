@@ -14,8 +14,8 @@ import android.os.SystemClock
 /** Bounded foreground-only lookup; does not log or evaluate automation rules. */
 object MapLocation {
     private const val MAX_AGE_MS = 120_000L
-    private const val INSTANT_CACHE_AGE_MS = 30_000L
-    private const val INSTANT_CACHE_ACCURACY_M = 25f
+    private const val INSTANT_CACHE_AGE_MS = 60_000L
+    private const val INSTANT_CACHE_ACCURACY_M = 65f
     private const val TARGET_LIVE_ACCURACY_M = 20f
     private const val CALIBRATION_GRACE_MS = 3_000L
     private const val TIMEOUT_MS = 20_000L

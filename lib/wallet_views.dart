@@ -278,7 +278,9 @@ class _WalletSectionState extends ConsumerState<WalletSection> {
     final entries = widget.data.walletEntries(account.name)
       ..sort((a, b) {
         final byDay = b.day.compareTo(a.day);
-        return byDay != 0 ? byDay : b.amount.compareTo(a.amount);
+        if (byDay != 0) return byDay;
+        final byTime = (b.recordedAt ?? 0).compareTo(a.recordedAt ?? 0);
+        return byTime != 0 ? byTime : b.amount.compareTo(a.amount);
       });
     return panel(
       context,
@@ -287,6 +289,7 @@ class _WalletSectionState extends ConsumerState<WalletSection> {
           account: account,
           entries: entries,
           currency: widget.data.currency,
+          clockFormat: widget.data.prefs['clockFormat'] ?? '24',
           masked: _effectiveMasked,
           selected: widget.wallet == account.name,
           onEdit: () {
@@ -615,7 +618,10 @@ class _WalletOverviewCard extends StatelessWidget {
                           alpha: .08,
                         ),
                         foregroundColor: tokens.heroForeground,
-                        shape: CircleBorder(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           side: BorderSide(
                             color: tokens.heroBorder,
                             width: tokens.borderWidth,
@@ -663,7 +669,10 @@ class _WalletOverviewCard extends StatelessWidget {
                       color: wallet != null
                           ? tokens.heroAccent.withValues(alpha: .16)
                           : tokens.heroForeground.withValues(alpha: .08),
-                      shape: StadiumBorder(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         side: BorderSide(
                           color: wallet != null
                               ? tokens.heroAccent.withValues(alpha: .48)
@@ -673,7 +682,9 @@ class _WalletOverviewCard extends StatelessWidget {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        customBorder: const StadiumBorder(),
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
                         onTap: onScope == null ? null : withFeedback(onScope!),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -817,7 +828,10 @@ class _WalletOverviewCard extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
-                        shape: CircleBorder(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           side: BorderSide(
                             color: colors.outlineVariant,
                             width: tokens.borderWidth,
@@ -869,7 +883,10 @@ class _WalletOverviewCard extends StatelessWidget {
                         padding: EdgeInsets.zero,
                         backgroundColor: colors.surfaceContainerLow,
                         foregroundColor: colors.onSurface,
-                        shape: CircleBorder(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            tokens.controlRadius,
+                          ),
                           side: BorderSide(
                             color: colors.outlineVariant,
                             width: tokens.borderWidth,
@@ -1044,13 +1061,14 @@ class _MonthMetric extends StatelessWidget {
         message: label,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          decoration: ShapeDecoration(
+          decoration: BoxDecoration(
             color: colors.surfaceContainerLow,
-            shape: StadiumBorder(
-              side: BorderSide(
-                color: colors.outlineVariant,
-                width: tokens.borderWidth,
-              ),
+            borderRadius: BorderRadius.circular(
+              (tokens.cardRadius - 8).clamp(6.0, 16.0).toDouble(),
+            ),
+            border: Border.all(
+              color: colors.outlineVariant,
+              width: tokens.borderWidth,
             ),
           ),
           child: Row(
@@ -1373,7 +1391,8 @@ class _WalletToolbar extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 backgroundColor: colors.primaryContainer,
                 foregroundColor: colors.onPrimaryContainer,
-                shape: CircleBorder(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.controlRadius),
                   side: BorderSide(
                     color: colors.primary.withValues(alpha: .38),
                     width: tokens.borderWidth,
@@ -2629,6 +2648,7 @@ class _WalletDetail extends StatelessWidget {
   final WalletAccount account;
   final List<Entry> entries;
   final String currency;
+  final String clockFormat;
   final bool masked;
   final bool selected;
   final VoidCallback onEdit, onFront, onTransfer;
@@ -2638,6 +2658,7 @@ class _WalletDetail extends StatelessWidget {
     required this.account,
     required this.entries,
     required this.currency,
+    this.clockFormat = '24',
     required this.masked,
     required this.selected,
     required this.onEdit,
@@ -2821,9 +2842,12 @@ class _WalletDetail extends StatelessWidget {
                             : (entry.note.isEmpty
                                   ? entry.category
                                   : entry.note);
+                        final timeSuffix = entry.recordedAt == null
+                            ? ''
+                            : ' · ${DateFormat(clockFormat == '12' ? 'h:mm a' : 'HH:mm').format(DateTime.fromMillisecondsSinceEpoch(entry.recordedAt!))}';
                         final sub = isTransfer
-                            ? '${entry.day} · ${entry.kind == 'transfer_in' ? 'Transfer from ${entry.category}' : 'Transfer to ${entry.category}'}'
-                            : '${entry.day} · ${entry.category}';
+                            ? '${entry.day}$timeSuffix · ${entry.kind == 'transfer_in' ? 'Transfer from ${entry.category}' : 'Transfer to ${entry.category}'}'
+                            : '${entry.day}$timeSuffix · ${entry.category}';
                         return InkWell(
                           onTap: onOpenEntry == null
                               ? null
@@ -2944,7 +2968,8 @@ class _DetailActionTile extends StatelessWidget {
       opacity: enabled ? 1 : 0.45,
       child: Material(
         color: active ? colors.primaryContainer : colors.surfaceContainerLow,
-        shape: StadiumBorder(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           side: BorderSide(
             color: active
                 ? colors.primary.withValues(alpha: .55)
@@ -2954,7 +2979,7 @@ class _DetailActionTile extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const StadiumBorder(),
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
           onTap: onTap == null ? null : withFeedback(onTap!),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -3943,6 +3968,10 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
   late String _from;
   late String _to;
   late String _day;
+  late String _initialDay;
+  int? _initialRecordedAt;
+  TimeOfDay? _executedTime;
+  bool _timeEdited = false;
   String? _origFrom;
   String? _origTo;
   int _origAmount = 0;
@@ -3976,6 +4005,15 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
         inLeg?.day ??
         widget.initialDay ??
         dayKey(DateTime.now());
+    _initialDay = _day;
+    _initialRecordedAt = outLeg?.recordedAt ?? inLeg?.recordedAt;
+    _executedTime = _isEdit
+        ? (_initialRecordedAt == null
+              ? null
+              : TimeOfDay.fromDateTime(
+                  DateTime.fromMillisecondsSinceEpoch(_initialRecordedAt!),
+                ))
+        : TimeOfDay.now();
     _from =
         outLeg?.method ??
         widget.initialFrom ??
@@ -4102,6 +4140,23 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
       }
       setState(() => _busy = true);
       final db = ref.read(databaseProvider);
+      final int? recordedAt;
+      if (_isEdit && !_timeEdited && _day == _initialDay) {
+        recordedAt = _initialRecordedAt;
+      } else if (_executedTime == null) {
+        recordedAt = null;
+      } else if (!_isEdit && !_timeEdited && _day == dayKey(DateTime.now())) {
+        recordedAt = DateTime.now().millisecondsSinceEpoch;
+      } else {
+        final d = calendarDate(_day);
+        recordedAt = DateTime(
+          d.year,
+          d.month,
+          d.day,
+          _executedTime!.hour,
+          _executedTime!.minute,
+        ).millisecondsSinceEpoch;
+      }
       await db.saveTransfer(
         day: _day,
         amount: minor,
@@ -4110,6 +4165,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
         toMethod: _to,
         note: _note.text.trim(),
         existingOccurrence: widget.existingOccurrence,
+        recordedAt: recordedAt,
       );
       if (mounted) {
         dataToast(
@@ -4510,47 +4566,158 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                 ),
               ],
               const SizedBox(height: 12),
-              Material(
-                color: colors.surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.cardRadius),
-                  side: BorderSide(
-                    color: colors.outlineVariant,
-                    width: tokens.borderWidth,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 2,
-                  ),
-                  leading: Icon(
-                    LucideIcons.calendar,
-                    size: 18,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  title: const Text(
-                    'Date',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: colors.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
+                        side: BorderSide(
+                          color: colors.outlineVariant,
+                          width: tokens.borderWidth,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _busy ? null : _pickDay,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                LucideIcons.calendar,
+                                size: 16,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Date',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Text(
+                                      DateFormat('d MMM yyyy')
+                                          .format(calendarDate(_day)),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  subtitle: Text(
-                    DateFormat('EEEE, d MMMM yyyy').format(calendarDate(_day)),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurfaceVariant,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Material(
+                      color: colors.surfaceContainerLow,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          tokens.controlRadius,
+                        ),
+                        side: BorderSide(
+                          color: colors.outlineVariant,
+                          width: tokens.borderWidth,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: _busy
+                            ? null
+                            : () async {
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                final picked = await showWheelTimePicker(
+                                  context: context,
+                                  initialTime: _executedTime ?? TimeOfDay.now(),
+                                );
+                                if (picked != null && mounted) {
+                                  setState(() {
+                                    _executedTime = picked;
+                                    _timeEdited = true;
+                                  });
+                                }
+                              },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                LucideIcons.clock,
+                                size: 16,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Time',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Text(
+                                      _executedTime == null
+                                          ? 'Not set'
+                                          : DateFormat(
+                                              _liveData.prefs['clockFormat'] ==
+                                                      '12'
+                                                  ? 'h:mm a'
+                                                  : 'HH:mm',
+                                            ).format(
+                                              DateTime(
+                                                2000,
+                                                1,
+                                                1,
+                                                _executedTime!.hour,
+                                                _executedTime!.minute,
+                                              ),
+                                            ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  trailing: Icon(
-                    LucideIcons.chevronRight,
-                    size: 16,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  onTap: _busy ? null : _pickDay,
-                ),
+                ],
               ),
               const SizedBox(height: 12),
               TextField(

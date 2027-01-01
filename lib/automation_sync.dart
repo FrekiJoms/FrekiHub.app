@@ -83,8 +83,9 @@ abstract final class AutomationSync {
     for (final row in compound) {
       final cleaned = _preferResolvedMethod(row.method, '', prefs);
       if (cleaned != row.method) {
-        await (db.update(db.entries)..where((e) => e.id.equals(row.id)))
-            .write(EntriesCompanion(method: Value(cleaned)));
+        await (db.update(db.entries)..where((e) => e.id.equals(row.id))).write(
+          EntriesCompanion(method: Value(cleaned)),
+        );
       }
     }
   }
@@ -243,6 +244,7 @@ abstract final class AutomationSync {
                   method: resolvedMethod,
                   note: event['merchant'] as String,
                   occurrence: id,
+                  recordedAt: time.millisecondsSinceEpoch,
                 ),
                 mode: InsertMode.insertOrIgnore,
               );

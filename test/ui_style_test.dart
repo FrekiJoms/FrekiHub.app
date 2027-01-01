@@ -80,11 +80,11 @@ void main() {
         tokens[(UiStyle.atelier, false)]!.buttonRadius,
         tokens[(UiStyle.liquidGlass, false)]!.buttonRadius,
       },
-      {999.0, 12.0},
+      {12.0, 14.0, 16.0},
     );
-    expect(tokens[(UiStyle.obsidian, false)]!.buttonRadius, 999.0);
-    expect(tokens[(UiStyle.cupertino, false)]!.buttonRadius, 999.0);
-    expect(tokens[(UiStyle.liquidGlass, false)]!.buttonRadius, 999.0);
+    expect(tokens[(UiStyle.obsidian, false)]!.buttonRadius, 12.0);
+    expect(tokens[(UiStyle.cupertino, false)]!.buttonRadius, 14.0);
+    expect(tokens[(UiStyle.liquidGlass, false)]!.buttonRadius, 16.0);
     expect(tokens[(UiStyle.atelier, false)]!.buttonRadius, 12.0);
     expect({
       tokens[(UiStyle.obsidian, false)]!.sheetRadius,

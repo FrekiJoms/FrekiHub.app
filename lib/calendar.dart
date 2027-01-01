@@ -375,7 +375,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             excludeSemantics: true,
                             child: Material(
                               color: colors.primaryContainer,
-                              shape: StadiumBorder(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  tokens.controlRadius,
+                                ),
                                 side: BorderSide(
                                   color: colors.primary.withValues(
                                     alpha: dark ? 0.45 : 0.30,
@@ -2170,12 +2173,13 @@ class _CompactActionPill extends StatelessWidget {
 
     return Material(
       color: bg,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         side: BorderSide(color: border, width: tokens.borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
         onTap: withFeedback(onTap),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -2302,8 +2306,11 @@ Widget _buildEntryCard(
     'transfer' => 'Transfer',
     _ => 'Expense',
   };
+  final timePart = e.recordedAt == null
+      ? ''
+      : '${clockTime(d, e.recordedAt!)} · ';
   final subtitle =
-      '$kindLabel · ${e.method}${e.note.isEmpty ? '' : ' · ${e.note}'}';
+      '$timePart$kindLabel · ${e.method}${e.note.isEmpty ? '' : ' · ${e.note}'}';
   final sign = e.kind == 'income' ? '+' : (e.kind == 'expense' ? '−' : '');
 
   return Material(
@@ -2377,7 +2384,11 @@ Widget _buildEntryCard(
 }
 
 List<Entry> _deduplicateDayEntries(Iterable<Entry> raw) {
-  final sorted = raw.toList()..sort((a, b) => a.id.compareTo(b.id));
+  final sorted = raw.toList()
+    ..sort((a, b) {
+      final byTime = (a.recordedAt ?? 0).compareTo(b.recordedAt ?? 0);
+      return byTime != 0 ? byTime : a.id.compareTo(b.id);
+    });
   final outPrefixes = <String>{
     for (final e in sorted)
       if (e.kind == 'transfer_out' &&

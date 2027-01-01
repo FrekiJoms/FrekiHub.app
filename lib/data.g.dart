@@ -488,6 +488,17 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
+  static const VerificationMeta _recordedAtMeta = const VerificationMeta(
+    'recordedAt',
+  );
+  @override
+  late final GeneratedColumn<int> recordedAt = GeneratedColumn<int>(
+    'recorded_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -499,6 +510,7 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     method,
     note,
     occurrence,
+    recordedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -575,6 +587,12 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         occurrence.isAcceptableOrUnknown(data['occurrence']!, _occurrenceMeta),
       );
     }
+    if (data.containsKey('recorded_at')) {
+      context.handle(
+        _recordedAtMeta,
+        recordedAt.isAcceptableOrUnknown(data['recorded_at']!, _recordedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -620,6 +638,10 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.string,
         data['${effectivePrefix}occurrence'],
       ),
+      recordedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}recorded_at'],
+      ),
     );
   }
 
@@ -639,6 +661,7 @@ class Entry extends DataClass implements Insertable<Entry> {
   final String method;
   final String note;
   final String? occurrence;
+  final int? recordedAt;
   const Entry({
     required this.id,
     required this.day,
@@ -649,6 +672,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     required this.method,
     required this.note,
     this.occurrence,
+    this.recordedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -663,6 +687,9 @@ class Entry extends DataClass implements Insertable<Entry> {
     map['note'] = Variable<String>(note);
     if (!nullToAbsent || occurrence != null) {
       map['occurrence'] = Variable<String>(occurrence);
+    }
+    if (!nullToAbsent || recordedAt != null) {
+      map['recorded_at'] = Variable<int>(recordedAt);
     }
     return map;
   }
@@ -680,6 +707,9 @@ class Entry extends DataClass implements Insertable<Entry> {
       occurrence: occurrence == null && nullToAbsent
           ? const Value.absent()
           : Value(occurrence),
+      recordedAt: recordedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recordedAt),
     );
   }
 
@@ -698,6 +728,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       method: serializer.fromJson<String>(json['method']),
       note: serializer.fromJson<String>(json['note']),
       occurrence: serializer.fromJson<String?>(json['occurrence']),
+      recordedAt: serializer.fromJson<int?>(json['recordedAt']),
     );
   }
   @override
@@ -713,6 +744,7 @@ class Entry extends DataClass implements Insertable<Entry> {
       'method': serializer.toJson<String>(method),
       'note': serializer.toJson<String>(note),
       'occurrence': serializer.toJson<String?>(occurrence),
+      'recordedAt': serializer.toJson<int?>(recordedAt),
     };
   }
 
@@ -726,6 +758,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     String? method,
     String? note,
     Value<String?> occurrence = const Value.absent(),
+    Value<int?> recordedAt = const Value.absent(),
   }) => Entry(
     id: id ?? this.id,
     day: day ?? this.day,
@@ -736,6 +769,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     method: method ?? this.method,
     note: note ?? this.note,
     occurrence: occurrence.present ? occurrence.value : this.occurrence,
+    recordedAt: recordedAt.present ? recordedAt.value : this.recordedAt,
   );
   Entry copyWithCompanion(EntriesCompanion data) {
     return Entry(
@@ -750,6 +784,9 @@ class Entry extends DataClass implements Insertable<Entry> {
       occurrence: data.occurrence.present
           ? data.occurrence.value
           : this.occurrence,
+      recordedAt: data.recordedAt.present
+          ? data.recordedAt.value
+          : this.recordedAt,
     );
   }
 
@@ -764,7 +801,8 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('category: $category, ')
           ..write('method: $method, ')
           ..write('note: $note, ')
-          ..write('occurrence: $occurrence')
+          ..write('occurrence: $occurrence, ')
+          ..write('recordedAt: $recordedAt')
           ..write(')'))
         .toString();
   }
@@ -780,6 +818,7 @@ class Entry extends DataClass implements Insertable<Entry> {
     method,
     note,
     occurrence,
+    recordedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -793,7 +832,8 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.category == this.category &&
           other.method == this.method &&
           other.note == this.note &&
-          other.occurrence == this.occurrence);
+          other.occurrence == this.occurrence &&
+          other.recordedAt == this.recordedAt);
 }
 
 class EntriesCompanion extends UpdateCompanion<Entry> {
@@ -806,6 +846,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<String> method;
   final Value<String> note;
   final Value<String?> occurrence;
+  final Value<int?> recordedAt;
   final Value<int> rowid;
   const EntriesCompanion({
     this.id = const Value.absent(),
@@ -817,6 +858,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.method = const Value.absent(),
     this.note = const Value.absent(),
     this.occurrence = const Value.absent(),
+    this.recordedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EntriesCompanion.insert({
@@ -829,6 +871,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     required String method,
     this.note = const Value.absent(),
     this.occurrence = const Value.absent(),
+    this.recordedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        day = Value(day),
@@ -846,6 +889,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<String>? method,
     Expression<String>? note,
     Expression<String>? occurrence,
+    Expression<int>? recordedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -858,6 +902,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (method != null) 'method': method,
       if (note != null) 'note': note,
       if (occurrence != null) 'occurrence': occurrence,
+      if (recordedAt != null) 'recorded_at': recordedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -872,6 +917,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<String>? method,
     Value<String>? note,
     Value<String?>? occurrence,
+    Value<int?>? recordedAt,
     Value<int>? rowid,
   }) {
     return EntriesCompanion(
@@ -884,6 +930,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       method: method ?? this.method,
       note: note ?? this.note,
       occurrence: occurrence ?? this.occurrence,
+      recordedAt: recordedAt ?? this.recordedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -918,6 +965,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (occurrence.present) {
       map['occurrence'] = Variable<String>(occurrence.value);
     }
+    if (recordedAt.present) {
+      map['recorded_at'] = Variable<int>(recordedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -936,6 +986,7 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('method: $method, ')
           ..write('note: $note, ')
           ..write('occurrence: $occurrence, ')
+          ..write('recordedAt: $recordedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2991,6 +3042,7 @@ typedef $$EntriesTableCreateCompanionBuilder = EntriesCompanion Function({
   required String method,
   Value<String> note,
   Value<String?> occurrence,
+  Value<int?> recordedAt,
   Value<int> rowid,
 });
 typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
@@ -3003,6 +3055,7 @@ typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
   Value<String> method,
   Value<String> note,
   Value<String?> occurrence,
+  Value<int?> recordedAt,
   Value<int> rowid,
 });
 
@@ -3057,6 +3110,11 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<String> get occurrence => $composableBuilder(
     column: $table.occurrence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3114,6 +3172,11 @@ class $$EntriesTableOrderingComposer
     column: $table.occurrence,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EntriesTableAnnotationComposer
@@ -3151,6 +3214,11 @@ class $$EntriesTableAnnotationComposer
 
   GeneratedColumn<String> get occurrence => $composableBuilder(
     column: $table.occurrence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get recordedAt => $composableBuilder(
+    column: $table.recordedAt,
     builder: (column) => column,
   );
 }
@@ -3192,6 +3260,7 @@ class $$EntriesTableTableManager
                 Value<String> method = const Value.absent(),
                 Value<String> note = const Value.absent(),
                 Value<String?> occurrence = const Value.absent(),
+                Value<int?> recordedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion(
                 id: id,
@@ -3203,6 +3272,7 @@ class $$EntriesTableTableManager
                 method: method,
                 note: note,
                 occurrence: occurrence,
+                recordedAt: recordedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3216,6 +3286,7 @@ class $$EntriesTableTableManager
                 required String method,
                 Value<String> note = const Value.absent(),
                 Value<String?> occurrence = const Value.absent(),
+                Value<int?> recordedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion.insert(
                 id: id,
@@ -3227,6 +3298,7 @@ class $$EntriesTableTableManager
                 method: method,
                 note: note,
                 occurrence: occurrence,
+                recordedAt: recordedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

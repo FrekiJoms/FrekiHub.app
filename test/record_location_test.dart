@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -258,7 +259,7 @@ void main() {
               .data
               .values
               .single,
-          4,
+          5,
         );
       } finally {
         await upgraded.close();
@@ -286,5 +287,38 @@ void main() {
     expect(row['location'], 'Location unavailable');
     expect(MapRecord.decode(row['details'])['position'], '');
     expect(MapRecord.parse(row), isNull);
+  });
+
+  test('Slow GPS fix does not block saving and backfills activity_logs once resolved', () async {
+    final delayed = Completer<String?>();
+    messenger.setMockMethodCallHandler(NativeSession.channel, (call) async {
+      expect(call.method, 'mapCurrentLocation');
+      requests++;
+      return delayed.future;
+    });
+    final watch = Stopwatch()..start();
+    await capture(() => db.into(db.entries).insert(entry('fast', 'expense')));
+    watch.stop();
+    expect(watch.elapsedMilliseconds, lessThan(450));
+    expect((await db.readAll()).entries, hasLength(1));
+
+    // Before the slow fix arrives, the log stays unlocated without borrowing stale coords.
+    final before = (await logs()).single;
+    expect(before['location'], 'Location unavailable');
+    expect(MapRecord.parse(before), isNull);
+
+    delayed.complete(
+      jsonEncode({
+        'lat': 14.55,
+        'lng': 121.02,
+        'accuracy': 15,
+        'locationTime': DateTime.now().millisecondsSinceEpoch,
+      }),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    final after = (await logs()).single;
+    expect(after['location'], 'Recorded location');
+    expect(MapRecord.parse(after), isNotNull);
   });
 }

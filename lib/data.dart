@@ -40,6 +40,19 @@ void validateRecordAmount(int amount) {
 
 String dayKey(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+int defaultEntryRecordedAt(String day) {
+  final now = DateTime.now();
+  if (day == dayKey(now)) return now.millisecondsSinceEpoch;
+  final date = calendarDate(day);
+  return DateTime(
+    date.year,
+    date.month,
+    date.day,
+    now.hour,
+    now.minute,
+  ).millisecondsSinceEpoch;
+}
+
 DateTime calendarDate(String s) => DateTime.parse(s);
 DateTime calendarOffset(DateTime date, int days) =>
     DateTime(date.year, date.month, date.day + days);
@@ -221,6 +234,7 @@ class Entries extends Table {
   TextColumn get method => text()();
   TextColumn get note => text().withDefault(const Constant(''))();
   TextColumn get occurrence => text().nullable().unique()();
+  IntColumn get recordedAt => integer().nullable()();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -291,7 +305,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'frekihub'));
   AppDatabase.forTesting(super.executor);
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -307,8 +321,21 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(overtimeBatches);
         await m.createTable(sessionHours);
       }
+      if (from < 5) {
+        final cols = await customSelect('PRAGMA table_info(entries)').get();
+        if (cols.isNotEmpty) {
+          if (!cols.any((row) => row.read<String>('name') == 'recorded_at')) {
+            await m.addColumn(entries, entries.recordedAt);
+          }
+          await createActivityLogs();
+        }
+      }
     }),
-    beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      await customStatement('PRAGMA journal_mode = WAL');
+      await customStatement('PRAGMA synchronous = NORMAL');
+    },
   );
   Future<void> createActivityLogs() async {
     await customStatement(
@@ -331,7 +358,7 @@ class AppDatabase extends _$AppDatabase {
       final when = event == 'session_end'
           ? 'AFTER UPDATE OF ended ON sessions WHEN OLD.ended IS NULL AND NEW.ended IS NOT NULL AND $enabled'
           : update
-          ? 'AFTER UPDATE ON entries WHEN $enabled AND (OLD.day != NEW.day OR OLD.kind != NEW.kind OR OLD.amount != NEW.amount OR OLD.currency != NEW.currency OR OLD.category != NEW.category OR OLD.method != NEW.method OR OLD.note != NEW.note)'
+          ? 'AFTER UPDATE ON entries WHEN $enabled AND (OLD.day != NEW.day OR OLD.kind != NEW.kind OR OLD.amount != NEW.amount OR OLD.currency != NEW.currency OR OLD.category != NEW.category OR OLD.method != NEW.method OR OLD.note != NEW.note OR OLD.recorded_at IS NOT NEW.recorded_at)'
           : 'AFTER INSERT ON $table WHEN $enabled';
       final time = event == 'session_start'
           ? 'NEW.started'
@@ -454,22 +481,47 @@ class AppDatabase extends _$AppDatabase {
     Map<String, String>? prefs;
     WorkHoursBook? work;
     Timer? openingDeadline;
+    var emittedOnce = false;
+    var emitScheduled = false;
     void queryError(Object error, StackTrace stack) {
       openingDeadline?.cancel();
       stream.addError(error, stack);
     }
 
-    void emit() {
-      if (sessionRows != null &&
-          entryRows != null &&
-          ruleRows != null &&
-          prefs != null &&
-          work != null) {
-        openingDeadline?.cancel();
-        stream.add(
-          AppData(sessionRows!, entryRows!, ruleRows!, prefs!, work: work!),
-        );
+    void pushSnapshot() {
+      if (stream.isClosed ||
+          sessionRows == null ||
+          entryRows == null ||
+          ruleRows == null ||
+          prefs == null ||
+          work == null) {
+        return;
       }
+      openingDeadline?.cancel();
+      emittedOnce = true;
+      stream.add(
+        AppData(sessionRows!, entryRows!, ruleRows!, prefs!, work: work!),
+      );
+    }
+
+    void emit() {
+      if (sessionRows == null ||
+          entryRows == null ||
+          ruleRows == null ||
+          prefs == null ||
+          work == null) {
+        return;
+      }
+      if (!emittedOnce) {
+        pushSnapshot();
+        return;
+      }
+      if (emitScheduled) return;
+      emitScheduled = true;
+      scheduleMicrotask(() {
+        emitScheduled = false;
+        pushSnapshot();
+      });
     }
 
     stream = StreamController<AppData>(
@@ -602,7 +654,17 @@ class AppDatabase extends _$AppDatabase {
     await delete(preferences).go();
   });
   Future<void> recordProjection(Projection requested) => transaction(() async {
-    final data = await readAll();
+    final rows = await Future.wait<Object>([
+      select(entries).get(),
+      select(rules).get(),
+      readPreferences(),
+    ]);
+    final data = AppData(
+      const [],
+      rows[0] as List<Entry>,
+      rows[1] as List<Rule>,
+      rows[2] as Map<String, String>,
+    );
     final date = calendarDate(requested.day);
     final candidates = project(
       data,
@@ -627,6 +689,7 @@ class AppDatabase extends _$AppDatabase {
         method: current.rule.method,
         note: current.rule.title,
         occurrence: current.key,
+        recordedAt: DateTime.now().millisecondsSinceEpoch,
       ),
       mode: InsertMode.insertOrIgnore,
     );
@@ -651,6 +714,7 @@ class AppDatabase extends _$AppDatabase {
     required String toMethod,
     String note = '',
     String? existingOccurrence,
+    int? recordedAt,
   }) async {
     validateRecordAmount(amount);
     final from = fromMethod.trim();
@@ -665,11 +729,24 @@ class AppDatabase extends _$AppDatabase {
     }
     final prefix = transferPrefix(existingOccurrence) ?? 'transfer:${newId()}:';
     await transaction(() async {
+      var effectiveRecordedAt = recordedAt;
       if (existingOccurrence != null) {
+        if (effectiveRecordedAt == null) {
+          final existingLegs = await (select(
+            entries,
+          )..where((t) => t.occurrence.like('$prefix%'))).get();
+          for (final leg in existingLegs) {
+            if (leg.recordedAt != null && leg.day == day) {
+              effectiveRecordedAt = leg.recordedAt;
+              break;
+            }
+          }
+        }
         await (delete(
           entries,
         )..where((t) => t.occurrence.like('$prefix%'))).go();
       }
+      final timestamp = effectiveRecordedAt ?? defaultEntryRecordedAt(day);
       await into(entries).insert(
         Entry(
           id: newId(),
@@ -681,6 +758,7 @@ class AppDatabase extends _$AppDatabase {
           method: from,
           note: note.trim(),
           occurrence: '${prefix}out',
+          recordedAt: timestamp,
         ),
       );
       await into(entries).insert(
@@ -694,6 +772,7 @@ class AppDatabase extends _$AppDatabase {
           method: to,
           note: note.trim(),
           occurrence: '${prefix}in',
+          recordedAt: timestamp,
         ),
       );
     });
@@ -975,6 +1054,8 @@ class AppDatabase extends _$AppDatabase {
         if (e.amount < 0 ||
             e.amount > 9000000000000000 ||
             !currencyDigits.containsKey(e.currency) ||
+            (e.recordedAt != null &&
+                (e.recordedAt! < 0 || e.recordedAt! > maxRecordEpoch)) ||
             ![
               'income',
               'expense',

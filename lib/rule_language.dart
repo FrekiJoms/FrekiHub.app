@@ -35,6 +35,7 @@ abstract final class RuleCatalog {
             'budget.net',
             'budget.balance',
             'budget.last.amount',
+            'budget.last.time',
             'device.battery',
             'device.volume',
             'location.lat',
@@ -101,6 +102,8 @@ abstract final class RuleCatalog {
     'budget.invalid_projection_count':
         'Planner occurrences exceeding supported amount limits this month',
     'budget.last.amount': 'Last transaction amount',
+    'budget.last.time':
+        'Last transaction execution time (epoch ms, 0 when unset)',
     'budget.last.kind': 'Last transaction type',
     'budget.last.category': 'Last category',
     'budget.last.method': 'Last payment method',
@@ -180,7 +183,15 @@ abstract final class RuleCatalog {
     final userSampleAge = now.millisecondsSinceEpoch - userSample;
     Entry? last;
     for (final entry in data.entries) {
-      if (last == null || entry.day.compareTo(last.day) >= 0) last = entry;
+      if (last == null) {
+        last = entry;
+        continue;
+      }
+      final dayCmp = entry.day.compareTo(last.day);
+      if (dayCmp > 0 ||
+          (dayCmp == 0 && (entry.recordedAt ?? 0) >= (last.recordedAt ?? 0))) {
+        last = entry;
+      }
     }
     double major(int amount) =>
         amount / math.pow(10, currencyDigits[data.currency] ?? 2);
@@ -243,6 +254,7 @@ abstract final class RuleCatalog {
       'budget.last.amount': last == null
           ? 0
           : last.amount / math.pow(10, currencyDigits[last.currency] ?? 2),
+      'budget.last.time': last?.recordedAt ?? 0,
       'budget.last.kind': last?.kind ?? '',
       'budget.last.category': last?.category ?? '',
       'budget.last.method': last?.method ?? '',

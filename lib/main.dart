@@ -88,6 +88,7 @@ class _AppShellState extends ConsumerState<AppShell>
   String? lastRunning;
   int? savedPage;
   Timer? automationTimer;
+  Timer? _configDebounce;
   bool startupReady = false;
   bool _updateChecked = false;
   late final PageController _tabController = PageController(initialPage: 0);
@@ -292,6 +293,7 @@ class _AppShellState extends ConsumerState<AppShell>
   @override
   void dispose() {
     automationTimer?.cancel();
+    _configDebounce?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _tabController.removeListener(_onPageScroll);
     _tabController.dispose();
@@ -353,9 +355,14 @@ class _AppShellState extends ConsumerState<AppShell>
     ref.listen(dataProvider, (before, after) {
       if (!after.hasValue) return;
       if ((after.value!.prefs['automation'] ?? '').contains('"source"')) {
-        unawaited(
-          AutomationSync.configure(after.value!).catchError((Object _) {}),
-        );
+        final snapshot = after.value!;
+        _configDebounce?.cancel();
+        _configDebounce = Timer(const Duration(milliseconds: 250), () {
+          if (!mounted) return;
+          unawaited(
+            AutomationSync.configure(snapshot).catchError((Object _) {}),
+          );
+        });
       }
       final running = after.value?.running;
       final signature = running == null

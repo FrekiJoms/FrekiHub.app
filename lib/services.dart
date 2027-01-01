@@ -10,38 +10,82 @@ import 'map_records.dart';
 
 /// Foreground record capture. Native replay keeps its original event sample.
 abstract final class RecordLocation {
+  static const _inlineBudget = Duration(milliseconds: 120);
+
   static Future<T> commit<T>(
     AppDatabase db,
     Future<T> Function() save, {
     required Future<bool> Function() permission,
   }) async {
-    final prefs = await db.readPreferences();
-    if (prefs['activityLogging'] != 'true' ||
-        prefs['locationEnabled'] != 'true') {
+    final rows =
+        await (db.select(db.preferences)..where(
+              (p) => p.key.isIn(const ['activityLogging', 'locationEnabled']),
+            ))
+            .get();
+    final flags = {for (final r in rows) r.key: r.value};
+    if (flags['activityLogging'] != 'true' ||
+        flags['locationEnabled'] != 'true') {
       return db.transaction(save);
     }
+
+    var allowed = false;
+    try {
+      allowed = await permission();
+    } catch (_) {
+      allowed = false;
+    }
+
     MapUserLocation? fix;
-    if (prefs['activityLogging'] == 'true' &&
-        prefs['locationEnabled'] == 'true') {
+    Future<String?>? pendingRaw;
+    if (allowed) {
       try {
-        if (await permission()) {
-          final raw = await NativeSession.channel
-              .invokeMethod<String>('mapCurrentLocation')
-              .timeout(const Duration(seconds: 25));
-          fix = MapUserLocation.parse(raw, DateTime.now());
+        final rawFuture = NativeSession.channel
+            .invokeMethod<String>('mapCurrentLocation')
+            .timeout(const Duration(seconds: 20));
+        final race = Completer<({bool ready, String? raw})>();
+        final timer = Timer(_inlineBudget, () {
+          if (!race.isCompleted) {
+            race.complete((ready: false, raw: null));
+          }
+        });
+        rawFuture.then(
+          (raw) {
+            timer.cancel();
+            if (!race.isCompleted) {
+              race.complete((ready: true, raw: raw));
+            }
+          },
+          onError: (Object _) {
+            timer.cancel();
+            if (!race.isCompleted) {
+              race.complete((ready: true, raw: null));
+            }
+          },
+        );
+        final result = await race.future;
+        if (result.ready) {
+          fix = MapUserLocation.parse(result.raw, DateTime.now());
+        } else {
+          pendingRaw = rawFuture;
         }
-      } on PlatformException {
-        // Location is optional: a failed fix must not discard the record.
-      } on MissingPluginException {
-        // Unsupported previews still save records.
-      } on TimeoutException {
-        // A bounded request never blocks saving indefinitely.
       } catch (_) {
         // Any permission or location lookup issue must not discard the record.
       }
     }
-    return db.transaction(() async {
-      // Never borrow a previous action's coordinates when this request fails.
+
+    late final T saved;
+    final newLogs = <({String id, int time, String details})>[];
+    saved = await db.transaction(() async {
+      var maxRowId = 0;
+      if (pendingRaw != null) {
+        final row = await db
+            .customSelect(
+              'SELECT COALESCE(MAX(rowid), 0) AS max_id FROM activity_logs',
+            )
+            .getSingle();
+        maxRowId = row.read<int>('max_id');
+      }
+      // Never borrow a previous action's coordinates when this request fails or is still pending.
       await db.pref(
         'locationName',
         fix == null ? 'Location unavailable' : 'Recorded location',
@@ -58,8 +102,60 @@ abstract final class RecordLocation {
                 'locationTime': fix.sampled,
               }),
       );
-      return save();
+      final value = await save();
+      if (pendingRaw != null) {
+        final inserted = await db
+            .customSelect(
+              'SELECT id, time, details FROM activity_logs WHERE rowid > ?',
+              variables: [Variable<int>(maxRowId)],
+            )
+            .get();
+        for (final row in inserted) {
+          newLogs.add((
+            id: row.read<String>('id'),
+            time: row.read<int>('time'),
+            details: row.read<String>('details'),
+          ));
+        }
+      }
+      return value;
     });
+
+    if (pendingRaw != null && newLogs.isNotEmpty) {
+      unawaited(
+        pendingRaw.then((raw) async {
+          final resolved = MapUserLocation.parse(raw, DateTime.now());
+          if (resolved == null) return;
+          final payload = jsonEncode({
+            'lat': resolved.lat,
+            'lng': resolved.lng,
+            'accuracy': resolved.accuracy,
+            'locationTime': resolved.sampled,
+          });
+          try {
+            await db.transaction(() async {
+              for (final log in newLogs) {
+                final age = log.time - resolved.sampled;
+                if (age < -1000 || age > 120000) continue;
+                final decoded = MapRecord.decode(log.details);
+                decoded['position'] = payload;
+                await db.customUpdate(
+                  'UPDATE activity_logs SET location = ?, details = ? WHERE id = ?',
+                  variables: [
+                    const Variable<String>('Recorded location'),
+                    Variable<String>(jsonEncode(decoded)),
+                    Variable<String>(log.id),
+                  ],
+                );
+              }
+            });
+          } catch (_) {
+            // Database may be closed or record deleted before slow GPS finished.
+          }
+        }, onError: (Object _) {}),
+      );
+    }
+    return saved;
   }
 }
 

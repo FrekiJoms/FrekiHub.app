@@ -1142,14 +1142,19 @@ void main() {
       var dec = financeMonth(d, DateTime(2026, 12), null, const []);
 
       expect(oct.opening, 0);
+      expect(oct.rawIncome, 3000);
+      expect(oct.income, 3000);
       expect(oct.net, 3000);
       expect(oct.closing, 3000);
       expect(nov.opening, 3000);
-      expect(nov.income, 500000);
+      expect(nov.rawIncome, 500000);
+      expect(nov.income, 503000);
       expect(nov.expenses, 200000);
-      expect(nov.net, 300000);
+      expect(nov.net, 303000);
       expect(nov.closing, 303000);
       expect(dec.opening, 303000);
+      expect(dec.rawIncome, 0);
+      expect(dec.income, 303000);
       expect(dec.closing, 303000);
       // Navigating back to October preserves ₱30 closing.
       expect(financeMonth(d, DateTime(2026, 10), null, const []).closing, 3000);
@@ -1168,7 +1173,8 @@ void main() {
       d = await db.readAll();
       expect(d.availableBalance(), 303000);
       nov = financeMonth(d, DateTime(2026, 11), null, const []);
-      expect(nov.income, 500000);
+      expect(nov.rawIncome, 500000);
+      expect(nov.income, 503000);
       expect(nov.closing, 303000);
       expect(d.scopedEntries(month: '2026-11').map((e) => e.id), [
         'nov-inc',
@@ -1186,7 +1192,8 @@ void main() {
       d = await db.readAll();
       nov = financeMonth(d, DateTime(2026, 11), null, const []);
       expect(nov.transferNet, 0);
-      expect(nov.income, 500000);
+      expect(nov.rawIncome, 500000);
+      expect(nov.income, 503000);
       expect(nov.expenses, 200000);
       expect(nov.closing, 303000);
       expect(d.availableBalance(), 303000);
@@ -1203,9 +1210,10 @@ void main() {
       nov = financeMonth(d, DateTime(2026, 11), null, const []);
       dec = financeMonth(d, DateTime(2026, 12), null, const []);
       expect(nov.transferNet, -50000);
-      expect(nov.net, 250000);
+      expect(nov.net, 253000);
       expect(nov.closing, 253000);
       expect(dec.opening, 253000);
+      expect(dec.income, 253000);
       expect(d.availableBalance(), 253000);
 
       // Case 10c: Excluded -> Included transfer (HiddenStash -> MariBank ₱200) increases included balance by ₱200.
@@ -1252,9 +1260,24 @@ void main() {
       nov = financeMonth(d, DateTime(2026, 11), null, const []);
       dec = financeMonth(d, DateTime(2026, 12), null, const []);
       expect(nov.opening, 0);
+      expect(nov.rawIncome, 500000);
+      expect(nov.income, 500000);
       expect(nov.closing, 260000);
       expect(dec.opening, 260000);
+      expect(dec.income, 260000);
       expect(d.availableBalance(), 260000);
+
+      // Negative carryover must not reduce or inflate income, and never double-count closing.
+      await db
+          .into(db.entries)
+          .insert(dated('oct-exp', '2026-10-20', 'expense', 10000, 'Maya'));
+      d = await db.readAll();
+      final negNov = financeMonth(d, DateTime(2026, 11), null, const []);
+      expect(negNov.opening, -10000);
+      expect(negNov.rawIncome, 500000);
+      expect(negNov.income, 500000);
+      expect(negNov.closing, 250000);
+      expect(d.availableBalance(), 250000);
     } finally {
       await db.close();
     }

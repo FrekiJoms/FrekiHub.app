@@ -302,8 +302,11 @@ class EntryForm extends ConsumerStatefulWidget {
 }
 
 class _EntryFormState extends ConsumerState<EntryForm> {
-  late String category, method, kind, day;
+  late String category, method, kind, day, _initialDay;
   late TextEditingController amount, note;
+  TimeOfDay? executedTime;
+  int? _initialRecordedAt;
+  bool _timeEdited = false;
   bool busy = false;
   bool get overtimePayment => widget.overtimeBatchId != null;
   bool get linkedPayment =>
@@ -314,6 +317,15 @@ class _EntryFormState extends ConsumerState<EntryForm> {
     final e = widget.entry;
     kind = e?.kind ?? widget.kind;
     day = e?.day ?? widget.day;
+    _initialDay = day;
+    _initialRecordedAt = e?.recordedAt;
+    executedTime = e == null
+        ? TimeOfDay.now()
+        : e.recordedAt == null
+        ? null
+        : TimeOfDay.fromDateTime(
+            DateTime.fromMillisecondsSinceEpoch(e.recordedAt!),
+          );
     category =
         e?.category ??
         (kind == 'income'
@@ -355,6 +367,25 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         busy = true;
       });
       final db = ref.read(databaseProvider);
+      final int? recordedAt;
+      if (widget.entry != null && !_timeEdited && day == _initialDay) {
+        recordedAt = _initialRecordedAt;
+      } else if (executedTime == null) {
+        recordedAt = null;
+      } else if (widget.entry == null &&
+          !_timeEdited &&
+          day == dayKey(DateTime.now())) {
+        recordedAt = DateTime.now().millisecondsSinceEpoch;
+      } else {
+        final date = calendarDate(day);
+        recordedAt = DateTime(
+          date.year,
+          date.month,
+          date.day,
+          executedTime!.hour,
+          executedTime!.minute,
+        ).millisecondsSinceEpoch;
+      }
       final entry = Entry(
         id: widget.entry?.id ?? newId(),
         day: day,
@@ -365,6 +396,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
         method: method,
         note: note.text.trim(),
         occurrence: widget.entry?.occurrence,
+        recordedAt: recordedAt,
       );
       await saveWithLocation(
         context,
@@ -509,21 +541,61 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           ),
         ),
         spaced(
-          _FormPickerButton(
-            icon: LucideIcons.calendar,
-            label: 'Date',
-            text: DateFormat('EEEE, d MMMM yyyy').format(calendarDate(day)),
-            onTap: () async {
-              final d = await showWheelDatePicker(
-                context: c,
-                initialDate: calendarDate(day),
-                firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
-              );
-              if (d != null && mounted) {
-                setState(() => day = dayKey(d));
-              }
-            },
+          Row(
+            children: [
+              Expanded(
+                child: _FormPickerButton(
+                  icon: LucideIcons.calendar,
+                  label: 'Date',
+                  text: DateFormat('d MMM yyyy').format(calendarDate(day)),
+                  onTap: () async {
+                    final d = await showWheelDatePicker(
+                      context: c,
+                      initialDate: calendarDate(day),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                    if (d != null && mounted) {
+                      setState(() => day = dayKey(d));
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _FormPickerButton(
+                  icon: LucideIcons.clock,
+                  label: 'Time',
+                  text: executedTime == null
+                      ? 'Not set'
+                      : DateFormat(
+                          widget.data.prefs['clockFormat'] == '12'
+                              ? 'h:mm a'
+                              : 'HH:mm',
+                        ).format(
+                          DateTime(
+                            2000,
+                            1,
+                            1,
+                            executedTime!.hour,
+                            executedTime!.minute,
+                          ),
+                        ),
+                  onTap: () async {
+                    final t = await showWheelTimePicker(
+                      context: c,
+                      initialTime: executedTime ?? TimeOfDay.now(),
+                    );
+                    if (t != null && mounted) {
+                      setState(() {
+                        executedTime = t;
+                        _timeEdited = true;
+                      });
+                    }
+                  },
+                ),
+              ),
+            ],
           ),
         ),
         spaced(

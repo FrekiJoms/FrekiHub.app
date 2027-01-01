@@ -354,6 +354,7 @@ List<WalletAccount> walletAccounts(
 class FinanceMonth {
   final DateTime period;
   final int opening,
+      rawIncome,
       income,
       expenses,
       savings,
@@ -367,6 +368,7 @@ class FinanceMonth {
   const FinanceMonth({
     required this.period,
     this.opening = 0,
+    this.rawIncome = 0,
     required this.income,
     required this.expenses,
     required this.savings,
@@ -389,7 +391,7 @@ FinanceMonth financeMonth(
   final monthPrefix = dayKey(period).substring(0, 7);
   final eligibleEntries = data.scopedEntries(wallet: wallet);
   var opening = 0;
-  var income = 0;
+  var rawIncome = 0;
   var expenses = 0;
   var savings = 0;
   var transfersIn = 0;
@@ -406,7 +408,7 @@ FinanceMonth financeMonth(
     } else if (cmp == 0) {
       switch (e.kind) {
         case 'income':
-          income += e.amount;
+          rawIncome += e.amount;
         case 'expense':
           expenses += e.amount;
         case 'savings':
@@ -419,9 +421,12 @@ FinanceMonth financeMonth(
     }
   }
 
+  final carryoverIncome = opening > 0 ? opening : 0;
+  final income = rawIncome + carryoverIncome;
   final transferNet = transfersIn - transfersOut;
+  final rawNet = rawIncome - expenses - savings + transferNet;
+  final closing = opening + rawNet;
   final net = income - expenses - savings + transferNet;
-  final closing = opening + net;
   final last = DateTime(period.year, period.month + 1, 0);
   final today = dayKey(DateTime.now());
   final commitments = planned
@@ -440,6 +445,7 @@ FinanceMonth financeMonth(
   return FinanceMonth(
     period: period,
     opening: opening,
+    rawIncome: rawIncome,
     income: income,
     expenses: expenses,
     savings: savings,

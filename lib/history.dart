@@ -943,14 +943,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   label: 'Sort by ${headers[sortColumn]}',
                                   child: Material(
                                     color: colors.surfaceContainerLow,
-                                    shape: StadiumBorder(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
                                       side: BorderSide(
                                         color: colors.outlineVariant,
                                         width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      customBorder: const StadiumBorder(),
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
                                       onTap: withFeedback(() async {
                                         final value = await showChoiceMenu<int>(
                                           anchor,
@@ -1009,14 +1014,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       : 'Descending; switch to ascending',
                                   child: Material(
                                     color: colors.surfaceContainerLow,
-                                    shape: CircleBorder(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
                                       side: BorderSide(
                                         color: colors.outlineVariant,
                                         width: tokens.borderWidth,
                                       ),
                                     ),
                                     child: InkWell(
-                                      customBorder: const CircleBorder(),
+                                      borderRadius: BorderRadius.circular(
+                                        tokens.controlRadius,
+                                      ),
                                       onTap: withFeedback(
                                         () => setState(
                                           () => ascending = !ascending,
@@ -1046,14 +1056,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     label: 'View and selection options',
                                     child: Material(
                                       color: colors.surfaceContainerLow,
-                                      shape: CircleBorder(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.controlRadius,
+                                        ),
                                         side: BorderSide(
                                           color: colors.outlineVariant,
                                           width: tokens.borderWidth,
                                         ),
                                       ),
                                       child: InkWell(
-                                        customBorder: const CircleBorder(),
+                                        borderRadius: BorderRadius.circular(
+                                          tokens.controlRadius,
+                                        ),
                                         onTap: withFeedback(() async {
                                           final choices =
                                               <_HistoryMenuAction?, String>{

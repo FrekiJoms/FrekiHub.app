@@ -147,7 +147,7 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
         controlHeight: controlHeight,
         cardRadius: 18,
         controlRadius: 12,
-        buttonRadius: 999,
+        buttonRadius: 12,
         sheetRadius: 24,
         navRadius: 28,
         tileRadius: 8,
@@ -197,7 +197,7 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
         controlHeight: controlHeight,
         cardRadius: 22,
         controlRadius: 14,
-        buttonRadius: 999,
+        buttonRadius: 14,
         sheetRadius: 28,
         navRadius: 30,
         tileRadius: 12,
@@ -307,7 +307,7 @@ class AppStyleTokens extends ThemeExtension<AppStyleTokens> {
         controlHeight: controlHeight,
         cardRadius: 24,
         controlRadius: 15,
-        buttonRadius: 999,
+        buttonRadius: 16,
         sheetRadius: 30,
         navRadius: 32,
         tileRadius: 11,
@@ -2549,6 +2549,7 @@ class _AnchoredRadialOverlayState extends State<_AnchoredRadialOverlay>
         widget.onDismiss();
       }
     }
+
     if (!mounted || MediaQuery.disableAnimationsOf(context)) {
       finish();
       return;

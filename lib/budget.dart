@@ -307,6 +307,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         timelineRows.add(
           _TimelineItem(
             day: e.day,
+            recordedAt: e.recordedAt,
             title: e.note.isEmpty
                 ? (wallet == null
                       ? '$from → $to'
@@ -335,6 +336,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       timelineRows.add(
         _TimelineItem(
           day: e.day,
+          recordedAt: e.recordedAt,
           title: e.note.isEmpty ? e.category : e.note,
           detail: 'Actual · ${e.category} · ${e.method}',
           amount: e.amount,
@@ -365,7 +367,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     }
     int typeRank(_TimelineItem it) {
       if (it.planned) return 0;
-      if (it.kind == 'income') return 1;
+      if (it.kind == 'income' || (it.kind == 'carryover' && it.amount > 0)) {
+        return 1;
+      }
       if (it.kind == 'savings') return 2;
       return 3; // expense/other
     }
@@ -386,6 +390,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         case 'date':
         default:
           cmp = a.day.compareTo(b.day);
+          if (cmp == 0) cmp = (a.recordedAt ?? 0).compareTo(b.recordedAt ?? 0);
           if (cmp == 0) cmp = typeRank(a).compareTo(typeRank(b));
           if (cmp == 0) cmp = a.title.compareTo(b.title);
       }
@@ -1430,6 +1435,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                             _TimelineRow(
                               item: timelineRows[i],
                               currency: d.currency,
+                              clockFormat: d.prefs['clockFormat'] ?? '24',
                               showDay: true,
                               masked: masked,
                             ),
@@ -1743,6 +1749,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
 
 class _TimelineItem {
   final String day;
+  final int? recordedAt;
   final String title;
   final String detail;
   final int amount;
@@ -1753,6 +1760,7 @@ class _TimelineItem {
   final VoidCallback? onTap;
   const _TimelineItem({
     required this.day,
+    this.recordedAt,
     required this.title,
     required this.detail,
     required this.amount,
@@ -1767,11 +1775,13 @@ class _TimelineItem {
 class _TimelineRow extends StatelessWidget {
   final _TimelineItem item;
   final String currency;
+  final String clockFormat;
   final bool showDay;
   final bool masked;
   const _TimelineRow({
     required this.item,
     required this.currency,
+    this.clockFormat = '24',
     this.showDay = false,
     this.masked = false,
   });
@@ -1790,8 +1800,16 @@ class _TimelineRow extends StatelessWidget {
     final Color amountColor;
     final String sign;
     if (isCarryover) {
-      amountColor = scheme.onSurface;
-      sign = item.amount > 0 ? '+' : '';
+      if (item.amount > 0) {
+        amountColor = tokens.positiveColor;
+        sign = '+';
+      } else if (item.amount < 0) {
+        amountColor = scheme.error;
+        sign = '';
+      } else {
+        amountColor = scheme.onSurface;
+        sign = '';
+      }
     } else if (isTransfer) {
       amountColor = scheme.onSurfaceVariant;
       sign = '';
@@ -1819,8 +1837,16 @@ class _TimelineRow extends StatelessWidget {
       badgeIcon = LucideIcons.calendarClock;
       badgeColor = plannedBlue;
     } else if (isCarryover) {
-      badgeIcon = LucideIcons.cornerDownRight;
-      badgeColor = scheme.onSurfaceVariant;
+      if (item.amount > 0) {
+        badgeIcon = LucideIcons.arrowDownLeft;
+        badgeColor = tokens.positiveColor;
+      } else if (item.amount < 0) {
+        badgeIcon = LucideIcons.arrowUpRight;
+        badgeColor = scheme.error;
+      } else {
+        badgeIcon = LucideIcons.cornerDownRight;
+        badgeColor = scheme.onSurfaceVariant;
+      }
     } else if (isTransfer) {
       badgeIcon = LucideIcons.arrowLeftRight;
       badgeColor = scheme.onSurfaceVariant;
@@ -1876,7 +1902,24 @@ class _TimelineRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    showDay ? '${item.day} · ${item.detail}' : item.detail,
+                    () {
+                      final timePart = item.recordedAt == null
+                          ? null
+                          : DateFormat(clockFormat == '12' ? 'h:mm a' : 'HH:mm')
+                                .format(
+                                  DateTime.fromMillisecondsSinceEpoch(
+                                    item.recordedAt!,
+                                  ),
+                                );
+                      if (showDay) {
+                        return timePart == null
+                            ? '${item.day} · ${item.detail}'
+                            : '${item.day} · $timePart · ${item.detail}';
+                      }
+                      return timePart == null
+                          ? item.detail
+                          : '$timePart · ${item.detail}';
+                    }(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1936,11 +1979,13 @@ class _CompactPillButton extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
     final fg = accent ? colors.onPrimaryContainer : colors.onSurface;
+    final radius = (tokens.cardRadius - 6).clamp(6.0, 18.0).toDouble();
     final button = Material(
       color: accent
           ? colors.primaryContainer.withValues(alpha: dark ? .70 : .90)
           : colors.surfaceContainerLow,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
         side: BorderSide(
           color: accent
               ? colors.primary.withValues(alpha: dark ? .42 : .30)
@@ -1951,7 +1996,7 @@ class _CompactPillButton extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: withFeedback(onTap),
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(radius),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
