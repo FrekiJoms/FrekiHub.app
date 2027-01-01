@@ -2730,34 +2730,48 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
           )
         : DateTime(through.year, through.month, through.day + 1),
   );
-  Future<void> pickDate(bool start) async {
-    final picked = await showWheelDatePicker(
+  Future<void> pickBound(bool isStart) async {
+    final currentDate = isStart ? from : through;
+    if (!timed) {
+      final picked = await showWheelDatePicker(
+        context: context,
+        initialDate: currentDate,
+        firstDate: DateTime(1970),
+        lastDate: DateTime(2100),
+      );
+      if (!mounted || picked == null) return;
+      setState(() {
+        if (isStart) {
+          from = picked;
+        } else {
+          through = picked;
+        }
+      });
+      return;
+    }
+    final currentTime = isStart ? startTime : endTime;
+    final picked = await showRadialDateTimePicker(
       context: context,
-      initialDate: start ? from : through,
+      initialDateTime: DateTime(
+        currentDate.year,
+        currentDate.month,
+        currentDate.day,
+        currentTime.hour,
+        currentTime.minute,
+      ),
       firstDate: DateTime(1970),
       lastDate: DateTime(2100),
     );
     if (!mounted || picked == null) return;
     setState(() {
-      if (start) {
-        from = picked;
+      final day = DateTime(picked.year, picked.month, picked.day);
+      final tod = TimeOfDay.fromDateTime(picked);
+      if (isStart) {
+        from = day;
+        startTime = tod;
       } else {
-        through = picked;
-      }
-    });
-  }
-
-  Future<void> pickTime(bool start) async {
-    final picked = await showWheelTimePicker(
-      context: context,
-      initialTime: start ? startTime : endTime,
-    );
-    if (!mounted || picked == null) return;
-    setState(() {
-      if (start) {
-        startTime = picked;
-      } else {
-        endTime = picked;
+        through = day;
+        endTime = tod;
       }
     });
   }
@@ -2771,65 +2785,6 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
       height: 1,
       thickness: tokens.borderWidth,
       color: scheme.outlineVariant,
-    );
-
-    Widget rangeCell({
-      required String label,
-      required String value,
-      required IconData icon,
-      required VoidCallback onTap,
-      bool accent = false,
-    }) => Expanded(
-      child: InkWell(
-        onTap: withFeedback(onTap),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              _mapSheetBadge(
-                context,
-                icon,
-                color: accent ? scheme.primary : null,
-                size: 30,
-                iconSize: 15,
-                radius: tokens.tileRadius,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Geist Mono',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: scheme.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
 
     return PanelContent(
@@ -2855,30 +2810,23 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      rangeCell(
-                        label: 'From date',
-                        value: DateFormat.yMMMd().format(from),
-                        icon: LucideIcons.calendar,
-                        accent: true,
-                        onTap: () => pickDate(true),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: tokens.borderWidth,
-                        color: scheme.outlineVariant,
-                      ),
-                      rangeCell(
-                        label: 'Through date',
-                        value: DateFormat.yMMMd().format(through),
-                        icon: LucideIcons.calendar,
-                        onTap: () => pickDate(false),
-                      ),
-                    ],
-                  ),
+                TimelineField(
+                  embedded: true,
+                  icon: LucideIcons.calendarClock,
+                  accent: true,
+                  label: 'From',
+                  dateText: DateFormat.yMMMd().format(from),
+                  timeText: timed ? startTime.format(context) : null,
+                  onTap: () => pickBound(true),
+                ),
+                hairline,
+                TimelineField(
+                  embedded: true,
+                  icon: LucideIcons.calendarClock,
+                  label: 'Through',
+                  dateText: DateFormat.yMMMd().format(through),
+                  timeText: timed ? endTime.format(context) : null,
+                  onTap: () => pickBound(false),
                 ),
                 hairline,
                 SwitchListTile(
@@ -2889,7 +2837,7 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
                   ),
                   title: const Text('Set a time range'),
                   subtitle: const Text(
-                    'Choose the start and end times within these dates',
+                    'Include start and end times in each bound',
                   ),
                   value: timed,
                   onChanged: (value) {
@@ -2897,34 +2845,6 @@ class _MapRangeSheetState extends State<_MapRangeSheet> {
                     setState(() => timed = value);
                   },
                 ),
-                if (timed) ...[
-                  hairline,
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        rangeCell(
-                          label: 'Start time',
-                          value: startTime.format(context),
-                          icon: LucideIcons.clock3,
-                          accent: true,
-                          onTap: () => pickTime(true),
-                        ),
-                        VerticalDivider(
-                          width: 1,
-                          thickness: tokens.borderWidth,
-                          color: scheme.outlineVariant,
-                        ),
-                        rangeCell(
-                          label: 'End time',
-                          value: endTime.format(context),
-                          icon: LucideIcons.clock3,
-                          onTap: () => pickTime(false),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

@@ -304,8 +304,9 @@ void main() {
       expect(find.text('Custom timeline'), findsOneWidget);
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
-      expect(find.text('Start time'), findsOneWidget);
-      expect(find.text('End time'), findsOneWidget);
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('Through'), findsOneWidget);
+      expect(find.textContaining(':'), findsAtLeastNWidgets(2));
       await tester.tap(find.text('Apply range'));
       await tester.pumpAndSettle();
       for (final label in ['Previous timeline', 'Next timeline']) {

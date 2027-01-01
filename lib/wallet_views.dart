@@ -4575,144 +4575,26 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                 ),
               ],
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Material(
-                      color: colors.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          tokens.controlRadius,
-                        ),
-                        side: BorderSide(
-                          color: colors.outlineVariant,
-                          width: tokens.borderWidth,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _busy ? null : _pickDateTime,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                LucideIcons.calendar,
-                                size: 16,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Date',
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Text(
-                                      DateFormat('d MMM yyyy')
-                                          .format(calendarDate(_day)),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
+              TimelineField(
+                label: 'Set timeline',
+                accent: true,
+                dateText: DateFormat('d MMM yyyy').format(calendarDate(_day)),
+                timeText: _executedTime == null
+                    ? 'Not set'
+                    : DateFormat(
+                        _liveData.prefs['clockFormat'] == '12'
+                            ? 'h:mm a'
+                            : 'HH:mm',
+                      ).format(
+                        DateTime(
+                          2000,
+                          1,
+                          1,
+                          _executedTime!.hour,
+                          _executedTime!.minute,
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Material(
-                      color: colors.surfaceContainerLow,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          tokens.controlRadius,
-                        ),
-                        side: BorderSide(
-                          color: colors.outlineVariant,
-                          width: tokens.borderWidth,
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _busy ? null : _pickDateTime,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                LucideIcons.clock,
-                                size: 16,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      'Time',
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    Text(
-                                      _executedTime == null
-                                          ? 'Not set'
-                                          : DateFormat(
-                                              _liveData.prefs['clockFormat'] ==
-                                                      '12'
-                                                  ? 'h:mm a'
-                                                  : 'HH:mm',
-                                            ).format(
-                                              DateTime(
-                                                2000,
-                                                1,
-                                                1,
-                                                _executedTime!.hour,
-                                                _executedTime!.minute,
-                                              ),
-                                            ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                onTap: _busy ? null : _pickDateTime,
               ),
               const SizedBox(height: 12),
               TextField(

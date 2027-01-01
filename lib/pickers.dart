@@ -88,10 +88,10 @@ Future<T?> _pushRadialPicker<T>({
       barrierColor: Colors.transparent,
       transitionDuration: reduced
           ? Duration.zero
-          : const Duration(milliseconds: 420),
+          : const Duration(milliseconds: 360),
       reverseTransitionDuration: reduced
           ? Duration.zero
-          : const Duration(milliseconds: 320),
+          : const Duration(milliseconds: 260),
       pageBuilder: (routeContext, animation, secondaryAnimation) =>
           _RadialDateTimeOverlay(
             mode: mode,
@@ -168,9 +168,17 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
   late double _hourPos; // 0..11 (wraps)
   late double _minutePos; // 0..59 (wraps)
 
-  // Controllers.
+  // Controllers & compositor-driven route transitions.
   late final AnimationController _yearCtrl;
   late final AnimationController _snapCtrl;
+  late final CurvedAnimation _blurAnim;
+  late final CurvedAnimation _radialAnim;
+  late final CurvedAnimation _topAnim;
+  late final CurvedAnimation _bottomAnim;
+  late final Animation<Offset> _leftSlide;
+  late final Animation<Offset> _rightSlide;
+  late final Animation<Offset> _topSlide;
+  late final Animation<Offset> _bottomSlide;
 
   // Snap state.
   _ActiveDragTarget _snapTarget = _ActiveDragTarget.none;
@@ -302,12 +310,51 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
       vsync: this,
       duration: const Duration(milliseconds: 260),
     )..addListener(_onSnapTick);
+    _blurAnim = CurvedAnimation(
+      parent: widget.animation,
+      curve: Curves.easeInOutSine,
+    );
+    _radialAnim = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0.06, 1.0, curve: Curves.easeOutCubic),
+      reverseCurve: Curves.easeInCubic,
+    );
+    _topAnim = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0.05, 0.92, curve: Curves.easeInOutCubic),
+      reverseCurve: Curves.easeInCubic,
+    );
+    _bottomAnim = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0.08, 1.0, curve: Curves.easeInOutCubic),
+      reverseCurve: Curves.easeInCubic,
+    );
+    _leftSlide = Tween<Offset>(
+      begin: const Offset(-1.0, 0),
+      end: Offset.zero,
+    ).animate(_radialAnim);
+    _rightSlide = Tween<Offset>(
+      begin: const Offset(1.0, 0),
+      end: Offset.zero,
+    ).animate(_radialAnim);
+    _topSlide = Tween<Offset>(
+      begin: const Offset(0, -0.35),
+      end: Offset.zero,
+    ).animate(_topAnim);
+    _bottomSlide = Tween<Offset>(
+      begin: const Offset(0, 0.45),
+      end: Offset.zero,
+    ).animate(_bottomAnim);
   }
 
   @override
   void dispose() {
     _snapCtrl.stop();
     _yearCtrl.stop();
+    _bottomAnim.dispose();
+    _topAnim.dispose();
+    _radialAnim.dispose();
+    _blurAnim.dispose();
     _snapCtrl.dispose();
     _yearCtrl.dispose();
     super.dispose();
@@ -599,10 +646,10 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
   }
 
   _RadialGeometry _geometry(Size size, EdgeInsets padding) {
-    final double cy = (size.height * 0.56)
+    final double cy = (size.height * 0.60)
         .clamp(
-          padding.top + 140.0,
-          math.max(padding.top + 140.0, size.height - padding.bottom - 150.0),
+          padding.top + 180.0,
+          math.max(padding.top + 180.0, size.height - padding.bottom - 148.0),
         )
         .toDouble();
     final double radius = _isDual
@@ -922,6 +969,10 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
     final media = MediaQuery.of(context);
     final padding = media.padding;
 
+    final scrimColor = dark
+        ? colors.surface.withValues(alpha: 0.54)
+        : colors.surface.withValues(alpha: 0.60);
+
     return PopScope(
       canPop: !_yearMode,
       onPopInvokedWithResult: (didPop, _) {
@@ -935,330 +986,358 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
           builder: (context, constraints) {
             final size = constraints.biggest;
             final g = _geometry(size, padding);
+            final sideWidth = g.radius * 1.20;
+            final sideHeight = g.radius * 2.30;
+            final sideTop = g.cy - g.radius * 1.15;
+            final localCy = g.radius * 1.15;
+            final topOffset = math.max(padding.top + 16.0, size.height * 0.19);
 
-            return AnimatedBuilder(
-              animation: Listenable.merge([widget.animation, _yearCtrl]),
-              builder: (context, _) {
-                final raw = widget.animation.value.clamp(0.0, 1.0);
-                final blurT = Curves.easeInOutSine.transform(raw);
-                final radialT = const Interval(
-                  0.10,
-                  1.0,
-                  curve: Curves.easeOutCubic,
-                ).transform(raw);
-                final topT = const Interval(
-                  0.08,
-                  0.95,
-                  curve: Curves.easeInOutCubic,
-                ).transform(raw);
-                final bottomT = const Interval(
-                  0.12,
-                  1.0,
-                  curve: Curves.easeInOutCubic,
-                ).transform(raw);
-                final leftSlideX = -(g.radius * 1.18) * (1.0 - radialT);
-                final rightSlideX = (g.radius * 1.18) * (1.0 - radialT);
-                final yearT = Curves.easeOutCubic.transform(
-                  _yearCtrl.value.clamp(0.0, 1.0),
-                );
-                final blurSigma = 18.0 * blurT;
-                final scrimColor = dark
-                    ? colors.surface.withValues(alpha: 0.54 * blurT)
-                    : colors.surface.withValues(alpha: 0.60 * blurT);
-
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Soft Gaussian blur backdrop.
-                    IgnorePointer(
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // Constant-sigma Gaussian blur backdrop; fade only opacity so
+                // the GPU never rebuilds the blur kernel per frame.
+                IgnorePointer(
+                  child: FadeTransition(
+                    opacity: _blurAnim,
+                    child: RepaintBoundary(
                       child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(
-                          sigmaX: blurSigma,
-                          sigmaY: blurSigma,
-                        ),
+                        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                         child: ColoredBox(color: scrimColor),
                       ),
                     ),
+                  ),
+                ),
 
-                    // Subtle borderless gradient focal glows + floating typography.
-                    Listener(
-                      behavior: HitTestBehavior.translucent,
-                      onPointerDown: (e) => _handlePointerDown(e, g),
-                      onPointerMove: (e) => _handlePointerMove(e, g),
-                      onPointerUp: (e) => _handlePointerUp(e, g),
-                      onPointerCancel: (_) {
-                        _dragTarget = _ActiveDragTarget.none;
-                      },
-                      child: CustomPaint(
-                        size: size,
-                        painter: _RadialDialPainter(
-                          geometry: g,
-                          hasDate: _hasDate,
-                          hasTime: _hasTime,
-                          dark: dark,
-                          colors: colors,
-                          monthNames: _monthNames,
-                          monthPos: _monthPos,
-                          dayPos: _dayPos,
-                          minDay: _minDayFor(_year, _month),
-                          maxDay: _maxDayFor(_year, _month),
-                          minMonth: _minMonthForYear(_year),
-                          maxMonth: _maxMonthForYear(_year),
-                          yearPos: _yearPos,
-                          firstYear: widget.first.year,
-                          lastYear: widget.last.year,
-                          yearT: yearT,
-                          hourPos: _hourPos,
-                          minutePos: _minutePos,
-                          isPm: _isPm,
-                          monthStep: _monthStep,
-                          dayStep: _dayStep,
-                          yearStep: _yearStep,
-                          hourStep: _hourStep,
-                          minuteStep: _minuteStep,
-                          lockYearBounds:
-                              _year == widget.first.year ||
-                              _year == widget.last.year,
-                          leftSlideX: leftSlideX,
-                          rightSlideX: rightSlideX,
-                          radialOpacity: radialT,
+                // Full-screen translucent pointer handler for ring dragging
+                // and open-backdrop tap dismissal.
+                Listener(
+                  behavior: HitTestBehavior.translucent,
+                  onPointerDown: (e) => _handlePointerDown(e, g),
+                  onPointerMove: (e) => _handlePointerMove(e, g),
+                  onPointerUp: (e) => _handlePointerUp(e, g),
+                  onPointerCancel: (_) {
+                    _dragTarget = _ActiveDragTarget.none;
+                  },
+                  child: const SizedBox.expand(),
+                ),
+
+                // Isolated Left Date half-radial (slides in from far left).
+                if (_hasDate)
+                  Positioned(
+                    left: 0,
+                    top: sideTop,
+                    width: sideWidth,
+                    height: sideHeight,
+                    child: SlideTransition(
+                      position: _leftSlide,
+                      child: FadeTransition(
+                        opacity: _radialAnim,
+                        child: RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: _yearCtrl,
+                            builder: (context, _) {
+                              final yearT = Curves.easeOutCubic.transform(
+                                _yearCtrl.value.clamp(0.0, 1.0),
+                              );
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    child: IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: _DateRadialPainter(
+                                          geometry: g,
+                                          localCy: localCy,
+                                          dark: dark,
+                                          colors: colors,
+                                          monthNames: _monthNames,
+                                          monthPos: _monthPos,
+                                          dayPos: _dayPos,
+                                          minDay: _minDayFor(_year, _month),
+                                          maxDay: _maxDayFor(_year, _month),
+                                          minMonth: _minMonthForYear(_year),
+                                          maxMonth: _maxMonthForYear(_year),
+                                          yearPos: _yearPos,
+                                          firstYear: widget.first.year,
+                                          lastYear: widget.last.year,
+                                          yearT: yearT,
+                                          monthStep: _monthStep,
+                                          dayStep: _dayStep,
+                                          yearStep: _yearStep,
+                                          lockYearBounds:
+                                              _year == widget.first.year ||
+                                              _year == widget.last.year,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 0,
+                                    top: localCy - 28,
+                                    width: g.hubMaxRadius + 8,
+                                    height: 56,
+                                    child: IgnorePointer(
+                                      ignoring: _yearMode && yearT > 0.5,
+                                      child: Opacity(
+                                        opacity: (1.0 - yearT).clamp(0.0, 1.0),
+                                        child: Transform.scale(
+                                          scale: 1.0 - yearT * 0.14,
+                                          child: Semantics(
+                                            button: true,
+                                            label: 'Year',
+                                            value: '$_year',
+                                            hint: 'Tap to pick year',
+                                            child: GestureDetector(
+                                              key: const ValueKey(
+                                                'radial-year-hub',
+                                              ),
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () =>
+                                                  _toggleYearMode(true),
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: Padding(
+                                                  padding: EdgeInsets.only(
+                                                    left: _isDual ? 10 : 16,
+                                                  ),
+                                                  child: Text(
+                                                    '$_year',
+                                                    maxLines: 1,
+                                                    style: TextStyle(
+                                                      fontFamily: 'Geist Mono',
+                                                      fontSize: _isDual
+                                                          ? 15
+                                                          : 17,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: colors.primary,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
+                  ),
 
-                    // Left Date hub (borderless Year text button).
-                    if (_hasDate)
-                      Positioned(
-                        left: 0,
-                        top: g.cy - 28,
-                        width: g.hubMaxRadius + 8,
-                        height: 56,
-                        child: IgnorePointer(
-                          ignoring: _yearMode && yearT > 0.5,
-                          child: Transform.translate(
-                            offset: Offset(leftSlideX, 0),
-                            child: Opacity(
-                              opacity: (radialT * (1.0 - yearT)).clamp(
-                                0.0,
-                                1.0,
+                // Isolated Right Time half-radial (slides in from far right).
+                if (_hasTime)
+                  Positioned(
+                    right: 0,
+                    top: sideTop,
+                    width: sideWidth,
+                    height: sideHeight,
+                    child: SlideTransition(
+                      position: _rightSlide,
+                      child: FadeTransition(
+                        opacity: _radialAnim,
+                        child: RepaintBoundary(
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: CustomPaint(
+                                    painter: _TimeRadialPainter(
+                                      geometry: g,
+                                      localCy: localCy,
+                                      localWidth: sideWidth,
+                                      dark: dark,
+                                      colors: colors,
+                                      hourPos: _hourPos,
+                                      minutePos: _minutePos,
+                                      isPm: _isPm,
+                                      hourStep: _hourStep,
+                                      minuteStep: _minuteStep,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Transform.scale(
-                                scale: 1.0 - yearT * 0.14,
+                              Positioned(
+                                right: 0,
+                                top: localCy - 28,
+                                width: g.hubMaxRadius + 8,
+                                height: 56,
                                 child: Semantics(
                                   button: true,
-                                  label: 'Year',
-                                  value: '$_year',
-                                  hint: 'Tap to pick year',
+                                  label: 'Period',
+                                  value: _isPm ? 'PM' : 'AM',
+                                  hint: 'Tap to switch between AM and PM',
                                   child: GestureDetector(
-                                    key: const ValueKey('radial-year-hub'),
+                                    key: const ValueKey('radial-ampm-hub'),
                                     behavior: HitTestBehavior.opaque,
-                                    onTap: () => _toggleYearMode(true),
+                                    onTap: _toggleAmPm,
                                     child: Align(
-                                      alignment: Alignment.centerLeft,
+                                      alignment: Alignment.centerRight,
                                       child: Padding(
                                         padding: EdgeInsets.only(
-                                          left: _isDual ? 10 : 16,
+                                          right: _isDual ? 12 : 20,
                                         ),
-                                        child: Text(
-                                          '$_year',
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontFamily: 'Geist Mono',
-                                            fontSize: _isDual ? 15 : 17,
-                                            fontWeight: FontWeight.w700,
-                                            color: colors.primary,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
+                                        child: _AmPmSoftSwitch(
+                                          isPm: _isPm,
+                                          reducedMotion: _reducedMotion,
+                                          fontSize: _isDual ? 15 : 17,
+                                          colors: colors,
+                                          dark: dark,
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ),
+                    ),
+                  ),
 
-                    // Right Time hub (borderless animated AM/PM switch).
-                    if (_hasTime)
-                      Positioned(
-                        right: 0,
-                        top: g.cy - 28,
-                        width: g.hubMaxRadius + 8,
-                        height: 56,
-                        child: Transform.translate(
-                          offset: Offset(rightSlideX, 0),
-                          child: Opacity(
-                            opacity: radialT,
-                            child: Semantics(
-                              button: true,
-                              label: 'Period',
-                              value: _isPm ? 'PM' : 'AM',
-                              hint: 'Tap to switch between AM and PM',
-                              child: GestureDetector(
-                                key: const ValueKey('radial-ampm-hub'),
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _toggleAmPm,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      right: _isDual ? 12 : 20,
-                                    ),
-                                    child: _AmPmSoftSwitch(
-                                      isPm: _isPm,
-                                      reducedMotion: _reducedMotion,
-                                      fontSize: _isDual ? 15 : 17,
-                                      colors: colors,
-                                      dark: dark,
-                                    ),
-                                  ),
+                // Semantic proxies for accessible ring stepping and testing.
+                ..._buildRingSemantics(g),
+
+                // Top Date/Time readout + Jump-to-now icon (~20% from top).
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  top: topOffset,
+                  child: SlideTransition(
+                    position: _topSlide,
+                    child: FadeTransition(
+                      opacity: _topAnim,
+                      child: RepaintBoundary(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _headerLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                letterSpacing: 0.9,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                _liveReadout,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontFamily: 'Geist Mono',
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.onSurface,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                             ),
-                          ),
+                            if (_canJumpToNow) ...[
+                              const SizedBox(height: 6),
+                              IconButton(
+                                tooltip: _jumpTooltip,
+                                onPressed: _jumpToNow,
+                                style: IconButton.styleFrom(
+                                  foregroundColor: colors.onSurfaceVariant,
+                                  minimumSize: const Size(44, 44),
+                                ),
+                                icon: SvgPicture.asset(
+                                  'assets/icons/rotate-ccw.svg',
+                                  width: 18,
+                                  height: 18,
+                                  colorFilter: ColorFilter.mode(
+                                    colors.primary,
+                                    BlendMode.srcIn,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
+                    ),
+                  ),
+                ),
 
-                    // Semantic proxies for accessible ring stepping and testing.
-                    ..._buildRingSemantics(g),
-
-                    // Top-center compact header + live readout + Jump-to-now icon.
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      top: padding.top + 18,
-                      child: Transform.translate(
-                        offset: Offset(0, -44 * (1.0 - topT)),
-                        child: Opacity(
-                          opacity: topT,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _headerLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                  letterSpacing: 0.9,
+                // Bottom-center Save pill + borderless Cancel.
+                Positioned(
+                  left: 24,
+                  right: 24,
+                  bottom: padding.bottom + 18,
+                  child: SlideTransition(
+                    position: _bottomSlide,
+                    child: FadeTransition(
+                      opacity: _bottomAnim,
+                      child: RepaintBoundary(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FilledButton(
+                              key: const ValueKey('radial-picker-save'),
+                              onPressed: _save,
+                              style: FilledButton.styleFrom(
+                                shape: const StadiumBorder(),
+                                minimumSize: const Size(124, 44),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 28,
+                                  vertical: 11,
+                                ),
+                                elevation: 0,
+                                backgroundColor: colors.primary,
+                                foregroundColor: colors.onPrimary,
+                                textStyle: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                              child: const Text('Save'),
+                            ),
+                            const SizedBox(height: 6),
+                            TextButton(
+                              key: const ValueKey('radial-picker-cancel'),
+                              onPressed: _cancel,
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.onSurfaceVariant,
+                                minimumSize: const Size(92, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 10,
+                                ),
+                                backgroundColor: Colors.transparent,
+                                side: BorderSide.none,
+                                elevation: 0,
+                                textStyle: const TextStyle(
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _liveReadout,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontFamily: 'Geist Mono',
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.onSurface,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (_canJumpToNow) ...[
-                                const SizedBox(height: 6),
-                                IconButton(
-                                  tooltip: _jumpTooltip,
-                                  onPressed: _jumpToNow,
-                                  style: IconButton.styleFrom(
-                                    foregroundColor: colors.onSurfaceVariant,
-                                    minimumSize: const Size(44, 44),
-                                  ),
-                                  icon: SvgPicture.asset(
-                                    'assets/icons/rotate-ccw.svg',
-                                    width: 18,
-                                    height: 18,
-                                    colorFilter: ColorFilter.mode(
-                                      colors.primary,
-                                      BlendMode.srcIn,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                              child: const Text('Cancel'),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-
-                    // Bottom-center compact floating Save pill + borderless Cancel.
-                    Positioned(
-                      left: 24,
-                      right: 24,
-                      bottom: padding.bottom + 18,
-                      child: Transform.translate(
-                        offset: Offset(0, 44 * (1.0 - bottomT)),
-                        child: Opacity(
-                          opacity: bottomT,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              FilledButton(
-                                key: const ValueKey('radial-picker-save'),
-                                onPressed: _save,
-                                style: FilledButton.styleFrom(
-                                  shape: const StadiumBorder(),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  visualDensity: VisualDensity.compact,
-                                  minimumSize: const Size(0, 0),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 6,
-                                  ),
-                                  elevation: 0,
-                                  backgroundColor: colors.primary,
-                                  foregroundColor: colors.onPrimary,
-                                  textStyle: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                                child: const Text('Save'),
-                              ),
-                              const SizedBox(height: 4),
-                              TextButton(
-                                key: const ValueKey('radial-picker-cancel'),
-                                onPressed: _cancel,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: colors.onSurfaceVariant,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  visualDensity: VisualDensity.compact,
-                                  minimumSize: const Size(0, 0),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 5,
-                                  ),
-                                  backgroundColor: Colors.transparent,
-                                  side: BorderSide.none,
-                                  elevation: 0,
-                                  textStyle: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                child: const Text('Cancel'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -1470,10 +1549,9 @@ class _RadialGeometry {
   });
 }
 
-class _RadialDialPainter extends CustomPainter {
+class _DateRadialPainter extends CustomPainter {
   final _RadialGeometry geometry;
-  final bool hasDate;
-  final bool hasTime;
+  final double localCy;
   final bool dark;
   final ColorScheme colors;
   final List<String> monthNames;
@@ -1487,23 +1565,14 @@ class _RadialDialPainter extends CustomPainter {
   final int firstYear;
   final int lastYear;
   final double yearT;
-  final double hourPos;
-  final double minutePos;
-  final bool isPm;
   final double monthStep;
   final double dayStep;
   final double yearStep;
-  final double hourStep;
-  final double minuteStep;
   final bool lockYearBounds;
-  final double leftSlideX;
-  final double rightSlideX;
-  final double radialOpacity;
 
-  const _RadialDialPainter({
+  const _DateRadialPainter({
     required this.geometry,
-    required this.hasDate,
-    required this.hasTime,
+    required this.localCy,
     required this.dark,
     required this.colors,
     required this.monthNames,
@@ -1517,305 +1586,101 @@ class _RadialDialPainter extends CustomPainter {
     required this.firstYear,
     required this.lastYear,
     required this.yearT,
-    required this.hourPos,
-    required this.minutePos,
-    required this.isPm,
     required this.monthStep,
     required this.dayStep,
     required this.yearStep,
-    required this.hourStep,
-    required this.minuteStep,
     required this.lockYearBounds,
-    required this.leftSlideX,
-    required this.rightSlideX,
-    required this.radialOpacity,
   });
-
-  static const double _maxVisibleAngle = math.pi * 0.48;
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = geometry;
-    if (radialOpacity <= 0.005) return;
+    _paintEllipticalFocalGlow(
+      canvas: canvas,
+      anchorX: 0,
+      cy: localCy,
+      radius: g.radius,
+      leftSide: true,
+      dark: dark,
+      colors: colors,
+      bloomColor: colors.primary,
+    );
 
-    // 1. Left half-radial: soft focal glow + Month (outer) & Day (inner), collapsing into Year ring.
-    if (hasDate) {
-      canvas.save();
-      canvas.translate(leftSlideX, 0);
-      _paintSoftFocalGlow(
-        canvas,
-        g,
+    final dateOpacity = (1.0 - yearT).clamp(0.0, 1.0);
+    final dateScale = 1.0 - yearT * 0.42;
+
+    if (dateOpacity > 0.01) {
+      _paintArcRing(
+        canvas: canvas,
+        anchor: Offset(0, localCy),
+        radius: g.rOuter * dateScale,
         leftSide: true,
-        baseOpacity: radialOpacity,
-      );
-
-      final dateOpacity = ((1.0 - yearT) * radialOpacity).clamp(0.0, 1.0);
-      final dateScale = 1.0 - yearT * 0.42;
-
-      if (dateOpacity > 0.01) {
-        // Month ring (outer)
-        _paintArcRing(
-          canvas: canvas,
-          anchor: Offset(0, g.cy),
-          radius: g.rOuter * dateScale,
-          leftSide: true,
-          position: monthPos,
-          stepAngle: monthStep,
-          baseOpacity: dateOpacity,
-          baseFontSize: g.radius < 145 ? 14.0 : 15.5,
-          labelBuilder: (i) {
-            if (lockYearBounds && (i < minMonth - 1 || i > maxMonth - 1)) {
-              return null;
-            }
-            final idx = ((i % 12) + 12) % 12;
-            return monthNames[idx];
-          },
-          wrapping: !lockYearBounds,
-          minIndex: minMonth - 1,
-          maxIndex: maxMonth - 1,
-          itemCount: 12,
-        );
-
-        // Day ring (inner)
-        _paintArcRing(
-          canvas: canvas,
-          anchor: Offset(0, g.cy),
-          radius: g.rInner * dateScale,
-          leftSide: true,
-          position: dayPos,
-          stepAngle: dayStep,
-          baseOpacity: dateOpacity,
-          baseFontSize: g.radius < 145 ? 14.0 : 15.5,
-          labelBuilder: (i) {
-            final d = i + 1;
-            if (d < minDay || d > maxDay) return null;
-            return '$d';
-          },
-          wrapping: false,
-          minIndex: minDay - 1,
-          maxIndex: maxDay - 1,
-          itemCount: maxDay,
-        );
-      }
-
-      if (yearT > 0.01) {
-        final yearScale = 0.62 + 0.38 * yearT;
-        final totalYears = math.max(1, lastYear - firstYear + 1);
-        _paintArcRing(
-          canvas: canvas,
-          anchor: Offset(0, g.cy),
-          radius: g.rYear * yearScale,
-          leftSide: true,
-          position: yearPos,
-          stepAngle: yearStep,
-          baseOpacity: (yearT * radialOpacity).clamp(0.0, 1.0),
-          baseFontSize: g.radius < 145 ? 15.0 : 16.5,
-          labelBuilder: (i) {
-            if (i < 0 || i >= totalYears) return null;
-            return '${firstYear + i}';
-          },
-          wrapping: false,
-          minIndex: 0,
-          maxIndex: totalYears - 1,
-          itemCount: totalYears,
-        );
-      }
-      canvas.restore();
-    }
-
-    // 2. Right half-radial: soft focal glow + Hour (outer) & Minute (inner).
-    if (hasTime) {
-      canvas.save();
-      canvas.translate(rightSlideX, 0);
-      _paintSoftFocalGlow(
-        canvas,
-        g,
-        leftSide: false,
-        baseOpacity: radialOpacity,
-      );
-
-      _paintArcRing(
-        canvas: canvas,
-        anchor: Offset(size.width, g.cy),
-        radius: g.rOuter,
-        leftSide: false,
-        position: hourPos,
-        stepAngle: hourStep,
-        baseOpacity: radialOpacity,
-        baseFontSize: g.radius < 145 ? 14.5 : 16.0,
-        labelBuilder: (i) {
-          final h = (((i % 12) + 12) % 12) + 1;
-          return '$h';
-        },
-        wrapping: true,
-        minIndex: 0,
-        maxIndex: 11,
-        itemCount: 12,
-      );
-
-      _paintArcRing(
-        canvas: canvas,
-        anchor: Offset(size.width, g.cy),
-        radius: g.rInner,
-        leftSide: false,
-        position: minutePos,
-        stepAngle: minuteStep,
-        baseOpacity: radialOpacity,
+        position: monthPos,
+        stepAngle: monthStep,
+        baseOpacity: dateOpacity,
         baseFontSize: g.radius < 145 ? 14.0 : 15.5,
+        colors: colors,
         labelBuilder: (i) {
-          final m = ((i % 60) + 60) % 60;
-          return m.toString().padLeft(2, '0');
+          if (lockYearBounds && (i < minMonth - 1 || i > maxMonth - 1)) {
+            return null;
+          }
+          final idx = ((i % 12) + 12) % 12;
+          return monthNames[idx];
         },
-        wrapping: true,
-        minIndex: 0,
-        maxIndex: 59,
-        itemCount: 60,
+        wrapping: !lockYearBounds,
+        minIndex: minMonth - 1,
+        maxIndex: maxMonth - 1,
       );
-      canvas.restore();
+
+      _paintArcRing(
+        canvas: canvas,
+        anchor: Offset(0, localCy),
+        radius: g.rInner * dateScale,
+        leftSide: true,
+        position: dayPos,
+        stepAngle: dayStep,
+        baseOpacity: dateOpacity,
+        baseFontSize: g.radius < 145 ? 14.0 : 15.5,
+        colors: colors,
+        labelBuilder: (i) {
+          final d = i + 1;
+          if (d < minDay || d > maxDay) return null;
+          return '$d';
+        },
+        wrapping: false,
+        minIndex: minDay - 1,
+        maxIndex: maxDay - 1,
+      );
     }
-  }
 
-  void _paintSoftFocalGlow(
-    Canvas canvas,
-    _RadialGeometry g, {
-    required bool leftSide,
-    required double baseOpacity,
-  }) {
-    final w = g.size.width;
-    final bandWidth = g.radius * 1.12;
-    const bandHalfHeight = 28.0;
-
-    final rect = leftSide
-        ? Rect.fromLTWH(0, g.cy - bandHalfHeight, bandWidth, bandHalfHeight * 2)
-        : Rect.fromLTWH(
-            w - bandWidth,
-            g.cy - bandHalfHeight,
-            bandWidth,
-            bandHalfHeight * 2,
-          );
-
-    // Smooth vertical feathering (zero hard line, zero border).
-    final peakAlpha = (dark ? 0.14 : 0.10) * baseOpacity;
-    final focalPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(rect.center.dx, rect.top),
-        Offset(rect.center.dx, rect.bottom),
-        [
-          colors.primary.withValues(alpha: 0),
-          colors.primary.withValues(alpha: peakAlpha),
-          colors.primary.withValues(alpha: peakAlpha),
-          colors.primary.withValues(alpha: 0),
-        ],
-        const [0.0, 0.36, 0.64, 1.0],
+    if (yearT > 0.01) {
+      final yearScale = 0.62 + 0.38 * yearT;
+      final totalYears = math.max(1, lastYear - firstYear + 1);
+      _paintArcRing(
+        canvas: canvas,
+        anchor: Offset(0, localCy),
+        radius: g.rYear * yearScale,
+        leftSide: true,
+        position: yearPos,
+        stepAngle: yearStep,
+        baseOpacity: yearT,
+        baseFontSize: g.radius < 145 ? 15.0 : 16.5,
+        colors: colors,
+        labelBuilder: (i) {
+          if (i < 0 || i >= totalYears) return null;
+          return '${firstYear + i}';
+        },
+        wrapping: false,
+        minIndex: 0,
+        maxIndex: totalYears - 1,
       );
-
-    // Horizontally mask the glow so it fades smoothly toward the open center.
-    canvas.saveLayer(rect, Paint());
-    canvas.drawRect(rect, focalPaint);
-    final maskPaint = Paint()
-      ..blendMode = BlendMode.dstIn
-      ..shader = ui.Gradient.linear(
-        leftSide ? Offset(0, g.cy) : Offset(w, g.cy),
-        leftSide ? Offset(bandWidth, g.cy) : Offset(w - bandWidth, g.cy),
-        [
-          Colors.white.withValues(alpha: 0.72),
-          Colors.white.withValues(alpha: 1.0),
-          Colors.white.withValues(alpha: 0.0),
-        ],
-        const [0.0, 0.68, 1.0],
-      );
-    canvas.drawRect(rect, maskPaint);
-    canvas.restore();
-
-    // Soft ambient radial bloom behind the hub text (Year or AM/PM).
-    final hubCenter = leftSide
-        ? Offset(g.radius * 0.21, g.cy)
-        : Offset(w - g.radius * 0.21, g.cy);
-    final bloomColor = leftSide
-        ? colors.primary
-        : (isPm
-              ? (dark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6))
-              : (dark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B)));
-    final bloomRadius = g.radius * 0.32;
-    final bloomPaint = Paint()
-      ..shader = ui.Gradient.radial(hubCenter, bloomRadius, [
-        bloomColor.withValues(alpha: (dark ? 0.22 : 0.14) * baseOpacity),
-        bloomColor.withValues(alpha: 0),
-      ]);
-    canvas.drawCircle(hubCenter, bloomRadius, bloomPaint);
-  }
-
-  void _paintArcRing({
-    required Canvas canvas,
-    required Offset anchor,
-    required double radius,
-    required bool leftSide,
-    required double position,
-    required double stepAngle,
-    required double baseOpacity,
-    required double baseFontSize,
-    required String? Function(int index) labelBuilder,
-    required bool wrapping,
-    required int minIndex,
-    required int maxIndex,
-    required int itemCount,
-  }) {
-    final visibleSpan = (_maxVisibleAngle / stepAngle).ceil() + 1;
-    final centerIdx = position.round();
-    final start = wrapping
-        ? centerIdx - visibleSpan
-        : math.max(minIndex, centerIdx - visibleSpan);
-    final end = wrapping
-        ? centerIdx + visibleSpan
-        : math.min(maxIndex, centerIdx + visibleSpan);
-
-    for (var i = start; i <= end; i++) {
-      final theta = (i - position) * stepAngle;
-      if (theta.abs() > _maxVisibleAngle) continue;
-
-      final label = labelBuilder(i);
-      if (label == null) continue;
-
-      final norm = (theta.abs() / _maxVisibleAngle).clamp(0.0, 1.0);
-      // Smooth transparency falloff toward edges.
-      final fade = math.pow(1.0 - norm, 1.85).toDouble();
-      final opacity = (fade * baseOpacity).clamp(0.0, 1.0);
-      if (opacity < 0.025) continue;
-
-      final isActive = theta.abs() < stepAngle * 0.42;
-      final fontSize = baseFontSize * (0.80 + 0.20 * (1.0 - norm));
-      final color = (isActive ? colors.onSurface : colors.onSurfaceVariant)
-          .withValues(alpha: opacity);
-
-      final x = leftSide
-          ? anchor.dx + radius * math.cos(theta)
-          : anchor.dx - radius * math.cos(theta);
-      final y = anchor.dy + radius * math.sin(theta);
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            fontFamily: 'Geist Mono',
-            fontSize: fontSize,
-            fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-            color: color,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        textDirection: ui.TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-
-      tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
     }
   }
 
   @override
-  bool shouldRepaint(covariant _RadialDialPainter old) =>
-      old.geometry.size != geometry.size ||
-      old.geometry.cy != geometry.cy ||
+  bool shouldRepaint(covariant _DateRadialPainter old) =>
       old.geometry.radius != geometry.radius ||
+      old.localCy != localCy ||
       old.monthPos != monthPos ||
       old.dayPos != dayPos ||
       old.minDay != minDay ||
@@ -1824,13 +1689,366 @@ class _RadialDialPainter extends CustomPainter {
       old.maxMonth != maxMonth ||
       old.yearPos != yearPos ||
       old.yearT != yearT ||
+      old.dark != dark ||
+      old.colors != colors ||
+      old.lockYearBounds != lockYearBounds;
+}
+
+class _TimeRadialPainter extends CustomPainter {
+  final _RadialGeometry geometry;
+  final double localCy;
+  final double localWidth;
+  final bool dark;
+  final ColorScheme colors;
+  final double hourPos;
+  final double minutePos;
+  final bool isPm;
+  final double hourStep;
+  final double minuteStep;
+
+  const _TimeRadialPainter({
+    required this.geometry,
+    required this.localCy,
+    required this.localWidth,
+    required this.dark,
+    required this.colors,
+    required this.hourPos,
+    required this.minutePos,
+    required this.isPm,
+    required this.hourStep,
+    required this.minuteStep,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = geometry;
+    final bloomColor = isPm
+        ? (dark ? const Color(0xFF60A5FA) : const Color(0xFF3B82F6))
+        : (dark ? const Color(0xFFFBBF24) : const Color(0xFFF59E0B));
+    _paintEllipticalFocalGlow(
+      canvas: canvas,
+      anchorX: localWidth,
+      cy: localCy,
+      radius: g.radius,
+      leftSide: false,
+      dark: dark,
+      colors: colors,
+      bloomColor: bloomColor,
+    );
+
+    _paintArcRing(
+      canvas: canvas,
+      anchor: Offset(localWidth, localCy),
+      radius: g.rOuter,
+      leftSide: false,
+      position: hourPos,
+      stepAngle: hourStep,
+      baseOpacity: 1.0,
+      baseFontSize: g.radius < 145 ? 14.5 : 16.0,
+      colors: colors,
+      labelBuilder: (i) {
+        final h = (((i % 12) + 12) % 12) + 1;
+        return '$h';
+      },
+      wrapping: true,
+      minIndex: 0,
+      maxIndex: 11,
+    );
+
+    _paintArcRing(
+      canvas: canvas,
+      anchor: Offset(localWidth, localCy),
+      radius: g.rInner,
+      leftSide: false,
+      position: minutePos,
+      stepAngle: minuteStep,
+      baseOpacity: 1.0,
+      baseFontSize: g.radius < 145 ? 14.0 : 15.5,
+      colors: colors,
+      labelBuilder: (i) {
+        final m = ((i % 60) + 60) % 60;
+        return m.toString().padLeft(2, '0');
+      },
+      wrapping: true,
+      minIndex: 0,
+      maxIndex: 59,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TimeRadialPainter old) =>
+      old.geometry.radius != geometry.radius ||
+      old.localCy != localCy ||
+      old.localWidth != localWidth ||
       old.hourPos != hourPos ||
       old.minutePos != minutePos ||
       old.isPm != isPm ||
       old.dark != dark ||
-      old.colors != colors ||
-      old.lockYearBounds != lockYearBounds ||
-      old.leftSlideX != leftSlideX ||
-      old.rightSlideX != rightSlideX ||
-      old.radialOpacity != radialOpacity;
+      old.colors != colors;
+}
+
+const double _maxRadialVisibleAngle = math.pi * 0.48;
+
+/// Zero-allocation feathered elliptical focal glow (no `saveLayer` or `dstIn`).
+void _paintEllipticalFocalGlow({
+  required Canvas canvas,
+  required double anchorX,
+  required double cy,
+  required double radius,
+  required bool leftSide,
+  required bool dark,
+  required ColorScheme colors,
+  required Color bloomColor,
+}) {
+  final bandWidth = radius * 1.12;
+  const bandHalfHeight = 28.0;
+  final centerX = leftSide
+      ? anchorX + bandWidth * 0.44
+      : anchorX - bandWidth * 0.44;
+  final peakAlpha = dark ? 0.14 : 0.10;
+
+  canvas.save();
+  canvas.translate(centerX, cy);
+  canvas.scale((bandWidth * 0.68) / bandHalfHeight, 1.0);
+  final glowPaint = Paint()
+    ..shader = ui.Gradient.radial(
+      Offset.zero,
+      bandHalfHeight,
+      [
+        colors.primary.withValues(alpha: peakAlpha),
+        colors.primary.withValues(alpha: peakAlpha * 0.48),
+        colors.primary.withValues(alpha: 0),
+      ],
+      const [0.0, 0.52, 1.0],
+    );
+  canvas.drawCircle(Offset.zero, bandHalfHeight, glowPaint);
+  canvas.restore();
+
+  // Soft ambient radial bloom behind the hub text (Year or AM/PM).
+  final hubCenter = leftSide
+      ? Offset(anchorX + radius * 0.21, cy)
+      : Offset(anchorX - radius * 0.21, cy);
+  final bloomRadius = radius * 0.32;
+  final bloomPaint = Paint()
+    ..shader = ui.Gradient.radial(hubCenter, bloomRadius, [
+      bloomColor.withValues(alpha: dark ? 0.22 : 0.14),
+      bloomColor.withValues(alpha: 0),
+    ]);
+  canvas.drawCircle(hubCenter, bloomRadius, bloomPaint);
+}
+
+void _paintArcRing({
+  required Canvas canvas,
+  required Offset anchor,
+  required double radius,
+  required bool leftSide,
+  required double position,
+  required double stepAngle,
+  required double baseOpacity,
+  required double baseFontSize,
+  required ColorScheme colors,
+  required String? Function(int index) labelBuilder,
+  required bool wrapping,
+  required int minIndex,
+  required int maxIndex,
+}) {
+  final visibleSpan = (_maxRadialVisibleAngle / stepAngle).ceil() + 1;
+  final centerIdx = position.round();
+  final start = wrapping
+      ? centerIdx - visibleSpan
+      : math.max(minIndex, centerIdx - visibleSpan);
+  final end = wrapping
+      ? centerIdx + visibleSpan
+      : math.min(maxIndex, centerIdx + visibleSpan);
+
+  for (var i = start; i <= end; i++) {
+    final theta = (i - position) * stepAngle;
+    if (theta.abs() > _maxRadialVisibleAngle) continue;
+
+    final label = labelBuilder(i);
+    if (label == null) continue;
+
+    final norm = (theta.abs() / _maxRadialVisibleAngle).clamp(0.0, 1.0);
+    final fade = math.pow(1.0 - norm, 1.85).toDouble();
+    final opacity = (fade * baseOpacity).clamp(0.0, 1.0);
+    if (opacity < 0.025) continue;
+
+    final isActive = theta.abs() < stepAngle * 0.42;
+    final fontSize = baseFontSize * (0.80 + 0.20 * (1.0 - norm));
+    final color = (isActive ? colors.onSurface : colors.onSurfaceVariant)
+        .withValues(alpha: opacity);
+
+    final x = leftSide
+        ? anchor.dx + radius * math.cos(theta)
+        : anchor.dx - radius * math.cos(theta);
+    final y = anchor.dy + radius * math.sin(theta);
+
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          fontFamily: 'Geist Mono',
+          fontSize: fontSize,
+          fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: ui.TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+
+    tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
+  }
+}
+
+/// Shared unified Date + Time selector row with clear eyebrow-to-value hierarchy.
+/// Set [embedded] to `true` when placing multiple rows inside one [Surface]
+/// separated by hairline dividers.
+class TimelineField extends StatelessWidget {
+  final String label;
+  final String dateText;
+  final String? timeText;
+  final IconData icon;
+  final bool accent;
+  final bool embedded;
+  final VoidCallback? onTap;
+
+  const TimelineField({
+    super.key,
+    required this.label,
+    required this.dateText,
+    this.timeText,
+    this.icon = LucideIcons.calendarClock,
+    this.accent = false,
+    this.embedded = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final iconColor = accent ? colors.primary : colors.onSurfaceVariant;
+    final iconRadius = (tokens.controlRadius - 4).clamp(4.0, 12.0).toDouble();
+    final hasTime = timeText != null && timeText!.isNotEmpty;
+    final timeUnset = timeText == 'Not set';
+
+    final content = InkWell(
+      onTap: onTap == null ? null : withFeedback(onTap!),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 54),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: accent
+                      ? colors.primary.withValues(alpha: dark ? .16 : .10)
+                      : colors.surface,
+                  borderRadius: BorderRadius.circular(iconRadius),
+                  border: Border.all(
+                    width: tokens.borderWidth,
+                    color: accent
+                        ? colors.primary.withValues(alpha: dark ? .35 : .24)
+                        : colors.outlineVariant,
+                  ),
+                ),
+                child: Icon(icon, size: 15, color: iconColor),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        letterSpacing: 0.35,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: dateText,
+                            style: TextStyle(
+                              fontFamily: 'Geist Mono',
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          if (hasTime) ...[
+                            TextSpan(
+                              text: '  ·  ',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            TextSpan(
+                              text: timeText,
+                              style: TextStyle(
+                                fontFamily: 'Geist Mono',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: timeUnset
+                                    ? colors.onSurfaceVariant
+                                    : colors.primary,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: colors.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (embedded) return content;
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        side: BorderSide(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: content,
+    );
+  }
 }

@@ -169,33 +169,43 @@ class _SessionFormState extends ConsumerState<SessionForm> {
             ], (v) => setState(() => kind = v)),
           ),
           spaced(
-            Row(
-              children: [
-                Expanded(
-                  child: _FormPickerButton(
-                    compact: true,
+            Surface(
+              padding: EdgeInsets.zero,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TimelineField(
+                    embedded: true,
                     icon: LucideIcons.logIn,
+                    accent: true,
                     label: 'Clock in',
-                    text:
-                        '${displayDate(widget.data, start)}\n${clockTime(widget.data, start.millisecondsSinceEpoch)}',
-                    accent: colors.primary,
+                    dateText: displayDate(widget.data, start),
+                    timeText: clockTime(
+                      widget.data,
+                      start.millisecondsSinceEpoch,
+                    ),
                     onTap: () => time(false),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _FormPickerButton(
-                    compact: true,
+                  Divider(
+                    height: 1,
+                    thickness: tokens.borderWidth,
+                    color: colors.outlineVariant,
+                  ),
+                  TimelineField(
+                    embedded: true,
                     icon: LucideIcons.logOut,
+                    accent: end == null,
                     label: 'Clock out',
-                    text: end == null
+                    dateText: end == null
                         ? 'Still running'
-                        : '${displayDate(widget.data, end!)}\n${clockTime(widget.data, end!.millisecondsSinceEpoch)}',
-                    accent: end == null ? colors.primary : null,
+                        : displayDate(widget.data, end!),
+                    timeText: end == null
+                        ? null
+                        : clockTime(widget.data, end!.millisecondsSinceEpoch),
                     onTap: () => time(true),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (widget.session?.ended == null && widget.session != null)
@@ -552,43 +562,6 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           Row(
             children: [
               Expanded(
-                child: _FormPickerButton(
-                  icon: LucideIcons.calendar,
-                  label: 'Date',
-                  text: DateFormat('d MMM yyyy').format(calendarDate(day)),
-                  onTap: _pickDateTime,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _FormPickerButton(
-                  icon: LucideIcons.clock,
-                  label: 'Time',
-                  text: executedTime == null
-                      ? 'Not set'
-                      : DateFormat(
-                          widget.data.prefs['clockFormat'] == '12'
-                              ? 'h:mm a'
-                              : 'HH:mm',
-                        ).format(
-                          DateTime(
-                            2000,
-                            1,
-                            1,
-                            executedTime!.hour,
-                            executedTime!.minute,
-                          ),
-                        ),
-                  onTap: _pickDateTime,
-                ),
-              ),
-            ],
-          ),
-        ),
-        spaced(
-          Row(
-            children: [
-              Expanded(
                 child: selectField(
                   'Category',
                   category,
@@ -610,6 +583,29 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                 ),
               ),
             ],
+          ),
+        ),
+        spaced(
+          TimelineField(
+            label: 'Set timeline',
+            accent: true,
+            dateText: DateFormat('d MMM yyyy').format(calendarDate(day)),
+            timeText: executedTime == null
+                ? 'Not set'
+                : DateFormat(
+                    widget.data.prefs['clockFormat'] == '12'
+                        ? 'h:mm a'
+                        : 'HH:mm',
+                  ).format(
+                    DateTime(
+                      2000,
+                      1,
+                      1,
+                      executedTime!.hour,
+                      executedTime!.minute,
+                    ),
+                  ),
+            onTap: _pickDateTime,
           ),
         ),
         spaced(
@@ -1091,7 +1087,6 @@ class _FormPickerButton extends StatelessWidget {
   final IconData icon;
   final String? label;
   final String text;
-  final Color? accent;
   final VoidCallback onTap;
   final bool compact;
   final Widget? trailing;
@@ -1099,7 +1094,6 @@ class _FormPickerButton extends StatelessWidget {
     required this.icon,
     this.label,
     required this.text,
-    this.accent,
     required this.onTap,
     this.compact = false,
     this.trailing,
@@ -1108,9 +1102,8 @@ class _FormPickerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
-    final iconColor = accent ?? colors.onSurfaceVariant;
+    final iconColor = colors.onSurfaceVariant;
     final iconBoxRadius = (tokens.controlRadius - 4)
         .clamp(4.0, 12.0)
         .toDouble();
@@ -1179,15 +1172,11 @@ class _FormPickerButton extends StatelessWidget {
                         width: 30,
                         height: 30,
                         decoration: BoxDecoration(
-                          color: accent != null
-                              ? accent!.withValues(alpha: dark ? .16 : .10)
-                              : colors.surface,
+                          color: colors.surface,
                           borderRadius: BorderRadius.circular(iconBoxRadius),
                           border: Border.all(
                             width: tokens.borderWidth,
-                            color: accent != null
-                                ? accent!.withValues(alpha: dark ? .35 : .24)
-                                : colors.outlineVariant,
+                            color: colors.outlineVariant,
                           ),
                         ),
                         child: Icon(icon, size: 15, color: iconColor),
