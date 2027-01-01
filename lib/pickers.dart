@@ -161,6 +161,15 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
   late int _minute; // 0..59
   late bool _isPm;
 
+  // Initial snapshot for dirty-state tracking.
+  late final int _initYear;
+  late final int _initMonth;
+  late final int _initDay;
+  late final int _initHour12;
+  late final int _initMinute;
+  late final bool _initIsPm;
+  bool _confirmingDiscard = false;
+
   // Continuous ring positions (in index space).
   late double _monthPos; // 0..11 (wraps)
   late double _dayPos; // 0..(days-1)
@@ -198,6 +207,18 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
   bool get _hasDate => widget.mode != _RadialPickerMode.timeOnly;
   bool get _hasTime => widget.mode != _RadialPickerMode.dateOnly;
   bool get _isDual => widget.mode == _RadialPickerMode.dateAndTime;
+
+  bool get _hasChanges {
+    final dateChanged =
+        _hasDate &&
+        (_year != _initYear || _month != _initMonth || _day != _initDay);
+    final timeChanged =
+        _hasTime &&
+        (_hour12 != _initHour12 ||
+            _minute != _initMinute ||
+            _isPm != _initIsPm);
+    return dateChanged || timeChanged;
+  }
 
   int get _yearCount => math.max(1, widget.last.year - widget.first.year + 1);
 
@@ -295,6 +316,13 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
     final mod12 = h24 % 12;
     _hour12 = mod12 == 0 ? 12 : mod12;
     _minute = widget.initial.minute.clamp(0, 59);
+
+    _initYear = _year;
+    _initMonth = _month;
+    _initDay = _day;
+    _initHour12 = _hour12;
+    _initMinute = _minute;
+    _initIsPm = _isPm;
 
     _monthPos = (_month - 1).toDouble();
     _dayPos = (_day - 1).toDouble();
@@ -579,6 +607,11 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
       _year = centered;
       _clampDateFields();
     }
+    if (!_hasChanges) {
+      ActionFeedback.tap();
+      toast(context, 'No changes are made yet', icon: LucideIcons.info);
+      return;
+    }
     final nowSec = DateTime.now().second;
     final result = switch (widget.mode) {
       _RadialPickerMode.dateOnly => DateTime(_year, _month, _day),
@@ -595,7 +628,28 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
     Navigator.of(context).pop(result);
   }
 
-  void _cancel() => Navigator.of(context).pop(null);
+  Future<void> _requestCancel() async {
+    if (!_hasChanges) {
+      Navigator.of(context).pop(null);
+      return;
+    }
+    if (_confirmingDiscard) return;
+    _confirmingDiscard = true;
+    try {
+      final discard = await confirm(
+        context,
+        'Discard changes?',
+        'Are you sure you want to discard changes?',
+        action: 'Discard',
+        destructive: true,
+      );
+      if (discard && mounted) {
+        Navigator.of(context).pop(null);
+      }
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
 
   void _animateSnap(
     _ActiveDragTarget target,
@@ -823,7 +877,7 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
         if (_yearMode) {
           _toggleYearMode(false);
         } else {
-          _cancel();
+          unawaited(_requestCancel());
         }
       }
       return;
@@ -973,11 +1027,19 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
         ? colors.surface.withValues(alpha: 0.54)
         : colors.surface.withValues(alpha: 0.60);
 
+    final hasChanges = _hasChanges;
+    final animDuration = _reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
+
     return PopScope(
-      canPop: !_yearMode,
+      canPop: !_yearMode && !hasChanges,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _yearMode) {
+        if (didPop) return;
+        if (_yearMode) {
           _toggleYearMode(false);
+        } else if (hasChanges) {
+          unawaited(_requestCancel());
         }
       },
       child: Material(
@@ -1300,8 +1362,14 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
                                   vertical: 11,
                                 ),
                                 elevation: 0,
-                                backgroundColor: colors.primary,
-                                foregroundColor: colors.onPrimary,
+                                backgroundColor: hasChanges
+                                    ? colors.primary
+                                    : colors.surfaceContainerHighest,
+                                foregroundColor: hasChanges
+                                    ? colors.onPrimary
+                                    : colors.onSurfaceVariant.withValues(
+                                        alpha: 0.65,
+                                      ),
                                 textStyle: const TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -1313,7 +1381,7 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
                             const SizedBox(height: 6),
                             TextButton(
                               key: const ValueKey('radial-picker-cancel'),
-                              onPressed: _cancel,
+                              onPressed: _requestCancel,
                               style: TextButton.styleFrom(
                                 foregroundColor: colors.onSurfaceVariant,
                                 minimumSize: const Size(92, 40),
@@ -1333,6 +1401,70 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Persistent top pill while unsaved edits exist.
+                Positioned(
+                  top: padding.top + 16,
+                  left: padding.left + 16,
+                  right: padding.right + 16,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: AnimatedSwitcher(
+                        duration: animDuration,
+                        switchInCurve: Motion.curve,
+                        switchOutCurve: Motion.curve,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, -0.35),
+                              end: Offset.zero,
+                            ).animate(anim),
+                            child: child,
+                          ),
+                        ),
+                        child: hasChanges
+                            ? Surface(
+                                key: const ValueKey('radial-unsaved-toast'),
+                                floating: true,
+                                borderRadius: BorderRadius.circular(
+                                  Design.styleOf(context).controlRadius + 4,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.circleAlert,
+                                      size: 18,
+                                      color: colors.primary,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Flexible(
+                                      child: Text(
+                                        'Changes not saved',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('radial-unsaved-empty'),
+                              ),
                       ),
                     ),
                   ),

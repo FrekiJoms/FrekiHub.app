@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.10.1', versionCode: 20);
+          const AppVersionInfo(versionName: '1.10.2', versionCode: 21);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
@@ -764,14 +764,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               ),
                             ),
                             valuePill(
-                              'v${appVersion?.versionName ?? '1.10.1'}',
+                              'v${appVersion?.versionName ?? '1.10.2'}',
                               accent: true,
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.10.1'} · Local storage · No account',
+                          'A personal place for your time and money.\nVersion ${appVersion?.versionName ?? '1.10.2'} · Local storage · No account',
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.6,
@@ -1059,8 +1059,6 @@ class _SettingsThemeControl extends StatelessWidget {
     final outerRadius = tokens.controlRadius;
     final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
     final index = math.max(0, _modes.indexWhere((m) => m.id == selected));
-    final alignment = Alignment(-1 + (2 * index) / (_modes.length - 1), 0);
-    final dur = Motion.duration(context, 210);
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -1074,75 +1072,62 @@ class _SettingsThemeControl extends StatelessWidget {
       ),
       child: SizedBox(
         height: 36,
-        child: Stack(
-          children: [
-            AnimatedAlign(
-              alignment: alignment,
-              duration: dur,
-              curve: Motion.curve,
-              child: FractionallySizedBox(
-                widthFactor: 1 / _modes.length,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
+        child: ElasticSegmentedTrack(
+          count: _modes.length,
+          index: index,
+          radius: innerRadius,
+          color: colors.primary,
+          child: Row(
+            children: List.generate(_modes.length, (i) {
+              final item = _modes[i];
+              final active = i == index;
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: active,
+                  label: item.label,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(innerRadius),
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: List.generate(_modes.length, (i) {
-                final item = _modes[i];
-                final active = i == index;
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    label: item.label,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(innerRadius),
-                      onTap: () => onChanged(item.id),
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  item.icon,
-                                  size: 13.5,
+                    onTap: () => onChanged(item.id),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                item.icon,
+                                size: 13.5,
+                                color: active
+                                    ? colors.onPrimary
+                                    : colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                item.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
                                   color: active
                                       ? colors.onPrimary
                                       : colors.onSurfaceVariant,
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  item.label,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: active
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color: active
-                                        ? colors.onPrimary
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
-          ],
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );
@@ -1165,8 +1150,6 @@ class _SettingsDensityControl extends StatelessWidget {
     final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
     final items = UiDensity.values;
     final index = math.max(0, items.indexOf(selected));
-    final alignment = Alignment(index == 0 ? -1 : 1, 0);
-    final dur = Motion.duration(context, 210);
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -1180,78 +1163,65 @@ class _SettingsDensityControl extends StatelessWidget {
       ),
       child: SizedBox(
         height: 36,
-        child: Stack(
-          children: [
-            AnimatedAlign(
-              alignment: alignment,
-              duration: dur,
-              curve: Motion.curve,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                for (final item in items)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: item == selected,
-                      label: '${item.label} density',
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(innerRadius),
-                        onTap: () {
-                          if (item != selected) onChanged(item);
-                        },
-                        child: Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    item == UiDensity.compact
-                                        ? LucideIcons.minimize2
-                                        : LucideIcons.maximize2,
-                                    size: 13,
+        child: ElasticSegmentedTrack(
+          count: items.length,
+          index: index,
+          radius: innerRadius,
+          color: colors.primary,
+          child: Row(
+            children: [
+              for (final item in items)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: item == selected,
+                    label: '${item.label} density',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      onTap: () {
+                        if (item != selected) onChanged(item);
+                      },
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  item == UiDensity.compact
+                                      ? LucideIcons.minimize2
+                                      : LucideIcons.maximize2,
+                                  size: 13,
+                                  color: item == selected
+                                      ? colors.onPrimary
+                                      : colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: item == selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
                                     color: item == selected
                                         ? colors.onPrimary
                                         : colors.onSurfaceVariant,
                                   ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    item.label,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: item == selected
-                                          ? FontWeight.w700
-                                          : FontWeight.w600,
-                                      color: item == selected
-                                          ? colors.onPrimary
-                                          : colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
     );

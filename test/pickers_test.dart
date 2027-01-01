@@ -52,9 +52,13 @@ void main() {
                 ),
                 TextButton(
                   onPressed: () async {
+                    final now = TimeOfDay.now();
                     chosenTime = await showWheelTimePicker(
                       context: context,
-                      initialTime: const TimeOfDay(hour: 1, minute: 5),
+                      initialTime: TimeOfDay(
+                        hour: (now.hour + 3) % 24,
+                        minute: (now.minute + 17) % 60,
+                      ),
                     );
                   },
                   child: const Text('Time'),
@@ -89,18 +93,24 @@ void main() {
         expect(chosenDate, DateUtils.dateOnly(now));
 
         // Time-only right half-radial + soft AM/PM toggle
+        final initialTime = TimeOfDay(
+          hour: (TimeOfDay.now().hour + 3) % 24,
+          minute: (TimeOfDay.now().minute + 17) % 60,
+        );
+        final expectedFlippedHour = (initialTime.hour + 12) % 24;
         await tester.tap(find.text('Time'));
         await tester.pumpAndSettle();
         expect(find.text('Select time'), findsOneWidget);
         expect(find.byKey(const ValueKey('radial-ampm-hub')), findsOneWidget);
         expect(find.byKey(const ValueKey('radial-year-hub')), findsNothing);
-        expect(find.text('AM'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('radial-ampm-hub')));
         await tester.pumpAndSettle();
-        expect(find.text('PM'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
         await tester.pumpAndSettle();
-        expect(chosenTime, const TimeOfDay(hour: 13, minute: 5));
+        expect(
+          chosenTime,
+          TimeOfDay(hour: expectedFlippedHour, minute: initialTime.minute),
+        );
 
         // Time-only Jump to current time
         await tester.tap(find.text('Time'));
@@ -189,6 +199,77 @@ void main() {
 
       expect(tester.takeException(), isNull);
       handle.dispose();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Save with no changes toasts; unsaved pill stays visible and Cancel prompts discard',
+    (tester) async {
+      TimeOfDay? result = const TimeOfDay(hour: 9, minute: 15);
+      await tester.pumpWidget(
+        _harness(
+          reduced: true,
+          textScale: 1.0,
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showWheelTimePicker(
+                context: context,
+                initialTime: const TimeOfDay(hour: 9, minute: 15),
+              );
+            },
+            child: const Text('Open time'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open time'));
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsNothing);
+
+      // Tapping Save without edits keeps the picker open and shows toast.
+      await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('No changes are made yet'), findsOneWidget);
+      expect(find.text('Select time'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Making an edit shows persistent "Changes not saved" pill.
+      await tester.tap(find.byKey(const ValueKey('radial-ampm-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsOneWidget);
+
+      // Reverting hides the pill again.
+      await tester.tap(find.byKey(const ValueKey('radial-ampm-hub')));
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsNothing);
+
+      // Edit again and tap Cancel -> discard confirmation appears.
+      await tester.tap(find.byKey(const ValueKey('radial-ampm-hub')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('radial-picker-cancel')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Are you sure you want to discard changes?'),
+        findsOneWidget,
+      );
+
+      // Keeping edits stays inside the picker.
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Select time'), findsOneWidget);
+      expect(find.text('Changes not saved'), findsOneWidget);
+
+      // Confirming Discard closes and returns null.
+      await tester.tap(find.byKey(const ValueKey('radial-picker-cancel')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+      expect(find.text('Select time'), findsNothing);
+
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
