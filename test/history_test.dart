@@ -368,4 +368,81 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets(
+    'Selection bar compacts and freezes as a floating overlay when scrolled down',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final baseDay = DateTime(2026, 10, 1, 9, 0);
+      final sessions = [
+        for (var i = 0; i < 20; i++)
+          Session(
+            id: 'f-$i',
+            day: dayKey(baseDay.add(Duration(days: i))),
+            kind: 'Work',
+            started: baseDay.add(Duration(days: i)).millisecondsSinceEpoch,
+            ended: baseDay
+                .add(Duration(days: i, hours: 2))
+                .millisecondsSinceEpoch,
+            note: 'Floating test $i',
+          ),
+      ];
+      final data = AppData(sessions, [], [], {});
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 720),
+                padding: EdgeInsets.only(top: 12, bottom: 24),
+                viewPadding: EdgeInsets.only(top: 12, bottom: 24),
+                textScaler: TextScaler.linear(1.3),
+                disableAnimations: true,
+              ),
+              child: Scaffold(body: HistoryScreen(data: data)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Long-press the newest visible session to enter selection mode inline.
+      await tester.longPress(find.text('Floating test 19'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(Surface), findsNothing);
+      final inlineDy = tester.getTopLeft(find.text('1 selected')).dy;
+      expect(inlineDy, greaterThan(120));
+
+      // Scroll down far past the inline selection bar.
+      final scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      scrollable.position.jumpTo(520);
+      await tester.pumpAndSettle();
+
+      // Selection bar should now be frozen near the top safe area with zero Surface wrapper.
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.byType(Surface), findsNothing);
+      final floatingDy = tester.getTopLeft(find.text('1 selected')).dy;
+      expect(floatingDy, lessThan(48));
+
+      // Actions stay interactive while scrolled.
+      await tester.tap(find.text('Select visible'));
+      await tester.pumpAndSettle();
+      expect(find.text('20 selected'), findsOneWidget);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('20 selected'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -194,6 +194,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Remove the edited date via pinned footer button + confirmation.
+    await tester.ensureVisible(
+      find.text('All day · Based on worked hours').first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('All day · Based on worked hours').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Remove date'));
@@ -368,6 +372,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '200');
       await tester.tap(find.text('7h'));
       await tester.tap(find.text('30m'));
+      await tester.pump();
       await tester.tap(find.text('Save policy'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -386,12 +391,16 @@ void main() {
       await tester.tap(find.byTooltip('Dismiss message'));
       await tester.pumpAndSettle();
 
-      // Create batch directly from Batches tab.
+      // Create batch via the dedicated Create a Batch subpage.
       await tester.tap(find.text('Batches'));
       await tester.pumpAndSettle();
-      expect(find.text('READY TO BATCH'), findsOneWidget);
-      await tester.tap(find.text('Select all'));
+      expect(find.text('1 session · 2h ready to batch'), findsOneWidget);
+      await tester.tap(find.text('Create a Batch'));
       await tester.pumpAndSettle();
+      expect(find.text('Select visible'), findsOneWidget);
+      await tester.tap(find.text('Select visible'));
+      await tester.pumpAndSettle();
+      expect(find.text('Estimated pay · ₱400.00'), findsOneWidget);
       await tester.tap(find.text('Create batch (1) · 2h OT'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
@@ -1088,6 +1097,240 @@ void main() {
         isTrue,
       );
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    },
+  );
+
+  testWidgets(
+    'Create a Batch picker shows notes, filters by note/notes flag, and converts 0m OT inline',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final otWithNote = shift(
+        'ot-note',
+        16 * 60,
+        18 * 60,
+        day: 22,
+      ).copyWith(note: 'Deploy release');
+      final otNoNote = shift('ot-blank', 16 * 60, 17 * 60, day: 21);
+      final regularZeroOt = shift(
+        'reg-0',
+        9 * 60,
+        11 * 60,
+        day: 20,
+      ).copyWith(note: 'Regular sprint work');
+      final data = (await tester.runAsync(() async {
+        await db.into(db.sessions).insert(otWithNote);
+        await db.into(db.sessions).insert(otNoNote);
+        await db.into(db.sessions).insert(regularZeroOt);
+        return db.readAll();
+      }))!;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(body: HistoryScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Overtime'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Batches'));
+      await tester.pumpAndSettle();
+
+      // Header pill highlights undated policy OT properly with accurate semantics.
+      final semantics = tester.ensureSemantics();
+      try {
+        expect(find.text('3h ready'), findsOneWidget);
+        expect(
+          find.semantics.byLabel('3h overtime ready to batch'),
+          findsOneWidget,
+        );
+      } finally {
+        semantics.dispose();
+      }
+
+      await tester.tap(find.text('Create a Batch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deploy release'), findsOneWidget);
+      expect(find.text('Regular sprint work'), findsNothing);
+      expect(find.text('Showing 2 of 2'), findsOneWidget);
+
+      // With notes filter hides unnoted OT row.
+      await tester.tap(find.text('With notes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Showing 1 of 2'), findsOneWidget);
+      expect(find.text('Deploy release'), findsOneWidget);
+
+      // Search narrows by note text.
+      await tester.enterText(find.byType(TextField).at(1), 'sprint');
+      await tester.pumpAndSettle();
+      expect(find.text('No sessions match your filters.'), findsOneWidget);
+      await tester.tap(find.text('Reset filters'));
+      await tester.pumpAndSettle();
+
+      // Include 0m OT reveals regular session with inline Mark all-day OT.
+      await tester.ensureVisible(find.text('Include 0m OT'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Include 0m OT'));
+      await tester.pumpAndSettle();
+      expect(find.text('Regular sprint work'), findsOneWidget);
+      expect(find.text('Mark all-day OT'), findsOneWidget);
+      await tester.tap(find.text('Mark all-day OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Create batch (1) · 1h OT'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+
+      // Select Deploy release too, name the batch, and create it.
+      await tester.tap(find.text('Deploy release'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Sprint OT');
+      await tester.tap(find.text('Create batch (2) · 3h OT'));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sprint OT'), findsOneWidget);
+      // Session notes are visible inside the Saved Batches table too.
+      expect(find.text('Deploy release'), findsOneWidget);
+      expect(find.text('Regular sprint work'), findsOneWidget);
+      await tester.tap(find.byTooltip('Dismiss message'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    },
+  );
+
+  testWidgets(
+    'Policy dirty-state gates Save, shows unsaved pill, validates rate, guards Back, and Saved Batches filter by status',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final s1 = shift(
+        'b-s1',
+        16 * 60,
+        18 * 60,
+        day: 10,
+      ).copyWith(note: 'Batched note');
+      final s2 = shift('b-s2', 16 * 60, 18 * 60, day: 11);
+      final data = (await tester.runAsync(() async {
+        await db.into(db.sessions).insert(s1);
+        await db.into(db.sessions).insert(s2);
+        final id1 = await db.createOvertimeBatch({s1.id}, name: 'Pending One');
+        final id2 = await db.createOvertimeBatch({s2.id}, name: 'Filed One');
+        await db.setOvertimeBatchStatus(id2, OvertimeStatus.filed);
+        expect(id1, isNotEmpty);
+        return db.readAll();
+      }))!;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: Design.theme(true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: Scaffold(body: HistoryScreen(data: data)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Overtime'));
+      await tester.pumpAndSettle();
+
+      // Saved Batches status filter strip (ElasticMeasuredTabs) appears with 2+ batches.
+      await tester.tap(find.text('Batches'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pending One'), findsOneWidget);
+      expect(find.text('Filed One'), findsOneWidget);
+      expect(find.text('Batched note'), findsOneWidget);
+      await tester.ensureVisible(find.text('Filed').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Filed').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Filed One'), findsOneWidget);
+      expect(find.text('Pending One'), findsNothing);
+      await tester.ensureVisible(find.text('Received').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Received').first);
+      await tester.pumpAndSettle();
+      expect(find.text('No received batches'), findsOneWidget);
+      await tester.tap(find.text('Show all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pending One'), findsOneWidget);
+
+      // Policy starts clean with Save disabled and no unsaved pill.
+      await tester.tap(find.text('Policy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsNothing);
+      final saveFinder = find.widgetWithText(FilledButton, 'Save policy');
+      if (saveFinder.evaluate().isNotEmpty) {
+        expect(tester.widget<FilledButton>(saveFinder).onPressed, isNull);
+      }
+
+      // Invalid rate shows inline error and top unsaved pill.
+      await tester.enterText(find.byType(TextField), 'abc');
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsOneWidget);
+      expect(find.textContaining('Enter a valid amount for'), findsOneWidget);
+
+      // Reverting rate clears dirty state & unsaved pill.
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsNothing);
+
+      // Changing a chip enables dirty pill and guards Back navigation.
+      await tester.tap(find.text('7h'));
+      await tester.pumpAndSettle();
+      expect(find.text('Changes not saved'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to Sessions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('TIME & FOCUS LEDGER'), findsOneWidget);
+
+      // Session hours for a batched session hides standalone editable Overtime status.
+      await tester.tap(find.text('Batched note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work hours'));
+      await tester.pumpAndSettle();
+      expect(find.text('Overtime status'), findsNothing);
+      expect(find.text('Pending One · Pending'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
       await tester.runAsync(

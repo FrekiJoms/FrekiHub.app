@@ -27,8 +27,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   bool ascending = false,
       selection = false,
       tableView = false,
-      _togglingOt = false;
+      _togglingOt = false,
+      _selectionFloating = false,
+      _floatCheckScheduled = false;
   final recordScroll = ScrollController();
+  final _stackKey = GlobalKey();
+  final _selectionAnchorKey = GlobalKey();
+  double _inlineSelectionHeight = 72.0;
+  double _floatTriggerOffset = 0.0;
   String month = 'All months',
       kind = 'All types',
       weekday = 'All weekdays',
@@ -58,13 +64,67 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     } catch (_) {
       widths = [...defaults];
     }
+    recordScroll.addListener(_scheduleSelectionFloatCheck);
   }
 
   @override
   void dispose() {
+    recordScroll.removeListener(_scheduleSelectionFloatCheck);
     search.dispose();
     recordScroll.dispose();
     super.dispose();
+  }
+
+  void _scheduleSelectionFloatCheck() {
+    if (_floatCheckScheduled || !mounted) return;
+    _floatCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _floatCheckScheduled = false;
+      _updateSelectionFloat();
+    });
+  }
+
+  void _updateSelectionFloat() {
+    if (!mounted) return;
+    if (!selection) {
+      if (_selectionFloating) {
+        setState(() => _selectionFloating = false);
+      }
+      return;
+    }
+    final stackObj = _stackKey.currentContext?.findRenderObject();
+    final anchorObj = _selectionAnchorKey.currentContext?.findRenderObject();
+    final topSafe = math.max(
+      MediaQuery.paddingOf(context).top,
+      MediaQuery.viewPaddingOf(context).top,
+    );
+    final threshold = topSafe + 6.0;
+    if (anchorObj is! RenderBox || !anchorObj.hasSize) {
+      if (recordScroll.hasClients &&
+          recordScroll.offset > _floatTriggerOffset) {
+        if (!_selectionFloating) {
+          setState(() => _selectionFloating = true);
+        }
+      }
+      return;
+    }
+    if (stackObj is! RenderBox || !stackObj.hasSize) return;
+    if (!_selectionFloating && anchorObj.size.height > 20) {
+      _inlineSelectionHeight = anchorObj.size.height;
+    }
+    final dy = anchorObj.localToGlobal(Offset.zero, ancestor: stackObj).dy;
+    if (!_selectionFloating && recordScroll.hasClients) {
+      _floatTriggerOffset = math.max(
+        0.0,
+        recordScroll.offset + (dy - threshold),
+      );
+    }
+    final nextFloating = _selectionFloating
+        ? dy <= threshold + 4.0
+        : dy <= threshold;
+    if (nextFloating != _selectionFloating) {
+      setState(() => _selectionFloating = nextFloating);
+    }
   }
 
   List<Session> get rows {
@@ -487,6 +547,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         setState(() {
           selected.clear();
           selection = false;
+          _selectionFloating = false;
         });
       },
       success: 'Selected sessions deleted',
@@ -502,6 +563,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         selected.add(id);
       }
     });
+    _scheduleSelectionFloatCheck();
   }
 
   void _enterSelection(String id) {
@@ -511,6 +573,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       selected.clear();
       selected.add(id);
     });
+    _scheduleSelectionFloatCheck();
   }
 
   Future<void> _toggleSelectedAllDayOt(
@@ -570,10 +633,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final breakdown = byKind.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final hairline = colors.outlineVariant.withValues(alpha: dark ? .82 : .92);
+    final topSafe = math.max(
+      MediaQuery.paddingOf(c).top,
+      MediaQuery.viewPaddingOf(c).top,
+    );
     final bottomSafe = math.max(
       MediaQuery.paddingOf(c).bottom,
       MediaQuery.viewPaddingOf(c).bottom,
     );
+    final selectedDays = selected.isEmpty
+        ? const <String>{}
+        : {
+            for (final s in widget.data.sessions)
+              if (selected.contains(s.id)) s.day,
+          };
+    final allMarkedAllDay =
+        selectedDays.isNotEmpty &&
+        selectedDays.every(
+          (d) => widget.data.workPolicy.overtimeDates[d]?.allDay == true,
+        );
+    final allVisibleSelected =
+        list.isNotEmpty && selected.length == list.length;
 
     return WidthLayoutBuilder(
       builder: (c, width) {
@@ -582,475 +662,125 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         final inset = width < 380 ? 16.0 : 24.0;
         final horizontal = math.max(inset, (width - 720) / 2);
 
-        return Scrollbar(
-          controller: recordScroll,
-          child: KeyboardFocusRevealer(
-            child: CustomScrollView(
-              key: const PageStorageKey('SESSIONS'),
+        Widget buildSelectionBar({required bool floating}) =>
+            _CompactSelectionBar(
+              width: width - horizontal * 2,
+              floating: floating,
+              selectedCount: selected.length,
+              allVisibleSelected: allVisibleSelected,
+              listEmpty: list.isEmpty,
+              togglingOt: _togglingOt,
+              allMarkedAllDay: allMarkedAllDay,
+              onToggleSelectVisible: () {
+                setState(() {
+                  if (allVisibleSelected) {
+                    selected.clear();
+                  } else {
+                    selected.addAll(list.map((s) => s.id));
+                  }
+                });
+                _scheduleSelectionFloatCheck();
+              },
+              onToggleAllDayOt: () => _toggleSelectedAllDayOt(
+                selectedDays,
+                enable: !allMarkedAllDay,
+              ),
+              onReviewHours: () async {
+                final created = await panel<bool>(
+                  c,
+                  _HoursSelection(widget.data, Set.of(selected)),
+                );
+                if (created == true && mounted) {
+                  setState(() {
+                    selected.clear();
+                    selection = false;
+                    _selectionFloating = false;
+                  });
+                }
+              },
+              onDelete: bulkDelete,
+              onDone: () {
+                setState(() {
+                  selection = false;
+                  _selectionFloating = false;
+                  selected.clear();
+                });
+              },
+            );
+
+        return Stack(
+          key: _stackKey,
+          children: [
+            Scrollbar(
               controller: recordScroll,
-              slivers: [
-                // 1. Compact Header (~104px)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: 44,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 56),
-                            child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'TIME & FOCUS LEDGER',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontFamily: 'Geist Mono',
-                                    fontSize: 10,
-                                    letterSpacing: 1.6,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: PageTitle('SESSIONS'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _HoursLink(
-                              'Overtime',
-                              LucideIcons.clock,
-                              () => _openOvertime(c, widget.data),
-                              pill: true,
-                            ),
-                            if (hasRules) ...[
-                              const SizedBox(width: 6),
-                              Tooltip(
-                                message: 'Automation rules saved · Review in Syntax builder',
-                                child: Material(
-                                  color: colors.surfaceContainerLow,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      pillRadius,
-                                    ),
-                                    side: BorderSide(
-                                      color: colors.outlineVariant,
-                                      width: tokens.borderWidth,
-                                    ),
-                                  ),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(
-                                      pillRadius,
-                                    ),
-                                    onTap: withFeedback(
-                                      () => openSyntaxBuilder(c),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 6,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            LucideIcons.workflow,
-                                            size: 13.5,
-                                            color: colors.primary,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            'Rules',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: colors.primary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 2. Inline Summary (~116px, no card container)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 10),
-                  sliver: SliverToBoxAdapter(
-                    child: _InlineSessionSummary(
-                      filtered: hasActiveQuery,
-                      count: list.length,
-                      days: uniqueDays,
-                      totalSeconds: totalSeconds,
-                      hasLive: hasLive,
-                      breakdown: breakdown,
-                      hairline: hairline,
-                      activeKind: kind == 'All types' ? null : kind,
-                      onSelectKind: (selectedKind) {
-                        ActionFeedback.tap();
-                        setState(() {
-                          kind = kind == selectedKind
-                              ? 'All types'
-                              : selectedKind;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-
-                // 3. Search Bar (~48px, integrated filter access)
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 10),
-                  sliver: SliverToBoxAdapter(
-                    child: TextField(
-                      controller: search,
-                      onChanged: (_) => setState(() {}),
-                      style: const TextStyle(fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Search sessions...',
-                        hintStyle: TextStyle(
-                          fontSize: 14,
-                          color: colors.onSurfaceVariant.withValues(alpha: .78),
-                        ),
-                        isDense: true,
-                        filled: true,
-                        fillColor: colors.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        prefixIconConstraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        prefixIcon: Icon(
-                          LucideIcons.search,
-                          size: 16,
-                          color: colors.onSurfaceVariant,
-                        ),
-                        suffixIconConstraints: const BoxConstraints(
-                          minWidth: 40,
-                          minHeight: 40,
-                        ),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (search.text.isNotEmpty)
-                              IconButton(
-                                tooltip: 'Clear search',
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(36, 40),
-                                  padding: EdgeInsets.zero,
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                onPressed: withFeedback(() {
-                                  search.clear();
-                                  setState(() {});
-                                }),
-                                icon: const Icon(LucideIcons.x, size: 15),
-                              ),
-                            IconButton(
-                              tooltip: activeFilters == 0
-                                  ? 'Filters'
-                                  : 'Filters · $activeFilters active',
-                              style: IconButton.styleFrom(
-                                minimumSize: const Size(40, 40),
-                                padding: const EdgeInsets.only(right: 4),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              onPressed: withFeedback(
-                                () => openFiltersSheet(months, types),
-                              ),
-                              icon: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: activeFilters > 0
-                                    ? BoxDecoration(
-                                        color: colors.primary.withValues(
-                                          alpha: dark ? .16 : .10,
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          chipRadius,
-                                        ),
-                                        border: Border.all(
-                                          color: colors.primary.withValues(
-                                            alpha: dark ? .40 : .28,
-                                          ),
-                                          width: tokens.borderWidth,
-                                        ),
-                                      )
-                                    : null,
-                                child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.slidersHorizontal,
-                                      size: 16,
-                                      color: activeFilters > 0
-                                          ? colors.primary
-                                          : colors.onSurfaceVariant,
-                                    ),
-                                    if (activeFilters > 0)
-                                      Positioned(
-                                        right: -4,
-                                        top: -4,
-                                        child: Container(
-                                          width: 6.5,
-                                          height: 6.5,
-                                          decoration: BoxDecoration(
-                                            color: colors.primary,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
-                          borderSide: BorderSide(
-                            color: colors.outlineVariant,
-                            width: tokens.borderWidth,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
-                          borderSide: BorderSide(
-                            color: activeFilters > 0
-                                ? colors.primary.withValues(
-                                    alpha: dark ? .45 : .35,
-                                  )
-                                : colors.outlineVariant,
-                            width: tokens.borderWidth,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(
-                            tokens.controlRadius,
-                          ),
-                          borderSide: BorderSide(
-                            color: colors.primary,
-                            width: math.max(1.5, tokens.borderWidth),
-                          ),
-                        ),
+              child: KeyboardFocusRevealer(
+                child: CustomScrollView(
+                  key: const PageStorageKey('SESSIONS'),
+                  controller: recordScroll,
+                  slivers: [
+                    // 1. Compact Header (~104px)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        16,
+                        horizontal,
+                        0,
                       ),
-                    ),
-                  ),
-                ),
-
-                // 4. Compact Toolbar (~42px) + Contextual Selection Bar
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 4),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 42),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        hasActiveQuery
-                                            ? '${list.length} OF ${widget.data.sessions.length} RECORDS'
-                                            : '${list.length} ${list.length == 1 ? 'RECORD' : 'RECORDS'}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'Geist Mono',
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                          fontSize: 11,
-                                          letterSpacing: 0.9,
-                                          fontWeight: FontWeight.w600,
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ),
-                                    if (hasActiveQuery) ...[
-                                      const SizedBox(width: 8),
-                                      Material(
-                                        type: MaterialType.transparency,
-                                        child: InkWell(
-                                          borderRadius: BorderRadius.circular(
-                                            chipRadius,
-                                          ),
-                                          onTap: withFeedback(resetFilters),
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 7,
-                                              vertical: 3,
-                                            ),
-                                            child: Text(
-                                              'Reset',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: colors.primary,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              height: 44,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 56,
                                 ),
-                              ),
-                              Builder(
-                                builder: (anchor) => Semantics(
-                                  button: true,
-                                  label: 'Sort by ${headers[sortColumn]}',
-                                  child: Material(
-                                    color: colors.surfaceContainerLow,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.controlRadius,
-                                      ),
-                                      side: BorderSide(
-                                        color: colors.outlineVariant,
-                                        width: tokens.borderWidth,
-                                      ),
-                                    ),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.controlRadius,
-                                      ),
-                                      onTap: withFeedback(() async {
-                                        final value = await showChoiceMenu<int>(
-                                          anchor,
-                                          choices: {
-                                            for (
-                                              var i = 0;
-                                              i < headers.length;
-                                              i++
-                                            )
-                                              i: headers[i],
-                                          },
-                                          selected: sortColumn,
-                                        );
-                                        if (value != null && mounted) {
-                                          setState(() => sortColumn = value);
-                                        }
-                                      }),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 8,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              headers[sortColumn],
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: colors.onSurface,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Icon(
-                                              LucideIcons.chevronDown,
-                                              size: 13,
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                          ],
-                                        ),
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'TIME & FOCUS LEDGER',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontFamily: 'Geist Mono',
+                                        fontSize: 10,
+                                        letterSpacing: 1.6,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              Tooltip(
-                                message: ascending
-                                    ? 'Ascending; switch to descending'
-                                    : 'Descending; switch to ascending',
-                                child: Semantics(
-                                  button: true,
-                                  label: ascending
-                                      ? 'Ascending; switch to descending'
-                                      : 'Descending; switch to ascending',
-                                  child: Material(
-                                    color: colors.surfaceContainerLow,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.controlRadius,
-                                      ),
-                                      side: BorderSide(
-                                        color: colors.outlineVariant,
-                                        width: tokens.borderWidth,
-                                      ),
-                                    ),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.controlRadius,
-                                      ),
-                                      onTap: withFeedback(
-                                        () => setState(
-                                          () => ascending = !ascending,
-                                        ),
-                                      ),
-                                      child: SizedBox(
-                                        width: 34,
-                                        height: 34,
-                                        child: Icon(
-                                          ascending
-                                              ? LucideIcons.arrowUp
-                                              : LucideIcons.arrowDown,
-                                          size: 15,
-                                          color: colors.onSurface,
-                                        ),
-                                      ),
-                                    ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: PageTitle('SESSIONS'),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Builder(
-                                builder: (anchor) => Tooltip(
-                                  message: 'View and selection options',
-                                  child: Semantics(
-                                    button: true,
-                                    label: 'View and selection options',
+                                const SizedBox(width: 8),
+                                _HoursLink(
+                                  'Overtime',
+                                  LucideIcons.clock,
+                                  () => _openOvertime(c, widget.data),
+                                  pill: true,
+                                ),
+                                if (hasRules) ...[
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: 'Automation rules saved · Review in Syntax builder',
                                     child: Material(
                                       color: colors.surfaceContainerLow,
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(
-                                          tokens.controlRadius,
+                                          pillRadius,
                                         ),
                                         side: BorderSide(
                                           color: colors.outlineVariant,
@@ -1059,508 +789,678 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                       ),
                                       child: InkWell(
                                         borderRadius: BorderRadius.circular(
-                                          tokens.controlRadius,
+                                          pillRadius,
                                         ),
-                                        onTap: withFeedback(() async {
-                                          final choices =
-                                              <_HistoryMenuAction?, String>{
-                                                _HistoryMenuAction.filters:
-                                                    activeFilters == 0
-                                                    ? 'Filters'
-                                                    : 'Filters · $activeFilters',
-                                                _HistoryMenuAction.formats:
-                                                    'Date & time',
-                                                if (narrow)
-                                                  _HistoryMenuAction.toggleView:
-                                                      tableView
-                                                      ? 'List view'
-                                                      : 'Table view',
-                                                if (list.isNotEmpty ||
-                                                    selection)
-                                                  _HistoryMenuAction
-                                                          .toggleSelection:
-                                                      selection
-                                                      ? 'Done selecting'
-                                                      : 'Select sessions',
-                                              };
-                                          final action =
-                                              await showChoiceMenu<
-                                                _HistoryMenuAction?
-                                              >(
-                                                anchor,
-                                                choices: choices,
-                                                selected: null,
-                                              );
-                                          if (!mounted || action == null) {
-                                            return;
-                                          }
-                                          switch (action) {
-                                            case _HistoryMenuAction.filters:
-                                              await openFiltersSheet(
-                                                months,
-                                                types,
-                                              );
-                                            case _HistoryMenuAction.formats:
-                                              await formats();
-                                            case _HistoryMenuAction.toggleView:
-                                              ActionFeedback.tap();
-                                              setState(
-                                                () => tableView = !tableView,
-                                              );
-                                            case _HistoryMenuAction
-                                                .toggleSelection:
-                                              setState(() {
-                                                selection = !selection;
-                                                selected.clear();
-                                              });
-                                          }
-                                        }),
-                                        child: SizedBox(
-                                          width: 34,
-                                          height: 34,
-                                          child: Icon(
-                                            LucideIcons.ellipsis,
-                                            size: 16,
-                                            color: colors.onSurfaceVariant,
+                                        onTap: withFeedback(
+                                          () => openSyntaxBuilder(c),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 6,
                                           ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizeTransitionPanel(
-                          alignment: Alignment.topCenter,
-                          child: selection
-                              ? Container(
-                                  margin: const EdgeInsets.only(
-                                    top: 6,
-                                    bottom: 6,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 9,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.surface,
-                                    borderRadius: BorderRadius.circular(
-                                      tokens.controlRadius,
-                                    ),
-                                    border: Border.all(
-                                      color: colors.primary.withValues(
-                                        alpha: dark ? .45 : .35,
-                                      ),
-                                      width: tokens.borderWidth,
-                                    ),
-                                  ),
-                                  child: Wrap(
-                                    spacing: 8,
-                                    runSpacing: 7,
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      Text(
-                                        selected.isEmpty
-                                            ? 'Tap sessions to select'
-                                            : '${selected.length} selected',
-                                        style: TextStyle(
-                                          fontFamily: selected.isEmpty
-                                              ? 'Geist'
-                                              : 'Geist Mono',
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.onSurface,
-                                        ),
-                                      ),
-                                      Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          InkWell(
-                                            borderRadius: BorderRadius.circular(
-                                              chipRadius,
-                                            ),
-                                            onTap: list.isEmpty
-                                                ? null
-                                                : withFeedback(() {
-                                                    setState(() {
-                                                      if (selected.length ==
-                                                          list.length) {
-                                                        selected.clear();
-                                                      } else {
-                                                        selected.addAll(
-                                                          list.map((s) => s.id),
-                                                        );
-                                                      }
-                                                    });
-                                                  }),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 6,
-                                                    vertical: 5,
-                                                  ),
-                                              child: Text(
-                                                selected.length ==
-                                                            list.length &&
-                                                        list.isNotEmpty
-                                                    ? 'Clear selection'
-                                                    : 'Select visible',
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                LucideIcons.workflow,
+                                                size: 13.5,
+                                                color: colors.primary,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                'Rules',
                                                 style: TextStyle(
                                                   fontSize: 12,
                                                   fontWeight: FontWeight.w700,
                                                   color: colors.primary,
                                                 ),
                                               ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // 2. Inline Summary (~116px, no card container)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        0,
+                        horizontal,
+                        10,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: _InlineSessionSummary(
+                          filtered: hasActiveQuery,
+                          count: list.length,
+                          days: uniqueDays,
+                          totalSeconds: totalSeconds,
+                          hasLive: hasLive,
+                          breakdown: breakdown,
+                          hairline: hairline,
+                          activeKind: kind == 'All types' ? null : kind,
+                          onSelectKind: (selectedKind) {
+                            ActionFeedback.tap();
+                            setState(() {
+                              kind = kind == selectedKind
+                                  ? 'All types'
+                                  : selectedKind;
+                            });
+                          },
+                        ),
+                      ),
+                    ),
+
+                    // 3. Search Bar (~48px, integrated filter access)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        0,
+                        horizontal,
+                        10,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: TextField(
+                          controller: search,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: 'Search sessions...',
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              color: colors.onSurfaceVariant.withValues(
+                                alpha: .78,
+                              ),
+                            ),
+                            isDense: true,
+                            filled: true,
+                            fillColor: colors.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            prefixIcon: Icon(
+                              LucideIcons.search,
+                              size: 16,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            suffixIconConstraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (search.text.isNotEmpty)
+                                  IconButton(
+                                    tooltip: 'Clear search',
+                                    style: IconButton.styleFrom(
+                                      minimumSize: const Size(36, 40),
+                                      padding: EdgeInsets.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: withFeedback(() {
+                                      search.clear();
+                                      setState(() {});
+                                    }),
+                                    icon: const Icon(LucideIcons.x, size: 15),
+                                  ),
+                                IconButton(
+                                  tooltip: activeFilters == 0
+                                      ? 'Filters'
+                                      : 'Filters · $activeFilters active',
+                                  style: IconButton.styleFrom(
+                                    minimumSize: const Size(40, 40),
+                                    padding: const EdgeInsets.only(right: 4),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: withFeedback(
+                                    () => openFiltersSheet(months, types),
+                                  ),
+                                  icon: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: activeFilters > 0
+                                        ? BoxDecoration(
+                                            color: colors.primary.withValues(
+                                              alpha: dark ? .16 : .10,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              chipRadius,
+                                            ),
+                                            border: Border.all(
+                                              color: colors.primary.withValues(
+                                                alpha: dark ? .40 : .28,
+                                              ),
+                                              width: tokens.borderWidth,
+                                            ),
+                                          )
+                                        : null,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Icon(
+                                          LucideIcons.slidersHorizontal,
+                                          size: 16,
+                                          color: activeFilters > 0
+                                              ? colors.primary
+                                              : colors.onSurfaceVariant,
+                                        ),
+                                        if (activeFilters > 0)
+                                          Positioned(
+                                            right: -4,
+                                            top: -4,
+                                            child: Container(
+                                              width: 6.5,
+                                              height: 6.5,
+                                              decoration: BoxDecoration(
+                                                color: colors.primary,
+                                                shape: BoxShape.circle,
+                                              ),
                                             ),
                                           ),
-                                          if (selected.isNotEmpty)
-                                            () {
-                                              final selectedDays = {
-                                                for (final s
-                                                    in widget.data.sessions)
-                                                  if (selected.contains(s.id))
-                                                    s.day,
-                                              };
-                                              final allMarkedAllDay =
-                                                  selectedDays.isNotEmpty &&
-                                                  selectedDays.every(
-                                                    (d) =>
-                                                        widget
-                                                            .data
-                                                            .workPolicy
-                                                            .overtimeDates[d]
-                                                            ?.allDay ==
-                                                        true,
-                                                  );
-                                              return SkeletonValue(
-                                                loading: _togglingOt,
-                                                semanticsLabel: allMarkedAllDay
-                                                    ? 'Clearing all-day overtime'
-                                                    : 'Marking all-day overtime',
-                                                child: Material(
-                                                  color: allMarkedAllDay
-                                                      ? Colors.transparent
-                                                      : colors.primary,
-                                                  shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          pillRadius,
-                                                        ),
-                                                    side: allMarkedAllDay
-                                                        ? BorderSide.none
-                                                        : BorderSide(
-                                                            color:
-                                                                colors.primary,
-                                                            width: tokens
-                                                                .borderWidth,
-                                                          ),
-                                                  ),
-                                                  child: InkWell(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          pillRadius,
-                                                        ),
-                                                    onTap: _togglingOt
-                                                        ? null
-                                                        : withFeedback(
-                                                            () => _toggleSelectedAllDayOt(
-                                                              selectedDays,
-                                                              enable:
-                                                                  !allMarkedAllDay,
-                                                            ),
-                                                          ),
-                                                    child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 9,
-                                                            vertical: 6,
-                                                          ),
-                                                      child: Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Icon(
-                                                            allMarkedAllDay
-                                                                ? LucideIcons
-                                                                      .calendarX2
-                                                                : LucideIcons
-                                                                      .calendarCheck2,
-                                                            size: 13,
-                                                            color:
-                                                                allMarkedAllDay
-                                                                ? colors.primary
-                                                                : colors
-                                                                      .onPrimary,
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 5,
-                                                          ),
-                                                          Flexible(
-                                                            child: Text(
-                                                              allMarkedAllDay
-                                                                  ? 'Clear all-day OT'
-                                                                  : 'Mark all-day OT',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                                color:
-                                                                    allMarkedAllDay
-                                                                    ? colors
-                                                                          .primary
-                                                                    : colors
-                                                                          .onPrimary,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              );
-                                            }(),
-                                          if (selected.isNotEmpty)
-                                            _HoursLink(
-                                              'Review hours',
-                                              LucideIcons.clock,
-                                              () async {
-                                                final created =
-                                                    await panel<bool>(
-                                                      c,
-                                                      _HoursSelection(
-                                                        widget.data,
-                                                        Set.of(selected),
-                                                      ),
-                                                    );
-                                                if (created == true &&
-                                                    mounted) {
-                                                  setState(() {
-                                                    selected.clear();
-                                                    selection = false;
-                                                  });
-                                                }
-                                              },
-                                              pill: true,
-                                              flexibleLabel: true,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                              borderSide: BorderSide(
+                                color: colors.outlineVariant,
+                                width: tokens.borderWidth,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                              borderSide: BorderSide(
+                                color: activeFilters > 0
+                                    ? colors.primary.withValues(
+                                        alpha: dark ? .45 : .35,
+                                      )
+                                    : colors.outlineVariant,
+                                width: tokens.borderWidth,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.controlRadius,
+                              ),
+                              borderSide: BorderSide(
+                                color: colors.primary,
+                                width: math.max(1.5, tokens.borderWidth),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // 4. Compact Toolbar (~42px) + Contextual Selection Bar
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontal,
+                        0,
+                        horizontal,
+                        4,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 42),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            hasActiveQuery
+                                                ? '${list.length} OF ${widget.data.sessions.length} RECORDS'
+                                                : '${list.length} ${list.length == 1 ? 'RECORD' : 'RECORDS'}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontFamily: 'Geist Mono',
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                              fontSize: 11,
+                                              letterSpacing: 0.9,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.onSurfaceVariant,
                                             ),
-                                          if (selected.isNotEmpty)
-                                            Material(
-                                              type: MaterialType.transparency,
-                                              child: InkWell(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      pillRadius,
-                                                    ),
-                                                onTap: withFeedback(bulkDelete),
-                                                child: Padding(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 9,
-                                                        vertical: 6,
-                                                      ),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        LucideIcons.trash2,
-                                                        size: 13,
-                                                        color: colors.error,
-                                                      ),
-                                                      const SizedBox(width: 5),
-                                                      Flexible(
-                                                        child: Text(
-                                                          'Delete ${selected.length}',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            color: colors.error,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
+                                          ),
+                                        ),
+                                        if (hasActiveQuery) ...[
+                                          const SizedBox(width: 8),
                                           Material(
-                                            color: colors.surfaceContainerLow,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    pillRadius,
-                                                  ),
-                                              side: BorderSide(
-                                                color: colors.outlineVariant,
-                                                width: tokens.borderWidth,
-                                              ),
-                                            ),
+                                            type: MaterialType.transparency,
                                             child: InkWell(
                                               borderRadius:
                                                   BorderRadius.circular(
-                                                    pillRadius,
+                                                    chipRadius,
                                                   ),
-                                              onTap: withFeedback(() {
-                                                setState(() {
-                                                  selection = false;
-                                                  selected.clear();
-                                                });
-                                              }),
+                                              onTap: withFeedback(resetFilters),
                                               child: Padding(
                                                 padding:
                                                     const EdgeInsets.symmetric(
-                                                      horizontal: 9,
-                                                      vertical: 6,
+                                                      horizontal: 7,
+                                                      vertical: 3,
                                                     ),
                                                 child: Text(
-                                                  'Done',
+                                                  'Reset',
                                                   style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: colors.onSurface,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: colors.primary,
                                                   ),
                                                 ),
                                               ),
                                             ),
                                           ),
                                         ],
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // 5. Continuous Flat Record List (or Table view)
-                if (list.isEmpty)
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontal,
-                      8,
-                      horizontal,
-                      108 + bottomSafe,
-                    ),
-                    sliver: const SliverToBoxAdapter(
-                      child: EmptyState(
-                        'No matching sessions.',
-                        'Adjust the filters or record your first hours.',
-                        LucideIcons.table2,
-                      ),
-                    ),
-                  )
-                else if (showList) ...[
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: horizontal),
-                    sliver: SliverToBoxAdapter(
-                      child: Container(
-                        height: tokens.borderWidth,
-                        color: hairline,
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: EdgeInsets.only(bottom: 108 + bottomSafe),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((c, index) {
-                        final s = list[index];
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _FlatSessionRow(
-                              data: widget.data,
-                              session: s,
-                              horizontal: horizontal,
-                              selecting: selection,
-                              selected: selected.contains(s.id),
-                              onTap: () {
-                                if (selection) {
-                                  _toggleSelected(s.id);
-                                } else {
-                                  panel(
-                                    c,
-                                    SessionForm(
-                                      data: widget.data,
-                                      session: s,
-                                      day: s.day,
+                                      ],
                                     ),
-                                  );
-                                }
-                              },
-                              onLongPress: selection
-                                  ? null
-                                  : () => _enterSelection(s.id),
+                                  ),
+                                  Builder(
+                                    builder: (anchor) => Semantics(
+                                      button: true,
+                                      label: 'Sort by ${headers[sortColumn]}',
+                                      child: Material(
+                                        color: colors.surfaceContainerLow,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.controlRadius,
+                                          ),
+                                          side: BorderSide(
+                                            color: colors.outlineVariant,
+                                            width: tokens.borderWidth,
+                                          ),
+                                        ),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.controlRadius,
+                                          ),
+                                          onTap: withFeedback(() async {
+                                            final value =
+                                                await showChoiceMenu<int>(
+                                                  anchor,
+                                                  choices: {
+                                                    for (
+                                                      var i = 0;
+                                                      i < headers.length;
+                                                      i++
+                                                    )
+                                                      i: headers[i],
+                                                  },
+                                                  selected: sortColumn,
+                                                );
+                                            if (value != null && mounted) {
+                                              setState(
+                                                () => sortColumn = value,
+                                              );
+                                            }
+                                          }),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Text(
+                                                  headers[sortColumn],
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: colors.onSurface,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Icon(
+                                                  LucideIcons.chevronDown,
+                                                  size: 13,
+                                                  color:
+                                                      colors.onSurfaceVariant,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: ascending
+                                        ? 'Ascending; switch to descending'
+                                        : 'Descending; switch to ascending',
+                                    child: Semantics(
+                                      button: true,
+                                      label: ascending
+                                          ? 'Ascending; switch to descending'
+                                          : 'Descending; switch to ascending',
+                                      child: Material(
+                                        color: colors.surfaceContainerLow,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.controlRadius,
+                                          ),
+                                          side: BorderSide(
+                                            color: colors.outlineVariant,
+                                            width: tokens.borderWidth,
+                                          ),
+                                        ),
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.controlRadius,
+                                          ),
+                                          onTap: withFeedback(
+                                            () => setState(
+                                              () => ascending = !ascending,
+                                            ),
+                                          ),
+                                          child: SizedBox(
+                                            width: 34,
+                                            height: 34,
+                                            child: Icon(
+                                              ascending
+                                                  ? LucideIcons.arrowUp
+                                                  : LucideIcons.arrowDown,
+                                              size: 15,
+                                              color: colors.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Builder(
+                                    builder: (anchor) => Tooltip(
+                                      message: 'View and selection options',
+                                      child: Semantics(
+                                        button: true,
+                                        label: 'View and selection options',
+                                        child: Material(
+                                          color: colors.surfaceContainerLow,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.controlRadius,
+                                            ),
+                                            side: BorderSide(
+                                              color: colors.outlineVariant,
+                                              width: tokens.borderWidth,
+                                            ),
+                                          ),
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.controlRadius,
+                                            ),
+                                            onTap: withFeedback(() async {
+                                              final choices =
+                                                  <_HistoryMenuAction?, String>{
+                                                    _HistoryMenuAction.filters:
+                                                        activeFilters == 0
+                                                        ? 'Filters'
+                                                        : 'Filters · $activeFilters',
+                                                    _HistoryMenuAction.formats:
+                                                        'Date & time',
+                                                    if (narrow)
+                                                      _HistoryMenuAction
+                                                          .toggleView: tableView
+                                                          ? 'List view'
+                                                          : 'Table view',
+                                                    if (list.isNotEmpty ||
+                                                        selection)
+                                                      _HistoryMenuAction
+                                                              .toggleSelection:
+                                                          selection
+                                                          ? 'Done selecting'
+                                                          : 'Select sessions',
+                                                  };
+                                              final action =
+                                                  await showChoiceMenu<
+                                                    _HistoryMenuAction?
+                                                  >(
+                                                    anchor,
+                                                    choices: choices,
+                                                    selected: null,
+                                                  );
+                                              if (!mounted || action == null) {
+                                                return;
+                                              }
+                                              switch (action) {
+                                                case _HistoryMenuAction.filters:
+                                                  await openFiltersSheet(
+                                                    months,
+                                                    types,
+                                                  );
+                                                case _HistoryMenuAction.formats:
+                                                  await formats();
+                                                case _HistoryMenuAction
+                                                    .toggleView:
+                                                  ActionFeedback.tap();
+                                                  setState(
+                                                    () =>
+                                                        tableView = !tableView,
+                                                  );
+                                                case _HistoryMenuAction
+                                                    .toggleSelection:
+                                                  setState(() {
+                                                    selection = !selection;
+                                                    if (!selection) {
+                                                      _selectionFloating =
+                                                          false;
+                                                    }
+                                                    selected.clear();
+                                                  });
+                                                  if (selection) {
+                                                    _scheduleSelectionFloatCheck();
+                                                  }
+                                              }
+                                            }),
+                                            child: SizedBox(
+                                              width: 34,
+                                              height: 34,
+                                              child: Icon(
+                                                LucideIcons.ellipsis,
+                                                size: 16,
+                                                color: colors.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            if (index < list.length - 1)
-                              Padding(
-                                padding: EdgeInsets.symmetric(
+                            SizeTransitionPanel(
+                              alignment: Alignment.topCenter,
+                              child: selection
+                                  ? KeyedSubtree(
+                                      key: _selectionAnchorKey,
+                                      child: _selectionFloating
+                                          ? SizedBox(
+                                              height: _inlineSelectionHeight,
+                                            )
+                                          : Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 6,
+                                                bottom: 6,
+                                              ),
+                                              child: buildSelectionBar(
+                                                floating: false,
+                                              ),
+                                            ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // 5. Continuous Flat Record List (or Table view)
+                    if (list.isEmpty)
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontal,
+                          8,
+                          horizontal,
+                          108 + bottomSafe,
+                        ),
+                        sliver: const SliverToBoxAdapter(
+                          child: EmptyState(
+                            'No matching sessions.',
+                            'Adjust the filters or record your first hours.',
+                            LucideIcons.table2,
+                          ),
+                        ),
+                      )
+                    else if (showList) ...[
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: horizontal),
+                        sliver: SliverToBoxAdapter(
+                          child: Container(
+                            height: tokens.borderWidth,
+                            color: hairline,
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: EdgeInsets.only(bottom: 108 + bottomSafe),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate((c, index) {
+                            final s = list[index];
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _FlatSessionRow(
+                                  data: widget.data,
+                                  session: s,
                                   horizontal: horizontal,
+                                  selecting: selection,
+                                  selected: selected.contains(s.id),
+                                  onTap: () {
+                                    if (selection) {
+                                      _toggleSelected(s.id);
+                                    } else {
+                                      panel(
+                                        c,
+                                        SessionForm(
+                                          data: widget.data,
+                                          session: s,
+                                          day: s.day,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  onLongPress: selection
+                                      ? null
+                                      : () => _enterSelection(s.id),
                                 ),
-                                child: Container(
-                                  height: tokens.borderWidth,
-                                  color: hairline,
+                                if (index < list.length - 1)
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: horizontal,
+                                    ),
+                                    child: Container(
+                                      height: tokens.borderWidth,
+                                      color: hairline,
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }, childCount: list.length),
+                        ),
+                      ),
+                    ] else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          horizontal,
+                          8,
+                          horizontal,
+                          108 + bottomSafe,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildSessionTable(c, list, colors, dark),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Scroll sideways for more columns. Drag a header divider to resize neighbouring columns; double tap it to reset.',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.35,
+                                  color: colors.onSurfaceVariant,
                                 ),
                               ),
-                          ],
-                        );
-                      }, childCount: list.length),
-                    ),
-                  ),
-                ] else
-                  SliverPadding(
-                    padding: EdgeInsets.fromLTRB(
-                      horizontal,
-                      8,
-                      horizontal,
-                      108 + bottomSafe,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildSessionTable(c, list, colors, dark),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Scroll sideways for more columns. Drag a header divider to resize neighbouring columns; double tap it to reset.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              height: 1.35,
-                              color: colors.onSurfaceVariant,
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
+                    SliverToBoxAdapter(
+                      child: KeyboardScrollSpacer(baseBottom: 108 + bottomSafe),
                     ),
-                  ),
-                SliverToBoxAdapter(
-                  child: KeyboardScrollSpacer(baseBottom: 108 + bottomSafe),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              top: topSafe + 6,
+              left: horizontal,
+              right: horizontal,
+              child: AnimatedSwitcher(
+                duration: Motion.duration(c, 160),
+                switchInCurve: Motion.curve,
+                switchOutCurve: Motion.curve,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, -0.25),
+                      end: Offset.zero,
+                    ).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: selection && _selectionFloating
+                    ? KeyedSubtree(
+                        key: const ValueKey('float-sel'),
+                        child: buildSelectionBar(floating: true),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('no-float-sel')),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -2462,6 +2362,324 @@ class _FlatSessionRow extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactSelectionBar extends StatelessWidget {
+  const _CompactSelectionBar({
+    required this.width,
+    required this.floating,
+    required this.selectedCount,
+    required this.allVisibleSelected,
+    required this.listEmpty,
+    required this.togglingOt,
+    required this.allMarkedAllDay,
+    required this.onToggleSelectVisible,
+    required this.onToggleAllDayOt,
+    required this.onReviewHours,
+    required this.onDelete,
+    required this.onDone,
+  });
+
+  final double width;
+  final bool floating;
+  final int selectedCount;
+  final bool allVisibleSelected;
+  final bool listEmpty;
+  final bool togglingOt;
+  final bool allMarkedAllDay;
+  final VoidCallback onToggleSelectVisible;
+  final VoidCallback onToggleAllDayOt;
+  final VoidCallback onReviewHours;
+  final VoidCallback onDelete;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
+    final compact = width < 500;
+    final hasSelection = selectedCount > 0;
+
+    final countLabel = Text(
+      hasSelection ? '$selectedCount selected' : 'Tap sessions to select',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontFamily: hasSelection ? 'Geist Mono' : 'Geist',
+        fontFeatures: const [FontFeature.tabularFigures()],
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: colors.onSurface,
+      ),
+    );
+
+    final selectToggle = InkWell(
+      borderRadius: BorderRadius.circular(chipRadius),
+      onTap: listEmpty ? null : withFeedback(onToggleSelectVisible),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Text(
+          allVisibleSelected && !listEmpty
+              ? 'Clear selection'
+              : 'Select visible',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: colors.primary,
+          ),
+        ),
+      ),
+    );
+
+    final doneChip = Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(pillRadius),
+        side: BorderSide(
+          color: colors.outlineVariant,
+          width: tokens.borderWidth,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(pillRadius),
+        onTap: withFeedback(onDone),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          child: Text(
+            'Done',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget buildOtButton({bool fit = false}) {
+      final inner = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            allMarkedAllDay
+                ? LucideIcons.calendarX2
+                : LucideIcons.calendarCheck2,
+            size: 12.5,
+            color: allMarkedAllDay ? colors.primary : colors.onPrimary,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            allMarkedAllDay ? 'Clear all-day OT' : 'Mark all-day OT',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: allMarkedAllDay ? colors.primary : colors.onPrimary,
+            ),
+          ),
+        ],
+      );
+      return SkeletonValue(
+        loading: togglingOt,
+        semanticsLabel: allMarkedAllDay
+            ? 'Clearing all-day overtime'
+            : 'Marking all-day overtime',
+        child: Material(
+          color: allMarkedAllDay ? colors.surfaceContainerLow : colors.primary,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(pillRadius),
+            side: BorderSide(
+              color: allMarkedAllDay
+                  ? colors.primary.withValues(alpha: dark ? .42 : .32)
+                  : colors.primary,
+              width: tokens.borderWidth,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(pillRadius),
+            onTap: togglingOt ? null : withFeedback(onToggleAllDayOt),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              child: fit
+                  ? FittedBox(fit: BoxFit.scaleDown, child: inner)
+                  : inner,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildReviewButton({bool fit = false}) {
+      final inner = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.clock, size: 12.5, color: colors.primary),
+          const SizedBox(width: 4),
+          Text(
+            'Review hours',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: colors.primary,
+            ),
+          ),
+        ],
+      );
+      return Material(
+        color: colors.primary.withValues(alpha: dark ? .14 : .09),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pillRadius),
+          side: BorderSide(
+            color: colors.primary.withValues(alpha: dark ? .38 : .26),
+            width: tokens.borderWidth,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(pillRadius),
+          onTap: withFeedback(onReviewHours),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: fit ? FittedBox(fit: BoxFit.scaleDown, child: inner) : inner,
+          ),
+        ),
+      );
+    }
+
+    Widget buildDeleteButton({bool fit = false}) {
+      final inner = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.trash2, size: 12.5, color: colors.error),
+          const SizedBox(width: 4),
+          Text(
+            'Delete $selectedCount',
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: colors.error,
+            ),
+          ),
+        ],
+      );
+      return Material(
+        color: colors.error.withValues(alpha: dark ? .12 : .07),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(pillRadius),
+          side: BorderSide(
+            color: colors.error.withValues(alpha: dark ? .34 : .24),
+            width: tokens.borderWidth,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(pillRadius),
+          onTap: withFeedback(onDelete),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            child: fit ? FittedBox(fit: BoxFit.scaleDown, child: inner) : inner,
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: compact ? 7 : 6,
+        ),
+        decoration: BoxDecoration(
+          color: floating
+              ? colors.surface.withValues(alpha: dark ? .96 : .97)
+              : colors.surface,
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          border: Border.all(
+            color: colors.primary.withValues(
+              alpha: floating ? .58 : (dark ? .45 : .35),
+            ),
+            width: tokens.borderWidth,
+          ),
+          boxShadow: floating
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: dark ? .38 : .14),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: compact
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: countLabel),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: selectToggle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        doneChip,
+                      ],
+                    ),
+                    if (hasSelection) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(flex: 3, child: buildOtButton(fit: true)),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            flex: 3,
+                            child: buildReviewButton(fit: true),
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            flex: 2,
+                            child: buildDeleteButton(fit: true),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                )
+              : Row(
+                  children: [
+                    countLabel,
+                    const SizedBox(width: 8),
+                    selectToggle,
+                    const Spacer(),
+                    if (hasSelection) ...[
+                      buildOtButton(),
+                      const SizedBox(width: 6),
+                      buildReviewButton(),
+                      const SizedBox(width: 6),
+                      buildDeleteButton(),
+                      const SizedBox(width: 6),
+                    ],
+                    doneChip,
+                  ],
+                ),
         ),
       ),
     );

@@ -11,18 +11,11 @@ String _workDuration(int milliseconds) {
 String _batchLabel(String id) => 'Batch #${id.split('-').last}';
 
 class _HoursLink extends StatelessWidget {
-  const _HoursLink(
-    this.label,
-    this.icon,
-    this.onPressed, {
-    this.pill = false,
-    this.flexibleLabel = false,
-  });
+  const _HoursLink(this.label, this.icon, this.onPressed, {this.pill = false});
   final String label;
   final IconData icon;
   final VoidCallback onPressed;
   final bool pill;
-  final bool flexibleLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +53,7 @@ class _HoursLink extends StatelessWidget {
               children: [
                 Icon(icon, size: 13.5, color: colors.primary),
                 const SizedBox(width: 5),
-                if (flexibleLabel) Flexible(child: text) else text,
+                text,
               ],
             ),
           ),
@@ -368,40 +361,74 @@ class _BatchSessionsTable extends StatelessWidget {
           for (var i = 0; i < visible.length; i++) ...[
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  cell(
-                    DateFormat('d MMM').format(calendarDate(visible[i].day)),
-                    26,
-                    style: cellStyle?.copyWith(
-                      fontFamily: 'Geist',
-                      fontWeight: FontWeight.w600,
+                  Row(
+                    children: [
+                      cell(
+                        DateFormat('d MMM')
+                            .format(calendarDate(visible[i].day)),
+                        26,
+                        style: cellStyle?.copyWith(
+                          fontFamily: 'Geist',
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      cell(
+                        clockTime(data, visible[i].started),
+                        24,
+                        style: cellStyle?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      cell(
+                        visible[i].ended == null
+                            ? '—'
+                            : clockTime(data, visible[i].ended!),
+                        24,
+                        style: cellStyle?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      cell(
+                        _workDuration(
+                          ledger.bySession[visible[i].id]?.overtime ?? 0,
+                        ),
+                        26,
+                        align: TextAlign.right,
+                        boxAlign: Alignment.centerRight,
+                        style: cellStyle?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: accent ?? colors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (visible[i].note.trim().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Icon(
+                          LucideIcons.stickyNote,
+                          size: 11,
+                          color: colors.onSurfaceVariant.withValues(alpha: .8),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            visible[i].note.trim(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 11,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  cell(
-                    clockTime(data, visible[i].started),
-                    24,
-                    style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                  cell(
-                    visible[i].ended == null
-                        ? '—'
-                        : clockTime(data, visible[i].ended!),
-                    24,
-                    style: cellStyle?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                  cell(
-                    _workDuration(
-                      ledger.bySession[visible[i].id]?.overtime ?? 0,
-                    ),
-                    26,
-                    align: TextAlign.right,
-                    boxAlign: Alignment.centerRight,
-                    style: cellStyle?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: accent ?? colors.primary,
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -716,11 +743,51 @@ class _HoursSelectionState extends ConsumerState<_HoursSelection> {
             child: Column(
               children: [
                 for (var i = 0; i < sessions.length; i++) ...[
-                  _HoursRow(
-                    '${sessionDate(data, sessions[i])} · ${clockTime(data, sessions[i].started)}',
-                    WorkLedger.complete(sessions[i])
-                        ? '${_workDuration(sessions[i].ended! - sessions[i].started)} actual'
-                        : 'Incomplete',
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: sessions[i].note.trim().isNotEmpty ? 4 : 0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _HoursRow(
+                          '${sessionDate(data, sessions[i])} · ${clockTime(data, sessions[i].started)}',
+                          WorkLedger.complete(sessions[i])
+                              ? '${_workDuration(sessions[i].ended! - sessions[i].started)} actual'
+                              : 'Incomplete',
+                        ),
+                        if (sessions[i].note.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.stickyNote,
+                                  size: 11,
+                                  color: colors.onSurfaceVariant.withValues(
+                                    alpha: .8,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    sessions[i].note.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          fontSize: 11,
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   if (i < sessions.length - 1)
                     Divider(
@@ -1133,8 +1200,9 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
               ),
             ),
           ],
-          if (totals.overtime > 0 ||
-              saved?.status != null && saved!.status != 'pending') ...[
+          if (batch == null &&
+              (totals.overtime > 0 ||
+                  saved?.status != null && saved!.status != 'pending')) ...[
             const SizedBox(height: 10),
             selectField(
               'Overtime status',
@@ -1163,7 +1231,7 @@ class _SessionHoursSheetState extends ConsumerState<_SessionHoursSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: _HoursRow(
                   'Overtime batch',
-                  data.batchName(batch.id),
+                  '${data.batchName(batch.id)} · ${OvertimeStatus.values.byName(batch.status).label}',
                   onTap: () =>
                       panel(context, _OvertimeBatchSheet(data, batch.id)),
                 ),

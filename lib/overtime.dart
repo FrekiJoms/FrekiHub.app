@@ -28,6 +28,32 @@ Future<void> _openOvertime(BuildContext context, AppData data) =>
       ),
     );
 
+Future<bool?> _openCreateBatch(BuildContext context, AppData data) =>
+    Navigator.of(context).push<bool>(
+      PageRouteBuilder<bool>(
+        transitionDuration: Motion.duration(context),
+        reverseTransitionDuration: Motion.duration(context, 170),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            _CreateOvertimeBatchScreen(data),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Motion.curve,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.05, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+
 String _overtimeDayLabel(String day) =>
     DateFormat('EEE, d MMM yyyy').format(calendarDate(day));
 
@@ -207,15 +233,18 @@ class _OvertimeChip extends StatelessWidget {
                       Icon(icon, size: 13, color: fg),
                       const SizedBox(width: 5),
                     ],
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: fg,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: fg,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -365,9 +394,7 @@ class _OvertimeScreen extends ConsumerStatefulWidget {
 
 class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
   _OvertimeTab _tab = _OvertimeTab.dates;
-  final Set<String> _selectedSessionIds = {};
-  final TextEditingController _batchNameController = TextEditingController();
-  bool _creatingBatch = false;
+  OvertimeStatus? _batchStatusFilter;
 
   late WorkEligibility _eligibility;
   late int _cutoff;
@@ -381,8 +408,10 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
   String? _rateCurrency;
   bool _policyDirty = false;
   bool _savingPolicy = false;
+  bool _confirmingDiscard = false;
   bool _showMorePolicy = false;
   String? _syncedPolicyJson;
+  AppData? _latestData;
 
   @override
   void initState() {
@@ -412,31 +441,94 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
 
   @override
   void dispose() {
-    _batchNameController.dispose();
     _rateController.dispose();
     super.dispose();
+  }
+
+  ({int? minor, String? error}) _parseRateInput(String raw, String currency) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return (minor: 0, error: null);
+    try {
+      final parsed = parseMoney(trimmed, currency);
+      if (parsed < 0 || parsed > maxMoneyMinor) {
+        return (minor: null, error: 'Enter a valid amount for $currency.');
+      }
+      return (minor: parsed, error: null);
+    } catch (_) {
+      return (minor: null, error: 'Enter a valid amount for $currency.');
+    }
+  }
+
+  bool _hasPolicyChanges(AppData data) {
+    final p = data.workPolicy;
+    final effectiveRateCurrency =
+        _rateCurrency ?? p.hourlyRateCurrency ?? data.currency;
+    final rateCheck = _parseRateInput(
+      _rateController.text,
+      effectiveRateCurrency,
+    );
+    if (_eligibility != p.eligibility ||
+        _cutoff != p.cutoff ||
+        _standard != p.standard ||
+        _breakMinutes != p.breakMinutes ||
+        _basis != p.basis ||
+        _rounding != p.rounding ||
+        _grace != p.grace ||
+        _threshold != p.threshold) {
+      return true;
+    }
+    if (rateCheck.error != null) return true;
+    final minor = rateCheck.minor ?? 0;
+    if (minor != p.hourlyRate) return true;
+    if (minor > 0 &&
+        effectiveRateCurrency != (p.hourlyRateCurrency ?? data.currency)) {
+      return true;
+    }
+    return false;
   }
 
   void _markPolicyDirty(VoidCallback fn) {
     setState(() {
       fn();
-      _policyDirty = true;
+      final data = _latestData;
+      _policyDirty = data == null ? true : _hasPolicyChanges(data);
     });
   }
 
-  Future<void> _createBatch(Set<String> ids) async {
-    if (_creatingBatch || ids.isEmpty) return;
-    setState(() => _creatingBatch = true);
-    await guarded(context, () async {
-      await ref
-          .read(databaseProvider)
-          .createOvertimeBatch(ids, name: _batchNameController.text);
-      if (!mounted) return;
-      _batchNameController.clear();
-      setState(() => _selectedSessionIds.clear());
-      dataToast(context, 'Overtime batch', DataAction.saved);
-    });
-    if (mounted) setState(() => _creatingBatch = false);
+  Future<bool> _confirmDiscardPolicyChanges(AppData data) async {
+    if (_confirmingDiscard) return false;
+    _confirmingDiscard = true;
+    try {
+      final discard = await confirm(
+        context,
+        'Discard changes?',
+        'Are you sure you want to discard your unsaved policy changes?',
+        action: 'Discard',
+      );
+      if (discard && mounted) {
+        setState(() => _applyPolicy(data.workPolicy, data.currency));
+      }
+      return discard;
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
+
+  Future<void> _handleBack(AppData data) async {
+    if (_hasPolicyChanges(data)) {
+      final discard = await _confirmDiscardPolicyChanges(data);
+      if (!discard || !mounted) return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _handleTabChange(AppData data, _OvertimeTab next) async {
+    if (_tab == next) return;
+    if (_tab == _OvertimeTab.policy && _hasPolicyChanges(data)) {
+      final discard = await _confirmDiscardPolicyChanges(data);
+      if (!discard || !mounted) return;
+    }
+    setState(() => _tab = next);
   }
 
   Future<void> _setBatchStatus(
@@ -510,285 +602,393 @@ class _OvertimeScreenState extends ConsumerState<_OvertimeScreen> {
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(dataProvider).value ?? widget.initial;
+    _latestData = data;
     final policyJson = data.workPolicy.encode();
     if (!_policyDirty && policyJson != _syncedPolicyJson) {
       _applyPolicy(data.workPolicy, data.currency);
     }
+    final effectiveRateCurrency =
+        _rateCurrency ?? data.workPolicy.hourlyRateCurrency ?? data.currency;
+    final rateCheck = _parseRateInput(
+      _rateController.text,
+      effectiveRateCurrency,
+    );
+    final hasPolicyChanges = _hasPolicyChanges(data);
     final dates = data.workPolicy.overtimeDates.values.toList()
       ..sort((a, b) => b.day.compareTo(a.day));
-    final totalOtMs = dates.fold<int>(
+    final datedOtMs = dates.fold<int>(
       0,
       (sum, date) => sum + data.overtimeForDate(date.day),
     );
-    final unbatched =
+    final unbatchedCompleted =
         data.sessions
             .where(
               (s) =>
                   WorkLedger.complete(s) &&
-                  (data.workLedger.bySession[s.id]?.overtime ?? 0) > 0 &&
                   data.work.sessions[s.id]?.batchId == null,
             )
             .toList()
           ..sort((a, b) => b.started.compareTo(a.started));
-    final unbatchedOtMs = unbatched.fold<int>(
-      0,
-      (sum, s) => sum + (data.workLedger.bySession[s.id]?.overtime ?? 0),
-    );
-    final totalOtLabel = _tab == _OvertimeTab.batches && unbatchedOtMs > 0
-        ? '${_workDuration(unbatchedOtMs)} ready'
-        : '${_workDuration(totalOtMs)} OT';
-    final unbatchedIds = {for (final s in unbatched) s.id};
-    final selectedIds = _selectedSessionIds.intersection(unbatchedIds);
-    final selectedOtMs = selectedIds.fold<int>(
-      0,
-      (sum, id) => sum + (data.workLedger.bySession[id]?.overtime ?? 0),
-    );
+    final unbatched = unbatchedCompleted
+        .where((s) => (data.workLedger.bySession[s.id]?.overtime ?? 0) > 0)
+        .toList();
+    final unbatchedOtMs = data.workLedger.combined(unbatched).overtime;
+    final allOtMs = data.sessions
+        .where(WorkLedger.complete)
+        .fold<int>(0, (sum, s) => sum + (data.hoursFor(s.id)?.overtime ?? 0));
+    final batches = data.work.batches;
+    final savedRateCurrency =
+        data.workPolicy.hourlyRateCurrency ?? data.currency;
+    final (pillLabel, pillHighlight, pillSemantics) = switch (_tab) {
+      _OvertimeTab.dates => (
+        '${_workDuration(datedOtMs)} OT',
+        datedOtMs > 0,
+        '${_workDuration(datedOtMs)} dated overtime',
+      ),
+      _OvertimeTab.batches =>
+        unbatchedOtMs > 0
+            ? (
+                '${_workDuration(unbatchedOtMs)} ready',
+                true,
+                '${_workDuration(unbatchedOtMs)} overtime ready to batch',
+              )
+            : (
+                '${batches.length} ${batches.length == 1 ? 'batch' : 'batches'}',
+                false,
+                '${batches.length} saved overtime batches',
+              ),
+      _OvertimeTab.policy =>
+        data.workPolicy.hourlyRate > 0
+            ? (
+                '${money(data.workPolicy.hourlyRate, savedRateCurrency)}/hr',
+                true,
+                'Hourly overtime rate ${money(data.workPolicy.hourlyRate, savedRateCurrency)}',
+              )
+            : (
+                '${_workDuration(allOtMs)} total OT',
+                allOtMs > 0,
+                '${_workDuration(allOtMs)} total overtime',
+              ),
+    };
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = Design.styleOf(context);
     final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
-    final badgeCount = unbatched.isNotEmpty
-        ? unbatched.length
-        : data.work.batches.length;
+    final topSafe = math.max(
+      MediaQuery.paddingOf(context).top,
+      MediaQuery.viewPaddingOf(context).top,
+    );
 
-    Widget? bottomAction = switch (_tab) {
+    final bottomAction = switch (_tab) {
       _OvertimeTab.dates => AppButton(
         label: 'Add date',
         icon: LucideIcons.plus,
         onPressed: () => panel(context, _OvertimeDateSheet(data)),
       ),
-      _OvertimeTab.batches =>
-        selectedIds.isNotEmpty
-            ? AppButton(
-                label:
-                    'Create batch (${selectedIds.length}) · ${_workDuration(selectedOtMs)} OT',
-                busy: _creatingBatch,
-                onPressed: () => _createBatch(selectedIds),
-              )
-            : null,
+      _OvertimeTab.batches => AppButton(
+        label: 'Create a Batch',
+        icon: LucideIcons.layers,
+        onPressed: unbatchedCompleted.isEmpty
+            ? null
+            : () => _openCreateBatch(context, data),
+      ),
       _OvertimeTab.policy => AppButton(
         label: 'Save policy',
         busy: _savingPolicy,
-        onPressed: _savingPolicy ? null : () => _savePolicy(data),
+        onPressed: !_savingPolicy && hasPolicyChanges && rateCheck.error == null
+            ? () => _savePolicy(data)
+            : null,
       ),
     };
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          const Positioned.fill(child: CanvasBackground()),
-          SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      GlassCircleButton(
-                        tooltip: 'Back to Sessions',
-                        icon: LucideIcons.arrowLeft,
-                        onPressed: withFeedback(() => Navigator.pop(context))!,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                'Overtime',
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.5,
+    return PopScope(
+      canPop: !hasPolicyChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && hasPolicyChanges) _handleBack(data);
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: CanvasBackground()),
+            SafeArea(
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    child: Row(
+                      children: [
+                        GlassCircleButton(
+                          tooltip: 'Back to Sessions',
+                          icon: LucideIcons.arrowLeft,
+                          onPressed: withFeedback(() => _handleBack(data))!,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  'Overtime',
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.5,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedContainer(
-                        duration: Motion.duration(context, 180),
-                        curve: Motion.curve,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: totalOtMs > 0
-                              ? tokens.positiveColor.withValues(
-                                  alpha: theme.brightness == Brightness.dark
-                                      ? .16
-                                      : .10,
-                                )
-                              : colors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(pillRadius),
-                          border: Border.all(
-                            color: totalOtMs > 0
-                                ? tokens.positiveColor.withValues(
-                                    alpha: theme.brightness == Brightness.dark
-                                        ? .42
-                                        : .30,
-                                  )
-                                : colors.outlineVariant,
-                            width: tokens.borderWidth,
-                          ),
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: Motion.duration(context, 160),
-                          switchInCurve: Motion.curve,
-                          switchOutCurve: Motion.curve,
-                          child: Text(
-                            totalOtLabel,
-                            key: ValueKey(totalOtLabel),
-                            semanticsLabel:
-                                '${_workDuration(totalOtMs)} total dated overtime',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontFamily: 'Geist Mono',
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              color: totalOtMs > 0
-                                  ? tokens.positiveColor
-                                  : colors.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: AnimatedContainer(
+                              duration: Motion.duration(context, 180),
+                              curve: Motion.curve,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: pillHighlight
+                                    ? tokens.positiveColor.withValues(
+                                        alpha:
+                                            theme.brightness == Brightness.dark
+                                            ? .16
+                                            : .10,
+                                      )
+                                    : colors.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(pillRadius),
+                                border: Border.all(
+                                  color: pillHighlight
+                                      ? tokens.positiveColor.withValues(
+                                          alpha:
+                                              theme.brightness ==
+                                                  Brightness.dark
+                                              ? .42
+                                              : .30,
+                                        )
+                                      : colors.outlineVariant,
+                                  width: tokens.borderWidth,
+                                ),
+                              ),
+                              child: AnimatedSwitcher(
+                                duration: Motion.duration(context, 160),
+                                switchInCurve: Motion.curve,
+                                switchOutCurve: Motion.curve,
+                                child: Text(
+                                  pillLabel,
+                                  key: ValueKey(pillLabel),
+                                  semanticsLabel: pillSemantics,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontFamily: 'Geist Mono',
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color: pillHighlight
+                                        ? tokens.positiveColor
+                                        : colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: _OvertimeTabBar(
+                      active: _tab,
+                      batchBadge: unbatched.length,
+                      onChanged: (next) => _handleTabChange(data, next),
+                    ),
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: tokens.borderWidth,
+                    color: colors.outlineVariant.withValues(alpha: .75),
+                  ),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: Motion.duration(context, 180),
+                      switchInCurve: Motion.curve,
+                      switchOutCurve: Motion.curve,
+                      child: switch (_tab) {
+                        _OvertimeTab.dates => _OvertimeDatesTab(
+                          key: const ValueKey('dates'),
+                          data: data,
+                          dates: dates,
+                          unbatchedCount: unbatched.length,
+                          onOpenBatches: () =>
+                              _handleTabChange(data, _OvertimeTab.batches),
+                          onOpenPolicy: () =>
+                              _handleTabChange(data, _OvertimeTab.policy),
+                        ),
+                        _OvertimeTab.batches => _OvertimeBatchesTab(
+                          key: const ValueKey('batches'),
+                          data: data,
+                          unbatched: unbatched,
+                          unbatchedOtMs: unbatchedOtMs,
+                          hasAnyCompletedUnbatched:
+                              unbatchedCompleted.isNotEmpty,
+                          statusFilter: _batchStatusFilter,
+                          onStatusFilterChanged: (next) =>
+                              setState(() => _batchStatusFilter = next),
+                          onCreateBatch: () => _openCreateBatch(context, data),
+                          onOpenDates: () =>
+                              _handleTabChange(data, _OvertimeTab.dates),
+                          onOpenPolicy: () =>
+                              _handleTabChange(data, _OvertimeTab.policy),
+                          onStatusChanged: (batch, status) =>
+                              _setBatchStatus(data, batch, status),
+                        ),
+                        _OvertimeTab.policy => _OvertimePolicyTab(
+                          key: const ValueKey('policy'),
+                          data: data,
+                          rateCurrency: effectiveRateCurrency,
+                          rateError: rateCheck.error,
+                          eligibility: _eligibility,
+                          cutoff: _cutoff,
+                          standard: _standard,
+                          breakMinutes: _breakMinutes,
+                          basis: _basis,
+                          rounding: _rounding,
+                          grace: _grace,
+                          threshold: _threshold,
+                          rateController: _rateController,
+                          showMore: _showMorePolicy,
+                          onToggleMore: () => setState(
+                            () => _showMorePolicy = !_showMorePolicy,
+                          ),
+                          onRateChanged: () => _markPolicyDirty(() {
+                            if (_rateController.text.trim().isEmpty) {
+                              _rateCurrency = data.currency;
+                            }
+                          }),
+                          onClearRate: () => _markPolicyDirty(() {
+                            _rateController.clear();
+                            _rateCurrency = data.currency;
+                          }),
+                          onEligibilityChanged: (v) =>
+                              _markPolicyDirty(() => _eligibility = v),
+                          onCutoffChanged: (v) =>
+                              _markPolicyDirty(() => _cutoff = v),
+                          onStandardChanged: (v) => _markPolicyDirty(
+                            () => _standard = v.clamp(60, 1440),
+                          ),
+                          onBreakChanged: (v) => _markPolicyDirty(
+                            () => _breakMinutes = v.clamp(0, 1440),
+                          ),
+                          onBasisChanged: (v) =>
+                              _markPolicyDirty(() => _basis = v),
+                          onRoundingChanged: (v) =>
+                              _markPolicyDirty(() => _rounding = v),
+                          onGraceChanged: (v) =>
+                              _markPolicyDirty(() => _grace = v.clamp(0, 1440)),
+                          onThresholdChanged: (v) => _markPolicyDirty(
+                            () => _threshold = v.clamp(0, 1440),
+                          ),
+                        ),
+                      },
+                    ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: Motion.duration(context, 160),
+                    switchInCurve: Motion.curve,
+                    switchOutCurve: Motion.curve,
+                    child: Container(
+                      key: ValueKey(_tab),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        border: Border(
+                          top: BorderSide(
+                            color: colors.outlineVariant,
+                            width: tokens.borderWidth,
+                          ),
+                        ),
                       ),
-                    ],
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: bottomAction,
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: _OvertimeTabBar(
-                    active: _tab,
-                    batchBadge: badgeCount,
-                    onChanged: (next) {
-                      if (_tab != next) setState(() => _tab = next);
-                    },
-                  ),
-                ),
-                Divider(
-                  height: 1,
-                  thickness: tokens.borderWidth,
-                  color: colors.outlineVariant.withValues(alpha: .75),
-                ),
-                Expanded(
+                ],
+              ),
+            ),
+            Positioned(
+              top: topSafe + 8,
+              left: 16,
+              right: 16,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: AnimatedSwitcher(
                     duration: Motion.duration(context, 180),
                     switchInCurve: Motion.curve,
                     switchOutCurve: Motion.curve,
-                    child: switch (_tab) {
-                      _OvertimeTab.dates => _OvertimeDatesTab(
-                        key: const ValueKey('dates'),
-                        data: data,
-                        dates: dates,
-                        unbatchedCount: unbatched.length,
-                        onOpenBatches: () =>
-                            setState(() => _tab = _OvertimeTab.batches),
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, -0.35),
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: child,
                       ),
-                      _OvertimeTab.batches => _OvertimeBatchesTab(
-                        key: const ValueKey('batches'),
-                        data: data,
-                        unbatched: unbatched,
-                        selectedIds: selectedIds,
-                        nameController: _batchNameController,
-                        onToggleSession: (id) => setState(() {
-                          if (!_selectedSessionIds.remove(id)) {
-                            _selectedSessionIds.add(id);
-                          }
-                        }),
-                        onSelectAll: () => setState(() {
-                          if (selectedIds.length == unbatched.length) {
-                            _selectedSessionIds.clear();
-                          } else {
-                            _selectedSessionIds.addAll(unbatchedIds);
-                          }
-                        }),
-                        onStatusChanged: (batch, status) =>
-                            _setBatchStatus(data, batch, status),
-                      ),
-                      _OvertimeTab.policy => _OvertimePolicyTab(
-                        key: const ValueKey('policy'),
-                        data: data,
-                        rateCurrency:
-                            _rateCurrency ??
-                            data.workPolicy.hourlyRateCurrency ??
-                            data.currency,
-                        eligibility: _eligibility,
-                        cutoff: _cutoff,
-                        standard: _standard,
-                        breakMinutes: _breakMinutes,
-                        basis: _basis,
-                        rounding: _rounding,
-                        grace: _grace,
-                        threshold: _threshold,
-                        rateController: _rateController,
-                        showMore: _showMorePolicy,
-                        onToggleMore: () =>
-                            setState(() => _showMorePolicy = !_showMorePolicy),
-                        onRateChanged: () => _markPolicyDirty(() {
-                          if (_rateController.text.trim().isEmpty) {
-                            _rateCurrency = data.currency;
-                          }
-                        }),
-                        onClearRate: () => _markPolicyDirty(() {
-                          _rateController.clear();
-                          _rateCurrency = data.currency;
-                        }),
-                        onEligibilityChanged: (v) =>
-                            _markPolicyDirty(() => _eligibility = v),
-                        onCutoffChanged: (v) =>
-                            _markPolicyDirty(() => _cutoff = v),
-                        onStandardChanged: (v) => _markPolicyDirty(
-                          () => _standard = v.clamp(60, 1440),
-                        ),
-                        onBreakChanged: (v) => _markPolicyDirty(
-                          () => _breakMinutes = v.clamp(0, 1440),
-                        ),
-                        onBasisChanged: (v) =>
-                            _markPolicyDirty(() => _basis = v),
-                        onRoundingChanged: (v) =>
-                            _markPolicyDirty(() => _rounding = v),
-                        onGraceChanged: (v) =>
-                            _markPolicyDirty(() => _grace = v.clamp(0, 1440)),
-                        onThresholdChanged: (v) => _markPolicyDirty(
-                          () => _threshold = v.clamp(0, 1440),
-                        ),
-                      ),
-                    },
+                    ),
+                    child: hasPolicyChanges
+                        ? Surface(
+                            key: const ValueKey(
+                              'overtime-policy-unsaved-toast',
+                            ),
+                            floating: true,
+                            borderRadius: BorderRadius.circular(
+                              tokens.controlRadius + 4,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  LucideIcons.circleAlert,
+                                  size: 16,
+                                  color: colors.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                const Flexible(
+                                  child: Text(
+                                    'Changes not saved',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('overtime-policy-unsaved-empty'),
+                          ),
                   ),
                 ),
-                AnimatedSwitcher(
-                  duration: Motion.duration(context, 160),
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Motion.curve,
-                  child: bottomAction == null
-                      ? const SizedBox.shrink(key: ValueKey('emptyDock'))
-                      : Container(
-                          key: ValueKey(_tab),
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            border: Border(
-                              top: BorderSide(
-                                color: colors.outlineVariant,
-                                width: tokens.borderWidth,
-                              ),
-                            ),
-                          ),
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                          child: bottomAction,
-                        ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -801,12 +1001,14 @@ class _OvertimeDatesTab extends StatelessWidget {
     required this.dates,
     required this.unbatchedCount,
     required this.onOpenBatches,
+    required this.onOpenPolicy,
   });
 
   final AppData data;
   final List<OvertimeDate> dates;
   final int unbatchedCount;
   final VoidCallback onOpenBatches;
+  final VoidCallback onOpenPolicy;
 
   @override
   Widget build(BuildContext context) {
@@ -924,6 +1126,13 @@ class _OvertimeDatesTab extends StatelessWidget {
                               color: colors.onSurfaceVariant,
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          _OvertimeChip(
+                            label: 'Configure policy',
+                            icon: LucideIcons.slidersHorizontal,
+                            selected: false,
+                            onTap: onOpenPolicy,
+                          ),
                         ],
                       ),
                     ),
@@ -945,7 +1154,6 @@ class _OvertimeDatesTab extends StatelessWidget {
                     key: ValueKey(dates[index].day),
                     data: data,
                     date: dates[index],
-                    index: index,
                   ),
                 ),
         ),
@@ -954,23 +1162,58 @@ class _OvertimeDatesTab extends StatelessWidget {
   }
 }
 
+({String label, Color color})? _dateBatchStatus(
+  BuildContext context,
+  AppData data,
+  String day,
+  int earnedMs,
+) {
+  if (earnedMs <= 0) return null;
+  final colors = Theme.of(context).colorScheme;
+  final tokens = Design.styleOf(context);
+  var total = 0;
+  var batchedCount = 0;
+  var paidCount = 0;
+  for (final s in data.sessions) {
+    if (!WorkLedger.complete(s)) continue;
+    final startLocal = DateTime.fromMillisecondsSinceEpoch(s.started);
+    final endLocal = DateTime.fromMillisecondsSinceEpoch(s.ended!);
+    final endDay = dayKey(endLocal);
+    final coversDay =
+        s.day == day ||
+        dayKey(startLocal) == day ||
+        (endLocal.isAfter(calendarDate(endDay)) && endDay == day);
+    if (!coversDay) continue;
+    if ((data.hoursFor(s.id)?.overtime ?? 0) <= 0) continue;
+    total++;
+    final batchId = data.work.sessions[s.id]?.batchId;
+    if (batchId != null) {
+      batchedCount++;
+      if (data.batchesById[batchId]?.paymentRecorded == true) {
+        paidCount++;
+      }
+    }
+  }
+  if (total == 0) return null;
+  if (paidCount == total) return (label: 'Paid', color: tokens.positiveColor);
+  if (batchedCount == total) return (label: 'Batched', color: colors.primary);
+  if (batchedCount > 0) return (label: 'Partial', color: colors.primary);
+  return (label: 'Unbatched', color: colors.onSurfaceVariant);
+}
+
 class _OvertimeDateRow extends StatelessWidget {
-  const _OvertimeDateRow({
-    super.key,
-    required this.data,
-    required this.date,
-    required this.index,
-  });
+  const _OvertimeDateRow({super.key, required this.data, required this.date});
 
   final AppData data;
   final OvertimeDate date;
-  final int index;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final earnedMs = data.overtimeForDate(date.day);
     final earned = _workDuration(earnedMs);
     final hasRecordedWork =
@@ -979,101 +1222,127 @@ class _OvertimeDateRow extends StatelessWidget {
         ? 'All day · Based on worked hours'
         : '${_overtimeTimeLabel(data, date.startMinute!)}–${_overtimeTimeLabel(data, date.endMinute!)}'
               ' · ${_workDuration((date.endMinute! - date.startMinute!) * Duration.millisecondsPerMinute)} window';
-    final entranceMs = 200 + math.min(index, 6) * 35;
     final hasEarned = earnedMs > 0;
     final accent = hasEarned ? tokens.positiveColor : colors.onSurfaceVariant;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Motion.duration(context, entranceMs),
-      curve: Motion.curve,
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: Transform.translate(
-          offset: Offset(0, (1 - value) * 6),
-          child: child,
+    final batchStatus = _dateBatchStatus(context, data, date.day, earnedMs);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: withFeedback(
+          () => panel(context, _OvertimeDateSheet(data, date)),
         ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: withFeedback(
-            () => panel(context, _OvertimeDateSheet(data, date)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _overtimeDayLabel(date.day),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -.2,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        window,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      if (!hasRecordedWork) ...[
-                        const SizedBox(height: 2),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                         Text(
-                          'No recorded work',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colors.onSurfaceVariant.withValues(
-                              alpha: .75,
-                            ),
+                          _overtimeDayLabel(date.day),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.2,
                           ),
                         ),
+                        if (batchStatus != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  batchStatus.color == colors.onSurfaceVariant
+                                  ? colors.surfaceContainerLow
+                                  : batchStatus.color.withValues(
+                                      alpha: dark ? .16 : .10,
+                                    ),
+                              borderRadius: BorderRadius.circular(chipRadius),
+                              border: Border.all(
+                                color:
+                                    batchStatus.color == colors.onSurfaceVariant
+                                    ? colors.outlineVariant
+                                    : batchStatus.color.withValues(
+                                        alpha: dark ? .40 : .28,
+                                      ),
+                                width: tokens.borderWidth,
+                              ),
+                            ),
+                            child: Text(
+                              batchStatus.label,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: batchStatus.color,
+                              ),
+                            ),
+                          ),
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                AnimatedSwitcher(
-                  duration: Motion.duration(context, 160),
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Motion.curve,
-                  child: Row(
-                    key: ValueKey(earned),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      window,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (!hasRecordedWork) ...[
+                      const SizedBox(height: 2),
                       Text(
-                        '$earned OT',
-                        semanticsLabel: '$earned overtime earned',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontFamily: 'Geist Mono',
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: accent,
-                          fontWeight: FontWeight.w700,
+                        'No recorded work',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant.withValues(alpha: .75),
                         ),
                       ),
-                      const SizedBox(width: 5),
-                      Icon(
-                        date.allDay
-                            ? LucideIcons.calendarDays
-                            : LucideIcons.clock,
-                        size: 13,
-                        color: accent,
-                      ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: 15,
-                  color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              AnimatedSwitcher(
+                duration: Motion.duration(context, 160),
+                switchInCurve: Motion.curve,
+                switchOutCurve: Motion.curve,
+                child: Row(
+                  key: ValueKey(earned),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$earned OT',
+                      semanticsLabel: '$earned overtime earned',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontFamily: 'Geist Mono',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Icon(
+                      date.allDay
+                          ? LucideIcons.calendarDays
+                          : LucideIcons.clock,
+                      size: 13,
+                      color: accent,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 15,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
           ),
         ),
       ),
@@ -1086,19 +1355,25 @@ class _OvertimeBatchesTab extends StatelessWidget {
     super.key,
     required this.data,
     required this.unbatched,
-    required this.selectedIds,
-    required this.nameController,
-    required this.onToggleSession,
-    required this.onSelectAll,
+    required this.unbatchedOtMs,
+    required this.hasAnyCompletedUnbatched,
+    required this.statusFilter,
+    required this.onStatusFilterChanged,
+    required this.onCreateBatch,
+    required this.onOpenDates,
+    required this.onOpenPolicy,
     required this.onStatusChanged,
   });
 
   final AppData data;
   final List<Session> unbatched;
-  final Set<String> selectedIds;
-  final TextEditingController nameController;
-  final ValueChanged<String> onToggleSession;
-  final VoidCallback onSelectAll;
+  final int unbatchedOtMs;
+  final bool hasAnyCompletedUnbatched;
+  final OvertimeStatus? statusFilter;
+  final ValueChanged<OvertimeStatus?> onStatusFilterChanged;
+  final VoidCallback onCreateBatch;
+  final VoidCallback onOpenDates;
+  final VoidCallback onOpenPolicy;
   final void Function(OvertimeBatch batch, OvertimeStatus status)
   onStatusChanged;
 
@@ -1108,7 +1383,6 @@ class _OvertimeBatchesTab extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final tokens = Design.styleOf(context);
-    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final batches = data.work.batches;
     final hasAny = unbatched.isNotEmpty || batches.isNotEmpty;
     if (!hasAny) {
@@ -1147,11 +1421,33 @@ class _OvertimeBatchesTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Completed overtime sessions appear here so you can group them into a batch and record Finance income.',
+                  hasAnyCompletedUnbatched
+                      ? 'No overtime sessions yet. Open Create a Batch to include 0m OT sessions and mark all-day OT.'
+                      : 'Completed overtime sessions appear here so you can group them into a batch and record Finance income.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _OvertimeChip(
+                      label: 'Add overtime date',
+                      icon: LucideIcons.calendarPlus,
+                      selected: false,
+                      onTap: onOpenDates,
+                    ),
+                    _OvertimeChip(
+                      label: 'Configure policy',
+                      icon: LucideIcons.slidersHorizontal,
+                      selected: false,
+                      onTap: onOpenPolicy,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1169,235 +1465,162 @@ class _OvertimeBatchesTab extends StatelessWidget {
     );
     final policy = data.workPolicy;
     final rateCurrency = policy.hourlyRateCurrency ?? data.currency;
-    return KeyboardFocusRevealer(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (unbatched.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(tokens.cardRadius),
-                  border: Border.all(
-                    color: selectedIds.isNotEmpty
-                        ? colors.primary.withValues(alpha: dark ? .45 : .35)
-                        : colors.outlineVariant,
-                    width: tokens.borderWidth,
-                  ),
+    final readyEstPay = policy.hourlyRate > 0
+        ? policy.estimatedPay(unbatchedOtMs)
+        : 0;
+    final filteredBatches = statusFilter == null
+        ? batches
+        : batches.where((b) => b.status == statusFilter!.name).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        if (unbatched.isNotEmpty) ...[
+          Material(
+            color: colors.primary.withValues(alpha: dark ? .12 : .07),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              side: BorderSide(
+                color: colors.primary.withValues(alpha: dark ? .42 : .30),
+                width: tokens.borderWidth,
+              ),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(tokens.cardRadius),
+              onTap: withFeedback(onCreateBatch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text('READY TO BATCH', style: sectionStyle),
-                        ),
-                        Material(
-                          color: selectedIds.length == unbatched.length
-                              ? Colors.transparent
-                              : colors.surfaceContainerLow,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(chipRadius),
-                            side: selectedIds.length == unbatched.length
-                                ? BorderSide.none
-                                : BorderSide(
-                                    color: colors.outlineVariant,
-                                    width: tokens.borderWidth,
-                                  ),
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(chipRadius),
-                            onTap: withFeedback(onSelectAll),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              child: Text(
-                                selectedIds.length == unbatched.length
-                                    ? 'Clear'
-                                    : 'Select all',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: selectedIds.length == unbatched.length
-                                      ? colors.onSurfaceVariant
-                                      : colors.primary,
-                                ),
-                              ),
+                    Icon(LucideIcons.layers, size: 18, color: colors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${unbatched.length} ${unbatched.length == 1 ? 'session' : 'sessions'} · ${_workDuration(unbatchedOtMs)} ready to batch',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: colors.onSurface,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    if (selectedIds.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: nameController,
-                        maxLength: 60,
-                        textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          labelText: 'Batch name (optional)',
-                          hintText: 'e.g. December OT',
-                          isDense: true,
-                          counterText: '',
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    for (var i = 0; i < unbatched.length; i++) ...[
-                      () {
-                        final s = unbatched[i];
-                        final selected = selectedIds.contains(s.id);
-                        final otMs =
-                            data.workLedger.bySession[s.id]?.overtime ?? 0;
-                        final est = policy.estimatedPay(otMs);
-                        return Material(
-                          color: selected
-                              ? colors.primary.withValues(
-                                  alpha: dark ? .12 : .07,
-                                )
-                              : Colors.transparent,
-                          child: InkWell(
-                            onTap: withFeedback(() => onToggleSession(s.id)),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  AnimatedContainer(
-                                    duration: Motion.duration(context, 160),
-                                    curve: Motion.curve,
-                                    width: 21,
-                                    height: 21,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: selected
-                                          ? colors.primary
-                                          : Colors.transparent,
-                                      border: Border.all(
-                                        width: 1.5,
-                                        color: selected
-                                            ? colors.primary
-                                            : colors.outline,
-                                      ),
-                                    ),
-                                    child: selected
-                                        ? Icon(
-                                            LucideIcons.check,
-                                            size: 13,
-                                            color: colors.onPrimary,
-                                          )
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          DateFormat('EEE, d MMM')
-                                              .format(calendarDate(s.day)),
-                                          style: theme.textTheme.titleSmall
-                                              ?.copyWith(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                        const SizedBox(height: 1),
-                                        Text(
-                                          '${clockTime(data, s.started)}–${clockTime(data, s.ended!)} · ${s.kind}',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                fontFamily: 'Geist Mono',
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                color: colors.onSurfaceVariant,
-                                                fontSize: 11.5,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        '+${_workDuration(otMs)} OT',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              fontFamily: 'Geist Mono',
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                              color: tokens.positiveColor,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                      if (est > 0) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          money(est, rateCurrency),
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                fontFamily: 'Geist Mono',
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                                fontSize: 10.5,
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+                          if (readyEstPay > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Est. ${money(readyEstPay, rateCurrency)} at ${money(policy.hourlyRate, rateCurrency)}/hr',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontFamily: 'Geist Mono',
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
                                 ],
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
-                          ),
-                        );
-                      }(),
-                      if (i < unbatched.length - 1)
-                        Divider(
-                          height: 1,
-                          thickness: tokens.borderWidth,
-                          color: colors.outlineVariant.withValues(
-                            alpha: dark ? .70 : .80,
-                          ),
-                        ),
-                    ],
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Create',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 15,
+                      color: colors.primary,
+                    ),
                   ],
                 ),
               ),
-              if (batches.isNotEmpty) const SizedBox(height: 16),
-            ],
-            if (batches.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8, left: 2),
-                child: Text('SAVED BATCHES', style: sectionStyle),
-              ),
-              for (final batch in batches) ...[
-                _OvertimeBatchCard(
-                  data: data,
-                  batch: batch,
-                  onStatusChanged: (status) => onStatusChanged(batch, status),
+            ),
+          ),
+          if (batches.isNotEmpty) const SizedBox(height: 16),
+        ],
+        if (batches.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8, left: 2),
+            child: Row(
+              children: [
+                Expanded(child: Text('SAVED BATCHES', style: sectionStyle)),
+                Text(
+                  statusFilter == null
+                      ? '${batches.length}'
+                      : '${filteredBatches.length} of ${batches.length}',
+                  style: sectionStyle.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-                const SizedBox(height: 10),
               ],
-            ],
-            const KeyboardScrollSpacer(),
+            ),
+          ),
+          if (batches.length >= 2) ...[
+            ElasticMeasuredTabs(
+              labels: const [
+                'All',
+                'Pending',
+                'Submitted',
+                'Filed',
+                'Received',
+              ],
+              index: statusFilter == null ? 0 : statusFilter!.index + 1,
+              onChanged: (idx) => onStatusFilterChanged(
+                idx == 0 ? null : OvertimeStatus.values[idx - 1],
+              ),
+            ),
+            const SizedBox(height: 10),
           ],
-        ),
-      ),
+          if (filteredBatches.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(tokens.cardRadius),
+                border: Border.all(
+                  color: colors.outlineVariant,
+                  width: tokens.borderWidth,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'No ${statusFilter!.label.toLowerCase()} batches',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _OvertimeChip(
+                    label: 'Show all',
+                    selected: false,
+                    onTap: () => onStatusFilterChanged(null),
+                  ),
+                ],
+              ),
+            )
+          else
+            for (final batch in filteredBatches) ...[
+              _OvertimeBatchCard(
+                data: data,
+                batch: batch,
+                onStatusChanged: (status) => onStatusChanged(batch, status),
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+      ],
     );
   }
 }
@@ -1640,7 +1863,7 @@ class _OvertimeBatchCard extends StatelessWidget {
               ] else if (rawEstimated > 0 && estimated == 0) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Est. ${money(rawEstimated, rateCurrency)} · ${money(batchPolicy.hourlyRate, rateCurrency)}/hr',
+                  'Est. ${money(rawEstimated, rateCurrency)}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontFamily: 'Geist Mono',
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -1661,6 +1884,7 @@ class _OvertimePolicyTab extends StatelessWidget {
     super.key,
     required this.data,
     required this.rateCurrency,
+    required this.rateError,
     required this.eligibility,
     required this.cutoff,
     required this.standard,
@@ -1686,6 +1910,7 @@ class _OvertimePolicyTab extends StatelessWidget {
 
   final AppData data;
   final String rateCurrency;
+  final String? rateError;
   final WorkEligibility eligibility;
   final int cutoff, standard, breakMinutes, rounding, grace, threshold;
   final OvertimeBasis basis;
@@ -1718,13 +1943,20 @@ class _OvertimePolicyTab extends StatelessWidget {
           ),
         ),
         if (value != null)
-          Text(
-            value,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontFamily: 'Geist Mono',
-              fontFeatures: const [FontFeature.tabularFigures()],
-              fontWeight: FontWeight.w700,
-              color: colors.onSurface,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontFamily: 'Geist Mono',
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
+                ),
+              ),
             ),
           ),
       ],
@@ -1781,11 +2013,21 @@ class _OvertimePolicyTab extends StatelessWidget {
     final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
     int? parsedRate;
     final rawRate = rateController.text.trim();
-    if (rawRate.isNotEmpty) {
+    if (rawRate.isNotEmpty && rateError == null) {
       try {
         parsedRate = parseMoney(rawRate, rateCurrency);
       } catch (_) {}
     }
+    final isOff = eligibility == WorkEligibility.off;
+    final cutoffUnused = isOff || basis == OvertimeBasis.daily;
+    final standardUnused = isOff || basis == OvertimeBasis.cutoff;
+
+    Widget dimmedCard({required bool dimmed, required Widget child}) =>
+        AnimatedOpacity(
+          duration: Motion.duration(context, 160),
+          opacity: dimmed ? 0.48 : 1.0,
+          child: child,
+        );
 
     return KeyboardFocusRevealer(
       child: SingleChildScrollView(
@@ -1819,6 +2061,7 @@ class _OvertimePolicyTab extends StatelessWidget {
                   decoration: InputDecoration(
                     labelText: 'Hourly rate · $rateCurrency',
                     hintText: 'e.g. 150.00',
+                    errorText: rateError,
                     isDense: true,
                     suffixIcon: rawRate.isEmpty
                         ? null
@@ -1866,288 +2109,1125 @@ class _OvertimePolicyTab extends StatelessWidget {
                       ),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _policyCard(
-              context,
-              children: [
-                _sectionLabel(
-                  context,
-                  'Regular cutoff',
-                  value: _overtimeTimeLabel(data, cutoff),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final minute in const [960, 1020, 1080])
-                      _OvertimeChip(
-                        label: _overtimeTimeLabel(data, minute),
-                        selected: cutoff == minute,
-                        onTap: () => onCutoffChanged(minute),
-                      ),
-                    _OvertimeChip(
-                      label: 'Custom…',
-                      icon: LucideIcons.clock,
-                      selected: !const [960, 1020, 1080].contains(cutoff),
-                      onTap: () async {
-                        final chosen = await showWheelTimePicker(
-                          context: context,
-                          initialTime: TimeOfDay(
-                            hour: cutoff ~/ 60,
-                            minute: cutoff % 60,
-                          ),
-                        );
-                        if (chosen != null) {
-                          onCutoffChanged(chosen.hour * 60 + chosen.minute);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _policyCard(
-              context,
-              children: [
-                _sectionLabel(
-                  context,
-                  'Daily standard',
-                  value: _workDuration(
-                    standard * Duration.millisecondsPerMinute,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final hours in const [6, 7, 8, 9])
-                      _OvertimeChip(
-                        label: '${hours}h',
-                        selected: standard == hours * 60,
-                        onTap: () => onStandardChanged(hours * 60),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _stepper(
-                  context,
-                  minusLabel: '−30m',
-                  plusLabel: '+30m',
-                  onMinus: standard > 60
-                      ? () => onStandardChanged(standard - 30)
-                      : null,
-                  onPlus: standard < 1440
-                      ? () => onStandardChanged(standard + 30)
-                      : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _policyCard(
-              context,
-              children: [
-                _sectionLabel(
-                  context,
-                  'Default break',
-                  value: breakMinutes == 0
-                      ? 'None'
-                      : _workDuration(
-                          breakMinutes * Duration.millisecondsPerMinute,
-                        ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final item in const [
-                      (0, 'None'),
-                      (30, '30m'),
-                      (60, '1h'),
-                      (90, '1h 30m'),
-                    ])
-                      _OvertimeChip(
-                        label: item.$2,
-                        selected: breakMinutes == item.$1,
-                        onTap: () => onBreakChanged(item.$1),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                _stepper(
-                  context,
-                  minusLabel: '−15m',
-                  plusLabel: '+15m',
-                  onMinus: breakMinutes > 0
-                      ? () => onBreakChanged(breakMinutes - 15)
-                      : null,
-                  onPlus: breakMinutes < 1440
-                      ? () => onBreakChanged(breakMinutes + 15)
-                      : null,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _policyCard(
-              context,
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(pillRadius),
-                  onTap: withFeedback(onToggleMore),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            showMore ? 'Hide more rules' : 'More rules',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: colors.primary,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          showMore
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
-                          size: 16,
-                          color: colors.primary,
-                        ),
-                      ],
+                if (isOff) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Overtime calculation is off',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
-                ),
-                AnimatedSwitcher(
-                  duration: Motion.duration(context, 180),
-                  switchInCurve: Motion.curve,
-                  switchOutCurve: Motion.curve,
-                  child: !showMore
-                      ? const SizedBox.shrink(key: ValueKey('collapsed'))
-                      : Column(
-                          key: const ValueKey('expanded'),
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Divider(
-                                height: 1,
-                                thickness: tokens.borderWidth,
-                                color: colors.outlineVariant,
-                              ),
-                            ),
-                            _sectionLabel(context, 'Overtime starts'),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final entry in const [
-                                  (OvertimeBasis.both, 'Cutoff or daily'),
-                                  (OvertimeBasis.cutoff, 'After cutoff'),
-                                  (OvertimeBasis.daily, 'Over daily hours'),
-                                ])
-                                  _OvertimeChip(
-                                    label: entry.$2,
-                                    selected: basis == entry.$1,
-                                    onTap: () => onBasisChanged(entry.$1),
-                                  ),
-                              ],
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Divider(
-                                height: 1,
-                                thickness: tokens.borderWidth,
-                                color: colors.outlineVariant,
-                              ),
-                            ),
-                            _sectionLabel(context, 'Rounding'),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final mins in const [1, 5, 10, 15, 30, 60])
-                                  _OvertimeChip(
-                                    label: mins == 1 ? 'Exact' : '${mins}m',
-                                    selected: rounding == mins,
-                                    onTap: () => onRoundingChanged(mins),
-                                  ),
-                              ],
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Divider(
-                                height: 1,
-                                thickness: tokens.borderWidth,
-                                color: colors.outlineVariant,
-                              ),
-                            ),
-                            _sectionLabel(
-                              context,
-                              'Grace period',
-                              value: grace == 0
-                                  ? 'None'
-                                  : _workDuration(
-                                      grace * Duration.millisecondsPerMinute,
-                                    ),
-                            ),
-                            const SizedBox(height: 8),
-                            _stepper(
-                              context,
-                              minusLabel: '−5m',
-                              plusLabel: '+5m',
-                              onMinus: grace > 0
-                                  ? () => onGraceChanged(grace - 5)
-                                  : null,
-                              onPlus: grace < 1440
-                                  ? () => onGraceChanged(grace + 5)
-                                  : null,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              child: Divider(
-                                height: 1,
-                                thickness: tokens.borderWidth,
-                                color: colors.outlineVariant,
-                              ),
-                            ),
-                            _sectionLabel(
-                              context,
-                              'Minimum overtime per day',
-                              value: threshold == 0
-                                  ? 'None'
-                                  : _workDuration(
-                                      threshold *
-                                          Duration.millisecondsPerMinute,
-                                    ),
-                            ),
-                            const SizedBox(height: 8),
-                            _stepper(
-                              context,
-                              minusLabel: '−15m',
-                              plusLabel: '+15m',
-                              onMinus: threshold > 0
-                                  ? () => onThresholdChanged(threshold - 15)
-                                  : null,
-                              onPlus: threshold < 1440
-                                  ? () => onThresholdChanged(threshold + 15)
-                                  : null,
-                            ),
-                          ],
-                        ),
-                ),
+                ],
               ],
+            ),
+            const SizedBox(height: 10),
+            dimmedCard(
+              dimmed: cutoffUnused,
+              child: _policyCard(
+                context,
+                children: [
+                  _sectionLabel(
+                    context,
+                    'Regular cutoff',
+                    value: _overtimeTimeLabel(data, cutoff),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final minute in const [960, 1020, 1080])
+                        _OvertimeChip(
+                          label: _overtimeTimeLabel(data, minute),
+                          selected: cutoff == minute,
+                          onTap: () => onCutoffChanged(minute),
+                        ),
+                      _OvertimeChip(
+                        label: 'Custom…',
+                        icon: LucideIcons.clock,
+                        selected: !const [960, 1020, 1080].contains(cutoff),
+                        onTap: () async {
+                          final chosen = await showWheelTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay(
+                              hour: cutoff ~/ 60,
+                              minute: cutoff % 60,
+                            ),
+                          );
+                          if (chosen != null) {
+                            onCutoffChanged(chosen.hour * 60 + chosen.minute);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  if (!isOff && basis == OvertimeBasis.daily) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Not used in Over daily hours mode',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            dimmedCard(
+              dimmed: standardUnused,
+              child: _policyCard(
+                context,
+                children: [
+                  _sectionLabel(
+                    context,
+                    'Daily standard',
+                    value: _workDuration(
+                      standard * Duration.millisecondsPerMinute,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final hours in const [6, 7, 8, 9])
+                        _OvertimeChip(
+                          label: '${hours}h',
+                          selected: standard == hours * 60,
+                          onTap: () => onStandardChanged(hours * 60),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _stepper(
+                    context,
+                    minusLabel: '−30m',
+                    plusLabel: '+30m',
+                    onMinus: standard > 60
+                        ? () => onStandardChanged(standard - 30)
+                        : null,
+                    onPlus: standard < 1440
+                        ? () => onStandardChanged(standard + 30)
+                        : null,
+                  ),
+                  if (!isOff && basis == OvertimeBasis.cutoff) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Not used in After cutoff mode',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            dimmedCard(
+              dimmed: isOff,
+              child: _policyCard(
+                context,
+                children: [
+                  _sectionLabel(
+                    context,
+                    'Default break',
+                    value: breakMinutes == 0
+                        ? 'None'
+                        : _workDuration(
+                            breakMinutes * Duration.millisecondsPerMinute,
+                          ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in const [
+                        (0, 'None'),
+                        (30, '30m'),
+                        (60, '1h'),
+                        (90, '1h 30m'),
+                      ])
+                        _OvertimeChip(
+                          label: item.$2,
+                          selected: breakMinutes == item.$1,
+                          onTap: () => onBreakChanged(item.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _stepper(
+                    context,
+                    minusLabel: '−15m',
+                    plusLabel: '+15m',
+                    onMinus: breakMinutes > 0
+                        ? () => onBreakChanged(breakMinutes - 15)
+                        : null,
+                    onPlus: breakMinutes < 1440
+                        ? () => onBreakChanged(breakMinutes + 15)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            dimmedCard(
+              dimmed: isOff,
+              child: _policyCard(
+                context,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(pillRadius),
+                    onTap: withFeedback(onToggleMore),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              showMore ? 'Hide more rules' : 'More rules',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            showMore
+                                ? LucideIcons.chevronUp
+                                : LucideIcons.chevronDown,
+                            size: 16,
+                            color: colors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  AnimatedSwitcher(
+                    duration: Motion.duration(context, 180),
+                    switchInCurve: Motion.curve,
+                    switchOutCurve: Motion.curve,
+                    child: !showMore
+                        ? const SizedBox.shrink(key: ValueKey('collapsed'))
+                        : Column(
+                            key: const ValueKey('expanded'),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Divider(
+                                  height: 1,
+                                  thickness: tokens.borderWidth,
+                                  color: colors.outlineVariant,
+                                ),
+                              ),
+                              _sectionLabel(context, 'Overtime starts'),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final entry in const [
+                                    (OvertimeBasis.both, 'Cutoff or daily'),
+                                    (OvertimeBasis.cutoff, 'After cutoff'),
+                                    (OvertimeBasis.daily, 'Over daily hours'),
+                                  ])
+                                    _OvertimeChip(
+                                      label: entry.$2,
+                                      selected: basis == entry.$1,
+                                      onTap: () => onBasisChanged(entry.$1),
+                                    ),
+                                ],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Divider(
+                                  height: 1,
+                                  thickness: tokens.borderWidth,
+                                  color: colors.outlineVariant,
+                                ),
+                              ),
+                              _sectionLabel(context, 'Rounding'),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final mins in const [
+                                    1,
+                                    5,
+                                    10,
+                                    15,
+                                    30,
+                                    60,
+                                  ])
+                                    _OvertimeChip(
+                                      label: mins == 1 ? 'Exact' : '${mins}m',
+                                      selected: rounding == mins,
+                                      onTap: () => onRoundingChanged(mins),
+                                    ),
+                                ],
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Divider(
+                                  height: 1,
+                                  thickness: tokens.borderWidth,
+                                  color: colors.outlineVariant,
+                                ),
+                              ),
+                              _sectionLabel(
+                                context,
+                                'Grace period',
+                                value: grace == 0
+                                    ? 'None'
+                                    : _workDuration(
+                                        grace * Duration.millisecondsPerMinute,
+                                      ),
+                              ),
+                              const SizedBox(height: 8),
+                              _stepper(
+                                context,
+                                minusLabel: '−5m',
+                                plusLabel: '+5m',
+                                onMinus: grace > 0
+                                    ? () => onGraceChanged(grace - 5)
+                                    : null,
+                                onPlus: grace < 1440
+                                    ? () => onGraceChanged(grace + 5)
+                                    : null,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                child: Divider(
+                                  height: 1,
+                                  thickness: tokens.borderWidth,
+                                  color: colors.outlineVariant,
+                                ),
+                              ),
+                              _sectionLabel(
+                                context,
+                                'Minimum overtime per day',
+                                value: threshold == 0
+                                    ? 'None'
+                                    : _workDuration(
+                                        threshold *
+                                            Duration.millisecondsPerMinute,
+                                      ),
+                              ),
+                              const SizedBox(height: 8),
+                              _stepper(
+                                context,
+                                minusLabel: '−15m',
+                                plusLabel: '+15m',
+                                onMinus: threshold > 0
+                                    ? () => onThresholdChanged(threshold - 15)
+                                    : null,
+                                onPlus: threshold < 1440
+                                    ? () => onThresholdChanged(threshold + 15)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
             ),
             const KeyboardScrollSpacer(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateOvertimeBatchScreen extends ConsumerStatefulWidget {
+  const _CreateOvertimeBatchScreen(this.initial);
+  final AppData initial;
+
+  @override
+  ConsumerState<_CreateOvertimeBatchScreen> createState() =>
+      _CreateOvertimeBatchScreenState();
+}
+
+class _CreateOvertimeBatchScreenState
+    extends ConsumerState<_CreateOvertimeBatchScreen> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
+  final Set<String> _selectedIds = {};
+  final Set<String> _markingDays = {};
+  String _month = 'All months';
+  String _kind = 'All types';
+  bool _withNotesOnly = false;
+  bool _includeZeroOt = false;
+  bool _creating = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool get _hasActiveFilters =>
+      _month != 'All months' ||
+      _kind != 'All types' ||
+      _withNotesOnly ||
+      _includeZeroOt ||
+      _searchController.text.trim().isNotEmpty;
+
+  void _resetFilters() {
+    setState(() {
+      _month = 'All months';
+      _kind = 'All types';
+      _withNotesOnly = false;
+      _includeZeroOt = false;
+      _searchController.clear();
+    });
+  }
+
+  Future<void> _markAllDayOt(Session session) async {
+    if (_markingDays.contains(session.day)) return;
+    setState(() => _markingDays.add(session.day));
+    await guarded(context, () async {
+      final changed = await ref.read(databaseProvider).setAllDayOvertimeDates({
+        session.day,
+      }, enabled: true);
+      if (!mounted) return;
+      if (changed > 0) {
+        dataToast(context, 'All-day overtime', DataAction.saved);
+      }
+      setState(() => _selectedIds.add(session.id));
+    });
+    if (mounted) {
+      setState(() => _markingDays.remove(session.day));
+    }
+  }
+
+  Future<void> _create(Set<String> ids) async {
+    if (_creating || ids.isEmpty) return;
+    setState(() => _creating = true);
+    await guarded(context, () async {
+      await ref
+          .read(databaseProvider)
+          .createOvertimeBatch(ids, name: _nameController.text);
+      if (!mounted) return;
+      dataToast(context, 'Overtime batch', DataAction.saved);
+      Navigator.pop(context, true);
+    });
+    if (mounted) setState(() => _creating = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(dataProvider).value ?? widget.initial;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final pillRadius = (tokens.controlRadius - 2).clamp(4.0, 20.0);
+    final policy = data.workPolicy;
+    final rateCurrency = policy.hourlyRateCurrency ?? data.currency;
+
+    final basePool =
+        data.sessions
+            .where(
+              (s) =>
+                  WorkLedger.complete(s) &&
+                  data.work.sessions[s.id]?.batchId == null,
+            )
+            .toList()
+          ..sort((a, b) => b.started.compareTo(a.started));
+    final otReadyPool = basePool
+        .where((s) => (data.workLedger.bySession[s.id]?.overtime ?? 0) > 0)
+        .toList();
+    final visiblePool = _includeZeroOt ? basePool : otReadyPool;
+    final months = {for (final s in basePool) s.day.substring(0, 7)}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final types = {for (final s in basePool) s.kind}.toList()..sort();
+    final effectiveMonth = _month == 'All months' || months.contains(_month)
+        ? _month
+        : 'All months';
+    final effectiveKind = _kind == 'All types' || types.contains(_kind)
+        ? _kind
+        : 'All types';
+    final q = _searchController.text.trim().toLowerCase();
+    final filtered = visiblePool.where((s) {
+      if (effectiveMonth != 'All months' && !s.day.startsWith(effectiveMonth)) {
+        return false;
+      }
+      if (effectiveKind != 'All types' && s.kind != effectiveKind) {
+        return false;
+      }
+      if (_withNotesOnly && s.note.trim().isEmpty) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final fullDate = DateFormat('EEE, d MMM yyyy')
+            .format(calendarDate(s.day));
+        final haystack =
+            '${s.note} ${s.day} ${s.kind} $fullDate ${sessionDate(data, s)}'
+                .toLowerCase();
+        if (!haystack.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    final otReadyIds = {for (final s in otReadyPool) s.id};
+    final selectedIds = _selectedIds.intersection(otReadyIds);
+    final selectedSessions = otReadyPool
+        .where((s) => selectedIds.contains(s.id))
+        .toList();
+    final selectedOtMs = data.workLedger.combined(selectedSessions).overtime;
+    final selectedEstPay = policy.hourlyRate > 0
+        ? policy.estimatedPay(selectedOtMs)
+        : 0;
+    final selectableFilteredIds = {
+      for (final s in filtered)
+        if (otReadyIds.contains(s.id)) s.id,
+    };
+    final allSelectableFilteredSelected =
+        selectableFilteredIds.isNotEmpty &&
+        selectableFilteredIds.every(selectedIds.contains);
+
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        children: [
+          const Positioned.fill(child: CanvasBackground()),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(
+                    children: [
+                      GlassCircleButton(
+                        tooltip: 'Back to Batches',
+                        icon: LucideIcons.arrowLeft,
+                        onPressed: withFeedback(() => Navigator.pop(context))!,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                'Create a Batch',
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedContainer(
+                        duration: Motion.duration(context, 160),
+                        curve: Motion.curve,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selectedIds.isNotEmpty
+                              ? tokens.positiveColor.withValues(
+                                  alpha: dark ? .16 : .10,
+                                )
+                              : colors.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(pillRadius),
+                          border: Border.all(
+                            color: selectedIds.isNotEmpty
+                                ? tokens.positiveColor.withValues(
+                                    alpha: dark ? .42 : .30,
+                                  )
+                                : colors.outlineVariant,
+                            width: tokens.borderWidth,
+                          ),
+                        ),
+                        child: Text(
+                          '${selectedIds.length} · ${_workDuration(selectedOtMs)} OT',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontFamily: 'Geist Mono',
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: selectedIds.isNotEmpty
+                                ? tokens.positiveColor
+                                : colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _nameController,
+                        maxLength: 60,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: const InputDecoration(
+                          labelText: 'Batch name (optional)',
+                          hintText: 'e.g. December OT',
+                          isDense: true,
+                          counterText: '',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: 'Search notes, date, or type...',
+                          isDense: true,
+                          prefixIcon: Icon(
+                            LucideIcons.search,
+                            size: 16,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 38,
+                            minHeight: 38,
+                          ),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: withFeedback(() {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  }),
+                                  icon: const Icon(LucideIcons.x, size: 15),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            Builder(
+                              builder: (anchor) => _OvertimeChip(
+                                label: effectiveMonth == 'All months'
+                                    ? 'Month'
+                                    : effectiveMonth,
+                                icon: LucideIcons.calendar,
+                                selected: effectiveMonth != 'All months',
+                                onTap: months.isEmpty
+                                    ? null
+                                    : () async {
+                                        final chosen =
+                                            await showChoiceMenu<String>(
+                                              anchor,
+                                              choices: {
+                                                'All months': 'All months',
+                                                for (final m in months) m: m,
+                                              },
+                                              selected: effectiveMonth,
+                                            );
+                                        if (chosen != null && mounted) {
+                                          setState(() => _month = chosen);
+                                        }
+                                      },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Builder(
+                              builder: (anchor) => _OvertimeChip(
+                                label: effectiveKind == 'All types'
+                                    ? 'Type'
+                                    : effectiveKind,
+                                icon: LucideIcons.tag,
+                                selected: effectiveKind != 'All types',
+                                onTap: types.isEmpty
+                                    ? null
+                                    : () async {
+                                        final chosen =
+                                            await showChoiceMenu<String>(
+                                              anchor,
+                                              choices: {
+                                                'All types': 'All types',
+                                                for (final t in types) t: t,
+                                              },
+                                              selected: effectiveKind,
+                                            );
+                                        if (chosen != null && mounted) {
+                                          setState(() => _kind = chosen);
+                                        }
+                                      },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _OvertimeChip(
+                              label: 'With notes',
+                              icon: LucideIcons.stickyNote,
+                              selected: _withNotesOnly,
+                              onTap: () => setState(
+                                () => _withNotesOnly = !_withNotesOnly,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            _OvertimeChip(
+                              label: 'Include 0m OT',
+                              icon: LucideIcons.clock,
+                              selected: _includeZeroOt,
+                              onTap: () => setState(
+                                () => _includeZeroOt = !_includeZeroOt,
+                              ),
+                            ),
+                            if (_hasActiveFilters) ...[
+                              const SizedBox(width: 6),
+                              _OvertimeChip(
+                                label: 'Reset',
+                                icon: LucideIcons.rotateCcw,
+                                selected: false,
+                                onTap: _resetFilters,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Showing ${filtered.length} of ${visiblePool.length}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontFamily: 'Geist Mono',
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                color: colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (selectableFilteredIds.isNotEmpty)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(0, 30),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: withFeedback(() {
+                                setState(() {
+                                  if (allSelectableFilteredSelected) {
+                                    _selectedIds.removeAll(
+                                      selectableFilteredIds,
+                                    );
+                                  } else {
+                                    _selectedIds.addAll(selectableFilteredIds);
+                                  }
+                                });
+                              }),
+                              child: Text(
+                                allSelectableFilteredSelected
+                                    ? 'Clear'
+                                    : 'Select visible',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: tokens.borderWidth,
+                  color: colors.outlineVariant.withValues(alpha: .75),
+                ),
+                Expanded(
+                  child: KeyboardFocusRevealer(
+                    child: filtered.isEmpty
+                        ? Center(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(20),
+                              child: Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: BorderRadius.circular(
+                                    tokens.cardRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: colors.outlineVariant,
+                                    width: tokens.borderWidth,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _hasActiveFilters
+                                          ? 'No sessions match your filters.'
+                                          : basePool.isNotEmpty &&
+                                                !_includeZeroOt
+                                          ? 'No unbatched sessions with overtime yet.'
+                                          : 'No completed unbatched sessions available.',
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        if (_hasActiveFilters)
+                                          _OvertimeChip(
+                                            label: 'Reset filters',
+                                            icon: LucideIcons.rotateCcw,
+                                            selected: false,
+                                            onTap: _resetFilters,
+                                          ),
+                                        if (basePool.isNotEmpty &&
+                                            !_includeZeroOt)
+                                          _OvertimeChip(
+                                            label: 'Include 0m OT',
+                                            icon: LucideIcons.clock,
+                                            selected: false,
+                                            onTap: () => setState(
+                                              () => _includeZeroOt = true,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            itemCount: filtered.length + 1,
+                            separatorBuilder: (_, idx) =>
+                                idx >= filtered.length - 1
+                                ? const SizedBox.shrink()
+                                : Divider(
+                                    height: 1,
+                                    thickness: tokens.borderWidth,
+                                    indent: 16,
+                                    endIndent: 16,
+                                    color: colors.outlineVariant.withValues(
+                                      alpha: dark ? .70 : .80,
+                                    ),
+                                  ),
+                            itemBuilder: (context, index) {
+                              if (index == filtered.length) {
+                                return const KeyboardScrollSpacer();
+                              }
+                              final s = filtered[index];
+                              final otMs =
+                                  data.workLedger.bySession[s.id]?.overtime ??
+                                  0;
+                              final est = policy.hourlyRate > 0
+                                  ? policy.estimatedPay(otMs)
+                                  : 0;
+                              return _BatchPickerSessionRow(
+                                data: data,
+                                session: s,
+                                overtimeMs: otMs,
+                                estimatedPay: est,
+                                rateCurrency: rateCurrency,
+                                selected: selectedIds.contains(s.id),
+                                markingAllDay: _markingDays.contains(s.day),
+                                onToggle: () => setState(() {
+                                  if (!_selectedIds.remove(s.id)) {
+                                    _selectedIds.add(s.id);
+                                  }
+                                }),
+                                onMarkAllDayOt: () => _markAllDayOt(s),
+                              );
+                            },
+                          ),
+                  ),
+                ),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    border: Border(
+                      top: BorderSide(
+                        color: colors.outlineVariant,
+                        width: tokens.borderWidth,
+                      ),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (selectedEstPay > 0) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            'Estimated pay · ${money(selectedEstPay, rateCurrency)}',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontFamily: 'Geist Mono',
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: tokens.positiveColor,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                      AppButton(
+                        label: selectedIds.isEmpty
+                            ? 'Select sessions to batch'
+                            : 'Create batch (${selectedIds.length}) · ${_workDuration(selectedOtMs)} OT',
+                        busy: _creating,
+                        onPressed: selectedIds.isEmpty || _creating
+                            ? null
+                            : () => _create(selectedIds),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BatchPickerSessionRow extends StatelessWidget {
+  const _BatchPickerSessionRow({
+    required this.data,
+    required this.session,
+    required this.overtimeMs,
+    required this.estimatedPay,
+    required this.rateCurrency,
+    required this.selected,
+    required this.markingAllDay,
+    required this.onToggle,
+    required this.onMarkAllDayOt,
+  });
+
+  final AppData data;
+  final Session session;
+  final int overtimeMs;
+  final int estimatedPay;
+  final String rateCurrency;
+  final bool selected;
+  final bool markingAllDay;
+  final VoidCallback onToggle;
+  final VoidCallback onMarkAllDayOt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final tokens = Design.styleOf(context);
+    final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
+    final selectable = overtimeMs > 0;
+    final note = session.note.trim();
+
+    return Material(
+      color: selected
+          ? colors.primary.withValues(alpha: dark ? .12 : .07)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: selectable ? withFeedback(onToggle) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Opacity(
+            opacity: selectable ? 1.0 : 0.72,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: AnimatedContainer(
+                    duration: Motion.duration(context, 160),
+                    curve: Motion.curve,
+                    width: 21,
+                    height: 21,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected ? colors.primary : Colors.transparent,
+                      border: Border.all(
+                        width: 1.5,
+                        color: selected
+                            ? colors.primary
+                            : selectable
+                            ? colors.outline
+                            : colors.outlineVariant,
+                      ),
+                    ),
+                    child: selected
+                        ? Icon(
+                            LucideIcons.check,
+                            size: 13,
+                            color: colors.onPrimary,
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 3,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            DateFormat('EEE, d MMM yyyy')
+                                .format(calendarDate(session.day)),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceContainerLow,
+                              borderRadius: BorderRadius.circular(chipRadius),
+                              border: Border.all(
+                                color: colors.outlineVariant,
+                                width: tokens.borderWidth,
+                              ),
+                            ),
+                            child: Text(
+                              session.kind,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${clockTime(data, session.started)}–${clockTime(data, session.ended!)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'Geist Mono',
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: colors.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      if (note.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                LucideIcons.stickyNote,
+                                size: 12,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                note,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12,
+                                  color: colors.onSurface,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (!selectable) ...[
+                        const SizedBox(height: 6),
+                        SkeletonValue(
+                          loading: markingAllDay,
+                          semanticsLabel: 'Marking all-day overtime',
+                          child: _OvertimeChip(
+                            label: 'Mark all-day OT',
+                            icon: LucideIcons.calendarCheck2,
+                            selected: false,
+                            onTap: markingAllDay ? null : onMarkAllDayOt,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      selectable ? '+${_workDuration(overtimeMs)} OT' : '0m OT',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontFamily: 'Geist Mono',
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: selectable
+                            ? tokens.positiveColor
+                            : colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (estimatedPay > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        money(estimatedPay, rateCurrency),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontFamily: 'Geist Mono',
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          fontSize: 10.5,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
