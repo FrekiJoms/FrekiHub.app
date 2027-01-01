@@ -1337,48 +1337,50 @@ class _WalletToolbar extends StatelessWidget {
                   width: tokens.borderWidth,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final option in WalletView.values)
-                    Tooltip(
-                      message: '${option.label} wallet view',
-                      child: Semantics(
-                        button: true,
-                        selected: option == view,
-                        label: '${option.label} wallet view',
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(innerRadius),
-                          onTap: () => onView(option),
-                          child: Container(
-                            width: 32,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: option == view
-                                  ? colors.primaryContainer
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(innerRadius),
-                              border: option == view
-                                  ? Border.all(
-                                      color: colors.primary.withValues(
-                                        alpha: .35,
-                                      ),
-                                      width: tokens.borderWidth,
-                                    )
-                                  : null,
-                            ),
-                            child: Icon(
-                              option.icon,
-                              size: 15,
-                              color: option == view
-                                  ? colors.onPrimaryContainer
-                                  : colors.onSurfaceVariant,
+              child: SizedBox(
+                width: 32.0 * WalletView.values.length,
+                height: 30,
+                child: ElasticSegmentedTrack(
+                  count: WalletView.values.length,
+                  index: math.max(0, WalletView.values.indexOf(view)),
+                  radius: innerRadius,
+                  color: colors.primaryContainer,
+                  borderColor: colors.primary.withValues(alpha: .35),
+                  borderWidth: tokens.borderWidth,
+                  child: Row(
+                    children: [
+                      for (final option in WalletView.values)
+                        Expanded(
+                          child: Tooltip(
+                            message: '${option.label} wallet view',
+                            child: Semantics(
+                              button: true,
+                              selected: option == view,
+                              label: '${option.label} wallet view',
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    innerRadius,
+                                  ),
+                                  onTap: () => onView(option),
+                                  child: Center(
+                                    child: Icon(
+                                      option.icon,
+                                      size: 15,
+                                      color: option == view
+                                          ? colors.onPrimaryContainer
+                                          : colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 8),

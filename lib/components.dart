@@ -1202,3 +1202,844 @@ class _LocationPulsePainter extends CustomPainter {
   bool shouldRepaint(_LocationPulsePainter old) =>
       old.color != color || old.animation != animation;
 }
+
+abstract final class ElasticPillPhysics {
+  static const leadingSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 460.0,
+    damping: 28.0,
+  );
+  static const trailingSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 215.0,
+    damping: 20.5,
+  );
+  static const settleSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 340.0,
+    damping: 24.5,
+  );
+  static const tolerance = Tolerance(distance: 0.08, velocity: 0.8);
+  static const double edgeOvershootCap = 2.5;
+  static const int colorDurationMs = 240;
+
+  static double softClamp(double value, double? minBound, double? maxBound) {
+    if (minBound != null && value < minBound) {
+      final over = minBound - value;
+      return minBound - edgeOvershootCap * (over / (over + edgeOvershootCap));
+    }
+    if (maxBound != null && value > maxBound) {
+      final over = value - maxBound;
+      return maxBound + edgeOvershootCap * (over / (over + edgeOvershootCap));
+    }
+    return value;
+  }
+}
+
+class ElasticPillEngine extends ChangeNotifier {
+  ElasticPillEngine({required TickerProvider vsync, this.onSettled}) {
+    _ticker = vsync.createTicker(_onTick);
+  }
+
+  final VoidCallback? onSettled;
+  late final Ticker _ticker;
+
+  double _left = 0.0;
+  double _right = 0.0;
+  double _vLeft = 0.0;
+  double _vRight = 0.0;
+  double _targetLeft = 0.0;
+  double _targetRight = 0.0;
+  double? _minBound;
+  double? _maxBound;
+  double _minWidth = 4.0;
+  bool _initialized = false;
+
+  SpringSimulation? _leftSim;
+  SpringSimulation? _rightSim;
+  Duration _startElapsed = Duration.zero;
+  Duration _lastElapsed = Duration.zero;
+
+  Color _fromColor = Colors.transparent;
+  Color _toColor = Colors.transparent;
+  Color _fromBorderColor = Colors.transparent;
+  Color _toBorderColor = Colors.transparent;
+  Duration _colorStartElapsed = Duration.zero;
+  bool _colorAnimating = false;
+  double _colorT = 1.0;
+
+  bool get isInitialized => _initialized;
+  bool get isAnimating => _ticker.isActive;
+  double get targetLeft => _targetLeft;
+  double get targetRight => _targetRight;
+
+  Color get currentColor =>
+      Color.lerp(_fromColor, _toColor, Motion.curve.transform(_colorT)) ??
+      _toColor;
+
+  Color get currentBorderColor =>
+      Color.lerp(
+        _fromBorderColor,
+        _toBorderColor,
+        Motion.curve.transform(_colorT),
+      ) ??
+      _toBorderColor;
+
+  ({double left, double right}) get visualBounds {
+    var l = ElasticPillPhysics.softClamp(_left, _minBound, _maxBound);
+    var r = ElasticPillPhysics.softClamp(_right, _minBound, _maxBound);
+    if (r - l < _minWidth) {
+      final center = (l + r) * 0.5;
+      l = center - _minWidth * 0.5;
+      r = center + _minWidth * 0.5;
+      if (_minBound != null && l < _minBound!) {
+        l = _minBound!;
+        r = l + _minWidth;
+      }
+      if (_maxBound != null && r > _maxBound!) {
+        r = _maxBound!;
+        l = r - _minWidth;
+      }
+    }
+    return (left: l, right: r);
+  }
+
+  void setBounds({double? minBound, double? maxBound, double minWidth = 4.0}) {
+    _minBound = minBound;
+    _maxBound = maxBound;
+    _minWidth = math.max(0.0, minWidth);
+  }
+
+  void snapTo(
+    double left,
+    double right, {
+    Color? color,
+    Color? borderColor,
+    bool notify = true,
+  }) {
+    if (_ticker.isActive) _ticker.stop();
+    _left = left;
+    _right = right;
+    _targetLeft = left;
+    _targetRight = right;
+    _vLeft = 0.0;
+    _vRight = 0.0;
+    _leftSim = null;
+    _rightSim = null;
+    if (color != null) {
+      _fromColor = color;
+      _toColor = color;
+    }
+    if (borderColor != null) {
+      _fromBorderColor = borderColor;
+      _toBorderColor = borderColor;
+    }
+    _colorT = 1.0;
+    _colorAnimating = false;
+    _initialized = true;
+    if (notify) notifyListeners();
+  }
+
+  void setDirect(
+    double left,
+    double right, {
+    Color? color,
+    Color? borderColor,
+  }) {
+    if (_ticker.isActive) _ticker.stop();
+    _left = left;
+    _right = right;
+    _targetLeft = left;
+    _targetRight = right;
+    _vLeft = 0.0;
+    _vRight = 0.0;
+    _leftSim = null;
+    _rightSim = null;
+    if (color != null) {
+      _fromColor = color;
+      _toColor = color;
+    }
+    if (borderColor != null) {
+      _fromBorderColor = borderColor;
+      _toBorderColor = borderColor;
+    }
+    _colorT = 1.0;
+    _colorAnimating = false;
+    _initialized = true;
+    notifyListeners();
+  }
+
+  void rescale(
+    double ratio,
+    double nextLeft,
+    double nextRight, {
+    bool notify = false,
+  }) {
+    if (!_initialized || !_ticker.isActive || !ratio.isFinite || ratio <= 0) {
+      snapTo(nextLeft, nextRight, notify: notify);
+      return;
+    }
+    _sampleActive();
+    _left *= ratio;
+    _right *= ratio;
+    _vLeft *= ratio;
+    _vRight *= ratio;
+    final springs = _selectSprings(nextLeft, nextRight);
+    _leftSim = SpringSimulation(
+      springs.left,
+      _left,
+      nextLeft,
+      _vLeft,
+      tolerance: ElasticPillPhysics.tolerance,
+    );
+    _rightSim = SpringSimulation(
+      springs.right,
+      _right,
+      nextRight,
+      _vRight,
+      tolerance: ElasticPillPhysics.tolerance,
+    );
+    _targetLeft = nextLeft;
+    _targetRight = nextRight;
+    _startElapsed = _lastElapsed;
+    if (notify) notifyListeners();
+  }
+
+  void animateTo(
+    double nextLeft,
+    double nextRight, {
+    required bool reducedMotion,
+    Color? color,
+    Color? borderColor,
+  }) {
+    if (!_initialized || reducedMotion) {
+      snapTo(nextLeft, nextRight, color: color, borderColor: borderColor);
+      return;
+    }
+    _sampleActive();
+    final colorChanged = color != null && color != _toColor;
+    final borderChanged = borderColor != null && borderColor != _toBorderColor;
+    if (colorChanged || borderChanged) {
+      _fromColor = currentColor;
+      _toColor = color ?? _toColor;
+      _fromBorderColor = currentBorderColor;
+      _toBorderColor = borderColor ?? _toBorderColor;
+      _colorT = 0.0;
+      _colorAnimating = true;
+      _colorStartElapsed = _ticker.isActive ? _lastElapsed : Duration.zero;
+    }
+    final targetChanged =
+        (nextLeft - _targetLeft).abs() >= 0.01 ||
+        (nextRight - _targetRight).abs() >= 0.01;
+    if (!targetChanged && !_ticker.isActive && !_colorAnimating) return;
+
+    if (targetChanged || _leftSim != null || _rightSim != null) {
+      final springs = _selectSprings(nextLeft, nextRight);
+      _leftSim = SpringSimulation(
+        springs.left,
+        _left,
+        nextLeft,
+        _vLeft,
+        tolerance: ElasticPillPhysics.tolerance,
+      );
+      _rightSim = SpringSimulation(
+        springs.right,
+        _right,
+        nextRight,
+        _vRight,
+        tolerance: ElasticPillPhysics.tolerance,
+      );
+      _targetLeft = nextLeft;
+      _targetRight = nextRight;
+    }
+
+    if (!_ticker.isActive) {
+      _lastElapsed = Duration.zero;
+      _startElapsed = Duration.zero;
+      if (_colorAnimating) _colorStartElapsed = Duration.zero;
+      _ticker.start();
+    } else if (targetChanged) {
+      _startElapsed = _lastElapsed;
+    }
+  }
+
+  ({SpringDescription left, SpringDescription right}) _selectSprings(
+    double nextLeft,
+    double nextRight,
+  ) {
+    final delta = (nextLeft + nextRight) * 0.5 - (_left + _right) * 0.5;
+    if (delta > 0.5) {
+      return (
+        left: ElasticPillPhysics.trailingSpring,
+        right: ElasticPillPhysics.leadingSpring,
+      );
+    }
+    if (delta < -0.5) {
+      return (
+        left: ElasticPillPhysics.leadingSpring,
+        right: ElasticPillPhysics.trailingSpring,
+      );
+    }
+    return (
+      left: ElasticPillPhysics.settleSpring,
+      right: ElasticPillPhysics.settleSpring,
+    );
+  }
+
+  void _sampleActive() {
+    if (_leftSim == null || _rightSim == null) return;
+    final dt = math.max(
+      0.0,
+      (_lastElapsed - _startElapsed).inMicroseconds / 1000000.0,
+    );
+    _left = _leftSim!.x(dt);
+    _vLeft = _leftSim!.dx(dt);
+    _right = _rightSim!.x(dt);
+    _vRight = _rightSim!.dx(dt);
+  }
+
+  void _onTick(Duration elapsed) {
+    _lastElapsed = elapsed;
+    final dt = math.max(
+      0.0,
+      (elapsed - _startElapsed).inMicroseconds / 1000000.0,
+    );
+    if (_leftSim != null && _rightSim != null) {
+      final leftDone = _leftSim!.isDone(dt);
+      final rightDone = _rightSim!.isDone(dt);
+      if (leftDone && rightDone) {
+        _left = _targetLeft;
+        _right = _targetRight;
+        _vLeft = 0.0;
+        _vRight = 0.0;
+        _leftSim = null;
+        _rightSim = null;
+      } else {
+        _left = leftDone ? _targetLeft : _leftSim!.x(dt);
+        _vLeft = leftDone ? 0.0 : _leftSim!.dx(dt);
+        _right = rightDone ? _targetRight : _rightSim!.x(dt);
+        _vRight = rightDone ? 0.0 : _rightSim!.dx(dt);
+      }
+    }
+    if (_colorAnimating) {
+      final ct =
+          ((elapsed - _colorStartElapsed).inMicroseconds /
+                  (ElasticPillPhysics.colorDurationMs * 1000.0))
+              .clamp(0.0, 1.0);
+      _colorT = ct;
+      if (ct >= 1.0) {
+        _fromColor = _toColor;
+        _fromBorderColor = _toBorderColor;
+        _colorAnimating = false;
+      }
+    }
+    notifyListeners();
+    if (_leftSim == null && _rightSim == null && !_colorAnimating) {
+      _ticker.stop();
+      onSettled?.call();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+}
+
+class ElasticPillPainter extends CustomPainter {
+  ElasticPillPainter({
+    required this.engine,
+    required this.radius,
+    this.topInset = 0.0,
+    this.bottomInset = 0.0,
+    this.fixedTop,
+    this.fixedHeight,
+    this.borderWidth = 0.0,
+    this.shadows,
+  }) : super(repaint: engine);
+
+  final ElasticPillEngine engine;
+  final double radius;
+  final double topInset;
+  final double bottomInset;
+  final double? fixedTop;
+  final double? fixedHeight;
+  final double borderWidth;
+  final List<BoxShadow>? shadows;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!engine.isInitialized || size.width <= 0 || size.height <= 0) return;
+    final bounds = engine.visualBounds;
+    final top = fixedTop ?? topInset;
+    final bottom = (fixedTop != null && fixedHeight != null)
+        ? fixedTop! + fixedHeight!
+        : math.max(top, size.height - bottomInset);
+    final rect = Rect.fromLTRB(bounds.left, top, bounds.right, bottom);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final list = shadows;
+    if (list != null) {
+      for (final s in list) {
+        canvas.drawRRect(rrect.shift(s.offset), s.toPaint());
+      }
+    }
+    final fill = engine.currentColor;
+    if (fill.a > 0) {
+      canvas.drawRRect(rrect, Paint()..color = fill);
+    }
+    final stroke = engine.currentBorderColor;
+    if (borderWidth > 0 && stroke.a > 0) {
+      final inset = borderWidth * 0.5;
+      final strokeRRect = rrect.deflate(inset);
+      canvas.drawRRect(
+        strokeRRect,
+        Paint()
+          ..color = stroke
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borderWidth,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ElasticPillPainter old) =>
+      old.engine != engine ||
+      old.radius != radius ||
+      old.topInset != topInset ||
+      old.bottomInset != bottomInset ||
+      old.fixedTop != fixedTop ||
+      old.fixedHeight != fixedHeight ||
+      old.borderWidth != borderWidth ||
+      old.shadows != shadows;
+}
+
+class ElasticSegmentedTrack extends StatefulWidget {
+  const ElasticSegmentedTrack({
+    super.key,
+    required this.count,
+    required this.index,
+    required this.radius,
+    required this.color,
+    this.borderColor,
+    this.borderWidth = 0.0,
+    this.gap = 0.0,
+    this.shadows,
+    required this.child,
+  });
+
+  final int count;
+  final int index;
+  final double radius;
+  final Color color;
+  final Color? borderColor;
+  final double borderWidth;
+  final double gap;
+  final List<BoxShadow>? shadows;
+  final Widget child;
+
+  @override
+  State<ElasticSegmentedTrack> createState() => _ElasticSegmentedTrackState();
+}
+
+class _ElasticSegmentedTrackState extends State<ElasticSegmentedTrack>
+    with SingleTickerProviderStateMixin {
+  late final ElasticPillEngine _engine = ElasticPillEngine(vsync: this);
+  double? _lastWidth;
+  TextDirection _direction = TextDirection.ltr;
+
+  ({double left, double right, double segWidth}) _spanFor(
+    double width,
+    int index,
+    int count,
+    double gap,
+    TextDirection direction,
+  ) {
+    final safeCount = math.max(1, count);
+    final clampedIndex = index.clamp(0, safeCount - 1);
+    final visualIndex = direction == TextDirection.rtl
+        ? (safeCount - 1 - clampedIndex)
+        : clampedIndex;
+    final segWidth = math.max(0.0, (width - gap * (safeCount - 1)) / safeCount);
+    final left = visualIndex * (segWidth + gap);
+    return (left: left, right: left + segWidth, segWidth: segWidth);
+  }
+
+  void _syncLayoutWidth(double width) {
+    if (!width.isFinite || width <= 0) return;
+    final span = _spanFor(
+      width,
+      widget.index,
+      widget.count,
+      widget.gap,
+      _direction,
+    );
+    _engine.setBounds(
+      minBound: 0.0,
+      maxBound: width,
+      minWidth: math.min(12.0, span.segWidth),
+    );
+    final prevWidth = _lastWidth;
+    if (prevWidth == null || !_engine.isInitialized) {
+      _engine.snapTo(
+        span.left,
+        span.right,
+        color: widget.color,
+        borderColor: widget.borderColor ?? Colors.transparent,
+        notify: false,
+      );
+      _lastWidth = width;
+    } else if ((width - prevWidth).abs() > 0.25) {
+      _engine.rescale(width / prevWidth, span.left, span.right, notify: false);
+      _lastWidth = width;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final nextDirection = Directionality.of(context);
+    final directionChanged = nextDirection != _direction;
+    _direction = nextDirection;
+    final width = _lastWidth;
+    if (width != null &&
+        (directionChanged ||
+            (MediaQuery.disableAnimationsOf(context) && _engine.isAnimating))) {
+      final span = _spanFor(
+        width,
+        widget.index,
+        widget.count,
+        widget.gap,
+        _direction,
+      );
+      _engine.snapTo(
+        span.left,
+        span.right,
+        color: widget.color,
+        borderColor: widget.borderColor ?? Colors.transparent,
+        notify: false,
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ElasticSegmentedTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final width = _lastWidth;
+    if (width == null || !_engine.isInitialized) return;
+    final structureChanged =
+        oldWidget.count != widget.count || oldWidget.gap != widget.gap;
+    final indexChanged = oldWidget.index != widget.index;
+    final colorChanged =
+        oldWidget.color != widget.color ||
+        oldWidget.borderColor != widget.borderColor;
+    if (!structureChanged && !indexChanged && !colorChanged) return;
+    final span = _spanFor(
+      width,
+      widget.index,
+      widget.count,
+      widget.gap,
+      _direction,
+    );
+    _engine.setBounds(
+      minBound: 0.0,
+      maxBound: width,
+      minWidth: math.min(12.0, span.segWidth),
+    );
+    final nextBorder = widget.borderColor ?? Colors.transparent;
+    if (structureChanged) {
+      _engine.snapTo(
+        span.left,
+        span.right,
+        color: widget.color,
+        borderColor: nextBorder,
+      );
+    } else {
+      _engine.animateTo(
+        span.left,
+        span.right,
+        reducedMotion: MediaQuery.disableAnimationsOf(context),
+        color: widget.color,
+        borderColor: nextBorder,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _engine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _syncLayoutWidth(constraints.maxWidth);
+                return RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('elastic-pill-paint'),
+                    painter: ElasticPillPainter(
+                      engine: _engine,
+                      radius: widget.radius,
+                      borderWidth: widget.borderWidth,
+                      shadows: widget.shadows,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        widget.child,
+      ],
+    );
+  }
+}
+
+class ElasticMeasuredTabs extends StatefulWidget {
+  const ElasticMeasuredTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+    this.padding = EdgeInsets.zero,
+    this.height = 34.0,
+  });
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+  final EdgeInsetsGeometry padding;
+  final double height;
+
+  @override
+  State<ElasticMeasuredTabs> createState() => _ElasticMeasuredTabsState();
+}
+
+class _ElasticMeasuredTabsState extends State<ElasticMeasuredTabs>
+    with SingleTickerProviderStateMixin {
+  late final ElasticPillEngine _engine = ElasticPillEngine(vsync: this);
+  final GlobalKey _trackKey = GlobalKey();
+  late List<GlobalKey> _itemKeys = List.generate(
+    widget.labels.length,
+    (_) => GlobalKey(),
+  );
+  List<Rect?> _rects = const [];
+  Size? _lastScreenSize;
+  TextScaler? _lastTextScaler;
+  UiStyle? _lastStyle;
+  Color? _lastColor;
+  bool _pendingSnap = false;
+  bool _measureScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleMeasure(snap: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screenSize = MediaQuery.sizeOf(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final style = Design.styleOf(context).style;
+    final color = Theme.of(context).colorScheme.primary;
+    final layoutChanged =
+        (_lastScreenSize != null && _lastScreenSize != screenSize) ||
+        (_lastTextScaler != null && _lastTextScaler != textScaler) ||
+        (_lastStyle != null && _lastStyle != style);
+    final colorChanged = _lastColor != null && _lastColor != color;
+    _lastScreenSize = screenSize;
+    _lastTextScaler = textScaler;
+    _lastStyle = style;
+    _lastColor = color;
+    if (layoutChanged) {
+      _scheduleMeasure(snap: true);
+    } else if (colorChanged && _engine.isInitialized) {
+      final rect = _currentRect();
+      if (rect != null) {
+        _engine.snapTo(rect.left, rect.right, color: color);
+      }
+    } else if (MediaQuery.disableAnimationsOf(context) && _engine.isAnimating) {
+      final rect = _currentRect();
+      if (rect != null) {
+        _engine.snapTo(rect.left, rect.right, color: color);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ElasticMeasuredTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final labelsChanged = !listEquals(oldWidget.labels, widget.labels);
+    if (labelsChanged) {
+      _itemKeys = List.generate(widget.labels.length, (_) => GlobalKey());
+      _rects = const [];
+      _scheduleMeasure(snap: true);
+      return;
+    }
+    if (oldWidget.index != widget.index) {
+      final rect = _currentRect();
+      final color = Theme.of(context).colorScheme.primary;
+      if (rect != null && _engine.isInitialized) {
+        _engine.animateTo(
+          rect.left,
+          rect.right,
+          reducedMotion: MediaQuery.disableAnimationsOf(context),
+          color: color,
+        );
+      } else {
+        _scheduleMeasure(snap: false);
+      }
+    }
+  }
+
+  Rect? _currentRect() {
+    if (widget.index < 0 || widget.index >= _rects.length) return null;
+    return _rects[widget.index];
+  }
+
+  void _scheduleMeasure({required bool snap}) {
+    if (snap) _pendingSnap = true;
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      final shouldSnap = _pendingSnap;
+      _pendingSnap = false;
+      _measure(snap: shouldSnap);
+    });
+  }
+
+  void _measure({required bool snap}) {
+    if (!mounted) return;
+    final parent = _trackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (parent == null || !parent.hasSize) return;
+    final measured = List<Rect?>.filled(_itemKeys.length, null);
+    for (var i = 0; i < _itemKeys.length; i++) {
+      final box = _itemKeys[i].currentContext?.findRenderObject() as RenderBox?;
+      if (box != null && box.hasSize) {
+        measured[i] =
+            box.localToGlobal(Offset.zero, ancestor: parent) & box.size;
+      }
+    }
+    _rects = measured;
+    final rect = _currentRect();
+    if (rect == null) return;
+    final color = Theme.of(context).colorScheme.primary;
+    _engine.setBounds(
+      minBound: 0.0,
+      maxBound: parent.size.width,
+      minWidth: math.min(18.0, rect.width),
+    );
+    if (snap || !_engine.isInitialized) {
+      _engine.snapTo(rect.left, rect.right, color: color);
+    } else {
+      _engine.animateTo(
+        rect.left,
+        rect.right,
+        reducedMotion: MediaQuery.disableAnimationsOf(context),
+        color: color,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _engine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
+    final innerRadius = (tokens.controlRadius - 3).clamp(3.0, 14.0).toDouble();
+    final textDuration = Motion.duration(context, 180);
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: widget.padding,
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(tokens.controlRadius),
+          border: Border.all(
+            color: colors.outlineVariant,
+            width: tokens.borderWidth,
+          ),
+        ),
+        child: SizedBox(
+          height: widget.height,
+          child: Stack(
+            key: _trackKey,
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      key: const ValueKey('elastic-pill-paint'),
+                      painter: ElasticPillPainter(
+                        engine: _engine,
+                        radius: innerRadius,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(widget.labels.length, (i) {
+                  final label = widget.labels[i];
+                  final active = i == widget.index;
+                  return Semantics(
+                    button: true,
+                    selected: active,
+                    label: label,
+                    child: InkWell(
+                      key: _itemKeys[i],
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      onTap: () => widget.onChanged(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Center(
+                          child: AnimatedDefaultTextStyle(
+                            duration: textDuration,
+                            curve: Motion.curve,
+                            style:
+                                (Theme.of(context).textTheme.labelMedium ??
+                                        const TextStyle())
+                                    .copyWith(
+                                      fontSize: 12.5,
+                                      fontWeight: active
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: active
+                                          ? colors.onPrimary
+                                          : colors.onSurfaceVariant,
+                                    ),
+                            child: Text(label, maxLines: 1, softWrap: false),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

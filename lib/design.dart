@@ -3,6 +3,8 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -1374,7 +1376,10 @@ class _PillNavigationState extends State<PillNavigation>
   final _plusKey = GlobalKey();
   final optionKeys = List.generate(5, (_) => GlobalKey());
   final track = GlobalKey();
-  late final AnimationController motion;
+  late final ElasticPillEngine _indicatorEngine = ElasticPillEngine(
+    vsync: this,
+    onSettled: _onIndicatorSettled,
+  );
   AnimationController? _radialControllerInstance;
 
   AnimationController get _radialController => _radialControllerInstance ??=
@@ -1387,8 +1392,19 @@ class _PillNavigationState extends State<PillNavigation>
           _removeRadialEntry();
         }
       });
-  Rect? from, target;
   List<Rect?> _tabRects = List<Rect?>.filled(4, null);
+  double _trackWidth = 0.0;
+  Size? _lastTrackSize;
+  bool _tapDriven = false;
+  bool _measureScheduled = false;
+  bool _pendingSnap = false;
+  PageController? _attachedController;
+  UiStyle? _lastUiStyle;
+  bool? _lastPillMode;
+  Color? _lastIndicatorColor;
+  double _indicatorTop = 0.0;
+  double _indicatorHeight = 0.0;
+  double _indicatorRadius = 18.0;
   OverlayEntry? _radialEntry;
   OverlayEntry? _tooltipEntry;
   int? hovered;
@@ -1403,8 +1419,6 @@ class _PillNavigationState extends State<PillNavigation>
   Timer? _holdTimer;
   Offset? _lastPlusCenter;
   Timer? _tooltipTimer;
-  int? _lastIndex;
-  bool _forceUnderlineAnimation = false;
 
   static const labels = ['Home', 'Map', 'Sessions', 'Finance'];
   static const icons = [
@@ -1434,30 +1448,69 @@ class _PillNavigationState extends State<PillNavigation>
   @override
   void initState() {
     super.initState();
-    motion = AnimationController(vsync: this)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed &&
-            _forceUnderlineAnimation &&
-            mounted) {
-          setState(() => _forceUnderlineAnimation = false);
-        }
-      });
+    _attachTabController(widget.tabController);
     _radialController;
-    WidgetsBinding.instance.addPostFrameCallback((_) => measure());
+    _scheduleMeasure(snap: true);
+  }
+
+  void _attachTabController(PageController? controller) {
+    if (_attachedController == controller) return;
+    _attachedController?.removeListener(_onTabControllerChanged);
+    _attachedController = controller;
+    _attachedController?.addListener(_onTabControllerChanged);
+  }
+
+  void _onIndicatorSettled() {
+    _tapDriven = false;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final theme = Theme.of(context);
+    final tokens = Design.styleOf(context);
+    final style = tokens.style;
+    final pillMode = tokens.pillNavIndicator;
+    final indicatorColor = pillMode
+        ? theme.colorScheme.primary.withValues(
+            alpha: theme.brightness == Brightness.dark ? .22 : .14,
+          )
+        : theme.colorScheme.primary;
+    final styleChanged =
+        (_lastUiStyle != null && _lastUiStyle != style) ||
+        (_lastPillMode != null && _lastPillMode != pillMode) ||
+        (_lastIndicatorColor != null && _lastIndicatorColor != indicatorColor);
+    _lastUiStyle = style;
+    _lastPillMode = pillMode;
+    _lastIndicatorColor = indicatorColor;
+    if (styleChanged ||
+        (MediaQuery.disableAnimationsOf(context) &&
+            _indicatorEngine.isAnimating)) {
+      final rect = _currentSelectedRect();
+      if (rect != null && _trackWidth > 0) {
+        _snapToRect(rect);
+      } else {
+        _scheduleMeasure(snap: true);
+      }
+    }
   }
 
   @override
   void didUpdateWidget(covariant PillNavigation oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.tabController != widget.tabController) {
+      _attachTabController(widget.tabController);
+    }
     if (oldWidget.index != widget.index) {
       closeRadialMenu(immediate: true);
-      _lastIndex = oldWidget.index;
-      _forceUnderlineAnimation =
-          widget.index >= 0 &&
-          oldWidget.index >= 0 &&
-          (widget.index - oldWidget.index).abs() > 1;
+      _tapDriven = true;
+      final rect = _currentSelectedRect();
+      if (rect != null && _trackWidth > 0 && _indicatorEngine.isInitialized) {
+        _animateToRect(rect);
+      } else {
+        _scheduleMeasure(snap: false);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        measure();
         _showNavTooltip();
       });
     }
@@ -1497,75 +1550,178 @@ class _PillNavigationState extends State<PillNavigation>
   }
 
   Rect? _rectAtPage(double page) {
-    if (_tabRects.every((r) => r == null)) return target;
+    if (_tabRects.every((r) => r == null)) return null;
     final p = page.clamp(0.0, (keys.length - 1).toDouble());
     final i = p.floor().clamp(0, keys.length - 1);
     final j = p.ceil().clamp(0, keys.length - 1);
     final a = _tabRects[i] ?? _tabRects[j];
     final b = _tabRects[j] ?? _tabRects[i];
-    if (a == null || b == null) return target;
+    if (a == null || b == null) return null;
     return Rect.lerp(a, b, p - i);
   }
 
-  Rect? get current {
-    final controller = widget.tabController;
-    if (_forceUnderlineAnimation) {
-      if (target == null || from == null) return target;
-      final t = Curves.easeOutCubic.transform(motion.value.clamp(0.0, 1.0));
-      return Rect.lerp(from, target, t);
-    }
-    if (controller != null && controller.hasClients) {
-      final page = controller.page ?? widget.index.toDouble();
-      return _rectAtPage(page);
-    }
-    if (target == null || from == null) return target;
-    final t = Curves.easeOutCubic.transform(motion.value.clamp(0.0, 1.0));
-    return Rect.lerp(from, target, t);
+  Rect? _currentSelectedRect() {
+    if (widget.index < 0 || widget.index >= _tabRects.length) return null;
+    return _tabRects[widget.index];
   }
 
-  void measure() {
+  ({
+    double left,
+    double right,
+    double top,
+    double height,
+    double radius,
+    double minBound,
+    double maxBound,
+    double minWidth,
+    Color color,
+  })
+  _indicatorMetrics(Rect rect, AppStyleTokens tokens, ThemeData theme) {
+    if (tokens.pillNavIndicator) {
+      final dark = theme.brightness == Brightness.dark;
+      final left = rect.left + 2.0;
+      final right = math.max(left, rect.right - 2.0);
+      return (
+        left: left,
+        right: right,
+        top: rect.top + 1.0,
+        height: math.max(0.0, rect.height - 2.0),
+        radius: 18.0,
+        minBound: 2.0,
+        maxBound: math.max(2.0, _trackWidth - 2.0),
+        minWidth: math.min(20.0, math.max(0.0, right - left)),
+        color: theme.colorScheme.primary.withValues(alpha: dark ? .22 : .14),
+      );
+    }
+    final isAtelier = tokens.style == UiStyle.atelier;
+    final width = isAtelier ? 18.0 : 14.0;
+    final height = isAtelier ? 2.0 : 3.0;
+    final centerX = rect.center.dx;
+    return (
+      left: centerX - width * 0.5,
+      right: centerX + width * 0.5,
+      top: rect.bottom - 5.0,
+      height: height,
+      radius: isAtelier ? 1.0 : 2.0,
+      minBound: 4.0,
+      maxBound: math.max(4.0, _trackWidth - 4.0),
+      minWidth: width,
+      color: theme.colorScheme.primary,
+    );
+  }
+
+  void _applyGeometry(
+    double top,
+    double height,
+    double radius, {
+    bool rebuild = false,
+  }) {
+    final changed =
+        _indicatorTop != top ||
+        _indicatorHeight != height ||
+        _indicatorRadius != radius;
+    _indicatorTop = top;
+    _indicatorHeight = height;
+    _indicatorRadius = radius;
+    if (changed && rebuild && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _snapToRect(Rect rect) {
+    final metrics = _indicatorMetrics(
+      rect,
+      Design.styleOf(context),
+      Theme.of(context),
+    );
+    _applyGeometry(metrics.top, metrics.height, metrics.radius, rebuild: true);
+    _indicatorEngine.setBounds(
+      minBound: metrics.minBound,
+      maxBound: metrics.maxBound,
+      minWidth: metrics.minWidth,
+    );
+    _indicatorEngine.snapTo(metrics.left, metrics.right, color: metrics.color);
+  }
+
+  void _animateToRect(Rect rect) {
+    final metrics = _indicatorMetrics(
+      rect,
+      Design.styleOf(context),
+      Theme.of(context),
+    );
+    _applyGeometry(metrics.top, metrics.height, metrics.radius, rebuild: true);
+    _indicatorEngine.setBounds(
+      minBound: metrics.minBound,
+      maxBound: metrics.maxBound,
+      minWidth: metrics.minWidth,
+    );
+    _indicatorEngine.animateTo(
+      metrics.left,
+      metrics.right,
+      reducedMotion: MediaQuery.disableAnimationsOf(context),
+      color: metrics.color,
+    );
+  }
+
+  void _onTabControllerChanged() {
+    if (_tapDriven || !mounted || _trackWidth <= 0) return;
+    final controller = widget.tabController;
+    if (controller == null || !controller.hasClients) return;
+    final page = controller.page ?? widget.index.toDouble();
+    final rect = _rectAtPage(page);
+    if (rect == null) return;
+    final tokens = Design.styleOf(context);
+    final metrics = _indicatorMetrics(rect, tokens, Theme.of(context));
+    _applyGeometry(metrics.top, metrics.height, metrics.radius);
+    _indicatorEngine.setBounds(
+      minBound: metrics.minBound,
+      maxBound: metrics.maxBound,
+      minWidth: metrics.minWidth,
+    );
+    var left = metrics.left;
+    var right = metrics.right;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      final frac = (page - page.floorToDouble()).clamp(0.0, 1.0);
+      final stretch =
+          math.sin(frac * math.pi) * (tokens.pillNavIndicator ? 10.0 : 14.0);
+      left -= stretch * 0.5;
+      right += stretch * 0.5;
+    }
+    _indicatorEngine.setDirect(left, right, color: metrics.color);
+  }
+
+  void _scheduleMeasure({required bool snap}) {
+    if (snap) _pendingSnap = true;
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      final shouldSnap = _pendingSnap;
+      _pendingSnap = false;
+      measure(snap: shouldSnap);
+    });
+  }
+
+  void measure({bool snap = false}) {
     final parent = track.currentContext?.findRenderObject() as RenderBox?;
-    if (!mounted || parent == null) return;
+    if (!mounted || parent == null || !parent.hasSize) return;
     final rects = List<Rect?>.filled(keys.length, null);
     for (var i = 0; i < keys.length; i++) {
       final box = keys[i].currentContext?.findRenderObject() as RenderBox?;
-      if (box != null) {
+      if (box != null && box.hasSize) {
         rects[i] = box.localToGlobal(Offset.zero, ancestor: parent) & box.size;
       }
     }
-    final next = (widget.index >= 0 && widget.index < rects.length)
-        ? rects[widget.index]
-        : null;
-    final controllerDriven =
-        widget.tabController != null && widget.tabController!.hasClients;
-    final changed =
-        !_sameRects(_tabRects, rects) ||
-        target != next ||
-        _forceUnderlineAnimation;
-    if (!changed) return;
-    setState(() {
-      _tabRects = rects;
-      if (_forceUnderlineAnimation) {
-        final prev =
-            (_lastIndex != null &&
-                _lastIndex! >= 0 &&
-                _lastIndex! < rects.length)
-            ? rects[_lastIndex!]
-            : (from ?? target ?? next);
-        from = prev ?? next;
-        target = next;
-        motion.duration = Motion.duration(context, 320);
-        motion.forward(from: 0);
-      } else if (controllerDriven) {
-        target = next;
-        from = next;
-      } else {
-        from = current ?? next;
-        target = next;
-        motion.duration = Motion.duration(context, 320);
-        motion.forward(from: 0);
-      }
-    });
+    _trackWidth = parent.size.width;
+    final changed = !_sameRects(_tabRects, rects);
+    _tabRects = rects;
+    final next = _currentSelectedRect();
+    if (next == null) return;
+    if (snap || !_indicatorEngine.isInitialized) {
+      _snapToRect(next);
+    } else if (changed || _tapDriven) {
+      _animateToRect(next);
+    }
   }
 
   bool _sameRects(List<Rect?> a, List<Rect?> b) {
@@ -2163,10 +2319,11 @@ class _PillNavigationState extends State<PillNavigation>
   @override
   void dispose() {
     _holdTimer?.cancel();
+    _attachedController?.removeListener(_onTabControllerChanged);
     closeRadialMenu(immediate: true);
     _removeTooltip();
     _radialControllerInstance?.dispose();
-    motion.dispose();
+    _indicatorEngine.dispose();
     super.dispose();
   }
 
@@ -2257,111 +2414,81 @@ class _PillNavigationState extends State<PillNavigation>
                   c,
                   radius: navRadius,
                 ),
-                child: Stack(
-                  key: track,
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    AnimatedBuilder(
-                      animation: Listenable.merge([
-                        motion,
-                        if (widget.tabController != null) widget.tabController!,
-                      ]),
-                      builder: (c, _) {
-                        final rect = current;
-                        if (rect == null) return const SizedBox.shrink();
-                        final styleTokens = Design.styleOf(c);
-                        if (styleTokens.pillNavIndicator) {
-                          final dark =
-                              Theme.of(c).brightness == Brightness.dark;
-                          return Positioned(
-                            left: rect.left + 2,
-                            width: math.max(0.0, rect.width - 4),
-                            top: rect.top + 1,
-                            height: math.max(0.0, rect.height - 2),
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(c).colorScheme.primary
-                                      .withValues(alpha: dark ? .22 : .14),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                        final isAtelier = styleTokens.style == UiStyle.atelier;
-                        final underlineWidth = isAtelier ? 18.0 : 14.0;
-                        final underlineHeight = isAtelier ? 2.0 : 3.0;
-                        return Positioned(
-                          left: rect.left,
-                          width: rect.width,
-                          top: rect.bottom - 5,
-                          height: underlineHeight,
-                          child: IgnorePointer(
-                            child: Center(
-                              child: Container(
-                                width: underlineWidth,
-                                height: underlineHeight,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(c).colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(
-                                    isAtelier ? 1 : 2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    Row(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (_lastTrackSize != constraints.biggest) {
+                      _lastTrackSize = constraints.biggest;
+                      _scheduleMeasure(snap: true);
+                    }
+                    return Stack(
+                      key: track,
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
                       children: [
-                        _buildTabItem(c, 0),
-                        _buildTabItem(c, 1),
-                        Semantics(
-                          button: true,
-                          toggled: isRadialOpen,
-                          label: isRadialOpen
-                              ? 'Close quick actions'
-                              : 'Quick actions',
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onHorizontalDragStart: (_) {},
-                            onHorizontalDragUpdate: (_) {},
-                            onVerticalDragStart: (_) {},
-                            onVerticalDragUpdate: (_) {},
-                            child: Listener(
-                              key: const ValueKey('nav-plus-button'),
-                              behavior: HitTestBehavior.opaque,
-                              onPointerDown: _onPlusPointerDown,
-                              onPointerMove: _onPlusPointerMove,
-                              onPointerUp: _onPlusPointerUp,
-                              onPointerCancel: _onPlusPointerCancel,
-                              child: SizedBox(
-                                key: _plusKey,
-                                width: 38,
-                                height: 38,
-                                child: AnimatedScale(
-                                  scale: _plusPress,
-                                  duration: Motion.duration(c, 120),
-                                  curve: Curves.easeOutCubic,
-                                  child: Center(
-                                    child: _buildPlusOrb(
-                                      c,
-                                      active: isRadialOpen,
-                                    ),
-                                  ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                key: const ValueKey('pill-nav-indicator'),
+                                painter: ElasticPillPainter(
+                                  engine: _indicatorEngine,
+                                  radius: _indicatorRadius,
+                                  fixedTop: _indicatorTop,
+                                  fixedHeight: _indicatorHeight,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        _buildTabItem(c, 2),
-                        _buildTabItem(c, 3),
+                        Row(
+                          children: [
+                            _buildTabItem(c, 0),
+                            _buildTabItem(c, 1),
+                            Semantics(
+                              button: true,
+                              toggled: isRadialOpen,
+                              label: isRadialOpen
+                                  ? 'Close quick actions'
+                                  : 'Quick actions',
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onHorizontalDragStart: (_) {},
+                                onHorizontalDragUpdate: (_) {},
+                                onVerticalDragStart: (_) {},
+                                onVerticalDragUpdate: (_) {},
+                                child: Listener(
+                                  key: const ValueKey('nav-plus-button'),
+                                  behavior: HitTestBehavior.opaque,
+                                  onPointerDown: _onPlusPointerDown,
+                                  onPointerMove: _onPlusPointerMove,
+                                  onPointerUp: _onPlusPointerUp,
+                                  onPointerCancel: _onPlusPointerCancel,
+                                  child: SizedBox(
+                                    key: _plusKey,
+                                    width: 38,
+                                    height: 38,
+                                    child: AnimatedScale(
+                                      scale: _plusPress,
+                                      duration: Motion.duration(c, 120),
+                                      curve: Curves.easeOutCubic,
+                                      child: Center(
+                                        child: _buildPlusOrb(
+                                          c,
+                                          active: isRadialOpen,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            _buildTabItem(c, 2),
+                            _buildTabItem(c, 3),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
+                    );
+                  },
                 ),
               ),
             ),

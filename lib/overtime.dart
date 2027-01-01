@@ -248,11 +248,6 @@ class _OvertimeTabBar extends StatelessWidget {
     final tokens = Design.styleOf(context);
     final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
     final duration = Motion.duration(context, 200);
-    final alignment = switch (active) {
-      _OvertimeTab.dates => Alignment.centerLeft,
-      _OvertimeTab.batches => Alignment.center,
-      _OvertimeTab.policy => Alignment.centerRight,
-    };
 
     Widget tab(_OvertimeTab value, String label, {int badge = 0}) {
       final selected = active == value;
@@ -341,39 +336,20 @@ class _OvertimeTabBar extends StatelessWidget {
           width: tokens.borderWidth,
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedAlign(
-              duration: duration,
-              curve: Motion.curve,
-              alignment: alignment,
-              child: FractionallySizedBox(
-                widthFactor: 1 / 3,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(
-                        alpha: dark ? .95 : 1.0,
-                      ),
-                      width: tokens.borderWidth,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              tab(_OvertimeTab.dates, 'Dates'),
-              tab(_OvertimeTab.batches, 'Batches', badge: batchBadge),
-              tab(_OvertimeTab.policy, 'Policy'),
-            ],
-          ),
-        ],
+      child: ElasticSegmentedTrack(
+        count: 3,
+        index: active.index,
+        radius: innerRadius,
+        color: colors.surface,
+        borderColor: colors.outlineVariant.withValues(alpha: dark ? .95 : 1.0),
+        borderWidth: tokens.borderWidth,
+        child: Row(
+          children: [
+            tab(_OvertimeTab.dates, 'Dates'),
+            tab(_OvertimeTab.batches, 'Batches', badge: batchBadge),
+            tab(_OvertimeTab.policy, 'Policy'),
+          ],
+        ),
       ),
     );
   }
@@ -2322,33 +2298,16 @@ class _OvertimeModeToggle extends StatelessWidget {
           width: tokens.borderWidth,
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: AnimatedAlign(
-              duration: duration,
-              curve: Motion.curve,
-              alignment: allDay ? Alignment.centerLeft : Alignment.centerRight,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    border: Border.all(
-                      color: colors.outlineVariant,
-                      width: tokens.borderWidth,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [segment('All day', true), segment('Time range', false)],
-          ),
-        ],
+      child: ElasticSegmentedTrack(
+        count: 2,
+        index: allDay ? 0 : 1,
+        radius: innerRadius,
+        color: colors.surface,
+        borderColor: colors.outlineVariant,
+        borderWidth: tokens.borderWidth,
+        child: Row(
+          children: [segment('All day', true), segment('Time range', false)],
+        ),
       ),
     );
   }

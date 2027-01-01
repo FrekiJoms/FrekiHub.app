@@ -972,6 +972,8 @@ class _KindSegmentedControl extends StatelessWidget {
     final tokens = Design.styleOf(context);
     final outerRadius = tokens.controlRadius;
     final innerRadius = (outerRadius - 3).clamp(3.0, 14.0).toDouble();
+    final activeIndex = math.max(0, _options.indexWhere((o) => o.id == value));
+    final activeAccent = _accentFor(_options[activeIndex].id, colors, tokens);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -982,98 +984,89 @@ class _KindSegmentedControl extends StatelessWidget {
           width: tokens.borderWidth,
         ),
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < _options.length; i++) ...[
-            if (i > 0) const SizedBox(width: 3),
-            Expanded(
-              child: _buildSegment(
-                context,
-                colors: colors,
-                tokens: tokens,
-                innerRadius: innerRadius,
-                dark: dark,
-                id: _options[i].id,
-                label: _options[i].label,
-                icon: _options[i].icon,
+      child: ElasticSegmentedTrack(
+        count: _options.length,
+        index: activeIndex,
+        gap: 3,
+        radius: innerRadius,
+        color: activeAccent.withValues(alpha: dark ? .20 : .12),
+        borderColor: activeAccent.withValues(alpha: dark ? .50 : .35),
+        borderWidth: tokens.borderWidth,
+        child: Row(
+          children: [
+            for (var i = 0; i < _options.length; i++) ...[
+              if (i > 0) const SizedBox(width: 3),
+              Expanded(
+                child: _buildSegment(
+                  context,
+                  colors: colors,
+                  tokens: tokens,
+                  innerRadius: innerRadius,
+                  id: _options[i].id,
+                  label: _options[i].label,
+                  icon: _options[i].icon,
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
+
+  Color _accentFor(String id, ColorScheme colors, AppStyleTokens tokens) =>
+      switch (id) {
+        'expense' => colors.error,
+        'savings' => tokens.savingsColor,
+        _ => tokens.positiveColor,
+      };
 
   Widget _buildSegment(
     BuildContext context, {
     required ColorScheme colors,
     required AppStyleTokens tokens,
     required double innerRadius,
-    required bool dark,
     required String id,
     required String label,
     required IconData icon,
   }) {
     final active = value == id;
-    final accent = switch (id) {
-      'expense' => colors.error,
-      'savings' => tokens.savingsColor,
-      _ => tokens.positiveColor,
-    };
+    final accent = _accentFor(id, colors, tokens);
     return Semantics(
       button: true,
       selected: active,
       label: label,
-      child: AnimatedContainer(
-        duration: Motion.duration(context, 160),
-        curve: Motion.curve,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(innerRadius),
-          color: active
-              ? accent.withValues(alpha: dark ? .20 : .12)
-              : Colors.transparent,
-          border: active
-              ? Border.all(
-                  color: accent.withValues(alpha: dark ? .50 : .35),
-                  width: tokens.borderWidth,
-                )
-              : Border.all(
-                  color: Colors.transparent,
-                  width: tokens.borderWidth,
-                ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          borderRadius: BorderRadius.circular(innerRadius),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: withFeedback(() {
-              if (!active) onChanged(id);
-            }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      icon,
-                      size: 14,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(innerRadius),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: withFeedback(() {
+            if (!active) onChanged(id);
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: active ? accent : colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w600,
                       color: active ? accent : colors.onSurfaceVariant,
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                        color: active ? accent : colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

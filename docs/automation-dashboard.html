@@ -169,6 +169,8 @@
 
     /* Apple Segmented Control */
     .segmented {
+      position: relative;
+      isolation: isolate;
       display: inline-flex;
       align-items: center;
       background: rgba(118, 118, 128, 0.12);
@@ -177,7 +179,24 @@
       gap: 2px;
     }
 
+    .seg-pill {
+      position: absolute;
+      top: 3px;
+      left: 0;
+      height: calc(100% - 6px);
+      width: 1px;
+      transform-origin: left center;
+      will-change: transform;
+      background: var(--surface);
+      border-radius: 7.5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+      pointer-events: none;
+      z-index: 0;
+    }
+
     .seg-tab {
+      position: relative;
+      z-index: 1;
       border: none;
       background: transparent;
       color: var(--ink-2);
@@ -190,16 +209,14 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      transition: background 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
+      transition: color 180ms var(--ease);
     }
 
     .seg-tab:hover { color: var(--ink); }
 
     .seg-tab[aria-selected="true"] {
-      background: var(--surface);
       color: var(--ink);
       font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 0.5px 1px rgba(0, 0, 0, 0.04);
     }
 
     .seg-count {
@@ -1341,6 +1358,7 @@
       </div>
 
       <div class="segmented" role="tablist" aria-label="Dashboard views">
+        <div class="seg-pill" aria-hidden="true"></div>
         <button class="seg-tab" role="tab" aria-selected="true" data-view="pipeline" type="button">
           Pipeline <span class="seg-count">8</span>
         </button>
@@ -2628,10 +2646,177 @@ git diff --check`,
         document.querySelectorAll('.stage-node').forEach((n, i) => n.classList.toggle('is-flag-hit', f ? f.stages.includes(i + 1) : false));
       }
 
+      const elasticSeg = {
+        container: null,
+        pill: null,
+        tabs: [],
+        rects: [],
+        left: 0,
+        right: 0,
+        vLeft: 0,
+        vRight: 0,
+        targetLeft: 0,
+        targetRight: 0,
+        minBound: 0,
+        maxBound: 0,
+        leading: { k: 460, c: 28 },
+        trailing: { k: 215, c: 20.5 },
+        settle: { k: 340, c: 24.5 },
+        leftSpring: null,
+        rightSpring: null,
+        rafId: 0,
+        lastTs: 0,
+        initialized: false,
+        observer: null,
+      };
+
+      function elasticSoftClamp(value, minBound, maxBound) {
+        const cap = 2.5;
+        if (value < minBound) {
+          const over = minBound - value;
+          return minBound - cap * (over / (over + cap));
+        }
+        if (value > maxBound) {
+          const over = value - maxBound;
+          return maxBound + cap * (over / (over + cap));
+        }
+        return value;
+      }
+
+      function renderElasticSegPill() {
+        if (!elasticSeg.pill) return;
+        let l = elasticSoftClamp(elasticSeg.left, elasticSeg.minBound, elasticSeg.maxBound);
+        let r = elasticSoftClamp(elasticSeg.right, elasticSeg.minBound, elasticSeg.maxBound);
+        if (r - l < 12) {
+          const mid = (l + r) * 0.5;
+          l = Math.max(elasticSeg.minBound, mid - 6);
+          r = Math.min(elasticSeg.maxBound, l + 12);
+        }
+        elasticSeg.pill.style.transform = `translate3d(${l}px, 0, 0) scaleX(${Math.max(1, r - l)})`;
+      }
+
+      function measureElasticSegTabs(snap) {
+        if (!elasticSeg.container) return;
+        elasticSeg.tabs = Array.from(elasticSeg.container.querySelectorAll('.seg-tab'));
+        elasticSeg.rects = elasticSeg.tabs.map((tab) => ({
+          left: tab.offsetLeft,
+          right: tab.offsetLeft + tab.offsetWidth,
+          view: tab.dataset.view,
+        }));
+        elasticSeg.minBound = 3;
+        elasticSeg.maxBound = Math.max(3, elasticSeg.container.clientWidth - 3);
+        const active = elasticSeg.rects.find((x) => x.view === state.view) || elasticSeg.rects[0];
+        if (!active) return;
+        if (snap || !elasticSeg.initialized) {
+          if (elasticSeg.rafId) {
+            cancelAnimationFrame(elasticSeg.rafId);
+            elasticSeg.rafId = 0;
+          }
+          elasticSeg.left = active.left;
+          elasticSeg.right = active.right;
+          elasticSeg.targetLeft = active.left;
+          elasticSeg.targetRight = active.right;
+          elasticSeg.vLeft = 0;
+          elasticSeg.vRight = 0;
+          elasticSeg.initialized = true;
+          renderElasticSegPill();
+        }
+      }
+
+      function stepElasticSegPill(ts) {
+        if (!elasticSeg.lastTs) elasticSeg.lastTs = ts;
+        const dt = Math.min(0.032, Math.max(0.001, (ts - elasticSeg.lastTs) / 1000));
+        elasticSeg.lastTs = ts;
+        const ls = elasticSeg.leftSpring || elasticSeg.settle;
+        const rs = elasticSeg.rightSpring || elasticSeg.settle;
+        const al = -ls.k * (elasticSeg.left - elasticSeg.targetLeft) - ls.c * elasticSeg.vLeft;
+        const ar = -rs.k * (elasticSeg.right - elasticSeg.targetRight) - rs.c * elasticSeg.vRight;
+        elasticSeg.vLeft += al * dt;
+        elasticSeg.vRight += ar * dt;
+        elasticSeg.left += elasticSeg.vLeft * dt;
+        elasticSeg.right += elasticSeg.vRight * dt;
+        const doneLeft =
+          Math.abs(elasticSeg.left - elasticSeg.targetLeft) < 0.08 &&
+          Math.abs(elasticSeg.vLeft) < 0.8;
+        const doneRight =
+          Math.abs(elasticSeg.right - elasticSeg.targetRight) < 0.08 &&
+          Math.abs(elasticSeg.vRight) < 0.8;
+        if (doneLeft && doneRight) {
+          elasticSeg.left = elasticSeg.targetLeft;
+          elasticSeg.right = elasticSeg.targetRight;
+          elasticSeg.vLeft = 0;
+          elasticSeg.vRight = 0;
+          elasticSeg.rafId = 0;
+          elasticSeg.lastTs = 0;
+          renderElasticSegPill();
+          return;
+        }
+        renderElasticSegPill();
+        elasticSeg.rafId = requestAnimationFrame(stepElasticSegPill);
+      }
+
+      function isReducedElasticMotion() {
+        return Boolean(
+          state.reducedMotion ||
+          (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        );
+      }
+
+      function animateElasticSegPill(view) {
+        if (!elasticSeg.container || !elasticSeg.rects.length) return;
+        const target = elasticSeg.rects.find((x) => x.view === view);
+        if (!target) return;
+        if (!elasticSeg.initialized || isReducedElasticMotion()) {
+          if (elasticSeg.rafId) {
+            cancelAnimationFrame(elasticSeg.rafId);
+            elasticSeg.rafId = 0;
+          }
+          elasticSeg.left = target.left;
+          elasticSeg.right = target.right;
+          elasticSeg.targetLeft = target.left;
+          elasticSeg.targetRight = target.right;
+          elasticSeg.vLeft = 0;
+          elasticSeg.vRight = 0;
+          elasticSeg.initialized = true;
+          renderElasticSegPill();
+          return;
+        }
+        const delta = (target.left + target.right) * 0.5 - (elasticSeg.left + elasticSeg.right) * 0.5;
+        if (delta > 0.5) {
+          elasticSeg.leftSpring = elasticSeg.trailing;
+          elasticSeg.rightSpring = elasticSeg.leading;
+        } else if (delta < -0.5) {
+          elasticSeg.leftSpring = elasticSeg.leading;
+          elasticSeg.rightSpring = elasticSeg.trailing;
+        } else {
+          elasticSeg.leftSpring = elasticSeg.settle;
+          elasticSeg.rightSpring = elasticSeg.settle;
+        }
+        elasticSeg.targetLeft = target.left;
+        elasticSeg.targetRight = target.right;
+        if (!elasticSeg.rafId) {
+          elasticSeg.lastTs = 0;
+          elasticSeg.rafId = requestAnimationFrame(stepElasticSegPill);
+        }
+      }
+
+      function initElasticSegmentedTabs() {
+        elasticSeg.container = document.querySelector('.segmented');
+        elasticSeg.pill = elasticSeg.container ? elasticSeg.container.querySelector('.seg-pill') : null;
+        if (!elasticSeg.container || !elasticSeg.pill) return;
+        measureElasticSegTabs(true);
+        if (typeof ResizeObserver !== 'undefined') {
+          elasticSeg.observer = new ResizeObserver(() => measureElasticSegTabs(true));
+          elasticSeg.observer.observe(elasticSeg.container);
+        }
+        window.addEventListener('resize', () => measureElasticSegTabs(true));
+      }
+
       function switchView(view) {
         state.view = view;
         document.querySelectorAll('.seg-tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.view === view)));
         document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('active', p.id === `view-${view}`));
+        animateElasticSegPill(view);
         if (view === 'pipeline') requestAnimationFrame(layoutConnectors);
       }
 
@@ -2639,6 +2824,7 @@ git diff --check`,
         document.getElementById('tabCmdCount').textContent = String(COMMANDS.length);
 
         document.querySelectorAll('.seg-tab').forEach(t => t.addEventListener('click', () => switchView(t.dataset.view)));
+        initElasticSegmentedTabs();
 
         const motionBtn = document.getElementById('motionToggleBtn');
         const applyMotion = () => {

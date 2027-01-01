@@ -151,71 +151,63 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     width: tokens.borderWidth,
                   ),
                 ),
-                child: Row(
-                  children: [
-                    for (final f in ['12', '24'])
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: withFeedback(() async {
-                            ActionFeedback.tap();
-                            await guarded(c, () async {
-                              await ref
-                                  .read(databaseProvider)
-                                  .pref('clockFormat', f);
-                              if (c.mounted) {
-                                dataToast(
-                                  c,
-                                  'Clock format',
-                                  DataAction.updated,
-                                );
-                                Navigator.pop(c);
-                              }
-                            });
-                          }),
-                          child: AnimatedContainer(
-                            duration: Motion.duration(c, 160),
-                            curve: Motion.curve,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: clockFormat == f
-                                  ? colors.surface
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(innerRadius),
-                              border: clockFormat == f
-                                  ? Border.all(
-                                      color: colors.primary.withValues(
-                                        alpha: .42,
-                                      ),
-                                      width: tokens.borderWidth,
-                                    )
-                                  : null,
-                            ),
-                            child: Text(
-                              '$f-hour · ${DateFormat(f == '12' ? 'h:mm a' : 'HH:mm').format(now)}',
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                                fontWeight: clockFormat == f
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                                color: clockFormat == f
-                                    ? colors.onSurface
-                                    : colors.onSurfaceVariant,
+                child: ElasticSegmentedTrack(
+                  count: 2,
+                  index: clockFormat == '12' ? 0 : 1,
+                  radius: innerRadius,
+                  color: colors.surface,
+                  borderColor: colors.primary.withValues(alpha: .42),
+                  borderWidth: tokens.borderWidth,
+                  child: Row(
+                    children: [
+                      for (final f in ['12', '24'])
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: withFeedback(() async {
+                              ActionFeedback.tap();
+                              await guarded(c, () async {
+                                await ref
+                                    .read(databaseProvider)
+                                    .pref('clockFormat', f);
+                                if (c.mounted) {
+                                  dataToast(
+                                    c,
+                                    'Clock format',
+                                    DataAction.updated,
+                                  );
+                                  Navigator.pop(c);
+                                }
+                              });
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              child: Text(
+                                '$f-hour · ${DateFormat(f == '12' ? 'h:mm a' : 'HH:mm').format(now)}',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  fontWeight: clockFormat == f
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: clockFormat == f
+                                      ? colors.onSurface
+                                      : colors.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 18),

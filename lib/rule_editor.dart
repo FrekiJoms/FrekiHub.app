@@ -1632,31 +1632,36 @@ class _SyntaxReferenceSheetState extends State<_SyntaxReferenceSheet> {
             ),
           ),
           const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final cat in const [
+          ElasticMeasuredTabs(
+            labels: const [
+              'All',
+              'Fields',
+              'Actions',
+              'Conditions',
+              'Schedules',
+              'Targets',
+            ],
+            index: const [
+              'All',
+              'Fields',
+              'Actions',
+              'Conditions',
+              'Schedules',
+              'Targets',
+            ].indexOf(category).clamp(0, 5),
+            onChanged: (i) {
+              ActionFeedback.tap();
+              setState(
+                () => category = const [
                   'All',
                   'Fields',
                   'Actions',
                   'Conditions',
                   'Schedules',
                   'Targets',
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(cat),
-                      selected: category == cat,
-                      onSelected: (_) {
-                        ActionFeedback.tap();
-                        setState(() => category = cat);
-                      },
-                    ),
-                  ),
-              ],
-            ),
+                ][i],
+              );
+            },
           ),
           const SizedBox(height: 8),
         ],

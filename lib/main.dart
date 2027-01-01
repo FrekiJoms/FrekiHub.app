@@ -98,6 +98,7 @@ class _AppShellState extends ConsumerState<AppShell>
     value: 1.0,
   );
   bool _tabAnimating = false;
+  int _navGeneration = 0;
   bool _pageScrolling = false;
   final ValueNotifier<bool> _swiping = ValueNotifier<bool>(false);
   final ValueNotifier<int> _activeTab = ValueNotifier<int>(0);
@@ -271,6 +272,7 @@ class _AppShellState extends ConsumerState<AppShell>
     });
     _activeTab.value = i;
 
+    final gen = ++_navGeneration;
     _tabAnimating = true;
     try {
       if (distance <= 1) {
@@ -281,12 +283,15 @@ class _AppShellState extends ConsumerState<AppShell>
         );
       } else {
         await _jumpFadeController.reverse(from: 1.0);
+        if (!mounted || gen != _navGeneration) return;
         _tabController.jumpToPage(i);
         await _jumpFadeController.forward(from: 0.0);
       }
     } finally {
-      _tabAnimating = false;
-      _swiping.value = false;
+      if (gen == _navGeneration) {
+        _tabAnimating = false;
+        _swiping.value = false;
+      }
     }
   }
 

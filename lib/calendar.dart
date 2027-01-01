@@ -2073,8 +2073,6 @@ class _CalendarModeControl extends StatelessWidget {
     final colors = theme.colorScheme;
     final tokens = Design.styleOf(c);
     final innerRadius = (tokens.controlRadius - 3).clamp(4.0, 20.0);
-    final dur = Motion.duration(c, 210);
-    final alignment = Alignment(-1 + (2 * index) / (_labels.length - 1), 0);
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -2088,59 +2086,46 @@ class _CalendarModeControl extends StatelessWidget {
       ),
       child: SizedBox(
         height: 34,
-        child: Stack(
-          children: [
-            AnimatedAlign(
-              alignment: alignment,
-              duration: dur,
-              curve: Motion.curve,
-              child: FractionallySizedBox(
-                widthFactor: 1 / _labels.length,
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
+        child: ElasticSegmentedTrack(
+          count: _labels.length,
+          index: index,
+          radius: innerRadius,
+          color: colors.primary,
+          child: Row(
+            children: List.generate(_labels.length, (i) {
+              final active = i == index;
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: active,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(innerRadius),
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: List.generate(_labels.length, (i) {
-                final active = i == index;
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: active,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(innerRadius),
-                      onTap: () => onChanged(i),
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              _labels[i],
-                              maxLines: 1,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                fontWeight: active
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                color: active
-                                    ? colors.onPrimary
-                                    : colors.onSurfaceVariant,
-                              ),
+                    onTap: () => onChanged(i),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _labels[i],
+                            maxLines: 1,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: active
+                                  ? colors.onPrimary
+                                  : colors.onSurfaceVariant,
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
-          ],
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );

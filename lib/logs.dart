@@ -155,27 +155,26 @@ class _LogsSheetState extends ConsumerState<LogsSheet> {
           ),
           if (lastEvents.isNotEmpty) ...[
             const SizedBox(height: 6),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            ElasticMeasuredTabs(
+              labels: const ['All', 'Sessions', 'Finance', 'Locations'],
+              index: const [
+                'All',
+                'Sessions',
+                'Finance',
+                'Locations',
+              ].indexOf(filter).clamp(0, 3),
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  for (final label in const [
+              onChanged: (i) {
+                ActionFeedback.tap();
+                setState(
+                  () => filter = const [
                     'All',
                     'Sessions',
                     'Finance',
                     'Locations',
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(label),
-                        selected: filter == label,
-                        onSelected: (_) => setState(() => filter = label),
-                      ),
-                    ),
-                ],
-              ),
+                  ][i],
+                );
+              },
             ),
             const SizedBox(height: 6),
             Divider(
