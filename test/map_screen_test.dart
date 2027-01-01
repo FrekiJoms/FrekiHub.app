@@ -252,7 +252,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Timeline mode'));
       await tester.pumpAndSettle();
-      expect(find.text('Confirm'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Next timeline'));

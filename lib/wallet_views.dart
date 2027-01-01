@@ -3971,6 +3971,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
   late String _initialDay;
   int? _initialRecordedAt;
   TimeOfDay? _executedTime;
+  int? _pickedSecond;
   bool _timeEdited = false;
   String? _origFrom;
   String? _origTo;
@@ -4115,16 +4116,23 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
     });
   }
 
-  Future<void> _pickDay() async {
+  Future<void> _pickDateTime() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final picked = await showWheelDatePicker(
+    final d = calendarDate(_day);
+    final t = _executedTime ?? TimeOfDay.now();
+    final picked = await showRadialDateTimePicker(
       context: context,
-      initialDate: calendarDate(_day),
+      initialDateTime: DateTime(d.year, d.month, d.day, t.hour, t.minute),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
     if (picked == null || !mounted) return;
-    setState(() => _day = dayKey(picked));
+    setState(() {
+      _day = dayKey(picked);
+      _executedTime = TimeOfDay.fromDateTime(picked);
+      _pickedSecond = picked.second;
+      _timeEdited = true;
+    });
   }
 
   Future<void> _submit() async {
@@ -4155,6 +4163,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
           d.day,
           _executedTime!.hour,
           _executedTime!.minute,
+          _pickedSecond ?? 0,
         ).millisecondsSinceEpoch;
       }
       await db.saveTransfer(
@@ -4582,7 +4591,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: _busy ? null : _pickDay,
+                        onTap: _busy ? null : _pickDateTime,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -4643,21 +4652,7 @@ class _WalletTransferSheetState extends ConsumerState<WalletTransferSheet> {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        onTap: _busy
-                            ? null
-                            : () async {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                final picked = await showWheelTimePicker(
-                                  context: context,
-                                  initialTime: _executedTime ?? TimeOfDay.now(),
-                                );
-                                if (picked != null && mounted) {
-                                  setState(() {
-                                    _executedTime = picked;
-                                    _timeEdited = true;
-                                  });
-                                }
-                              },
+                        onTap: _busy ? null : _pickDateTime,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,

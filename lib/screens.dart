@@ -8,15 +8,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:file_picker/file_picker.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show
-        CupertinoPicker,
-        CupertinoDatePicker,
-        CupertinoDatePickerMode,
-        DatePickerDateOrder,
-        CupertinoTheme,
-        CupertinoThemeData,
-        CupertinoTextThemeData;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';

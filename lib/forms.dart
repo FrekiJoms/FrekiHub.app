@@ -44,33 +44,19 @@ class _SessionFormState extends ConsumerState<SessionForm> {
 
   Future<void> time(bool ending) async {
     final old = ending ? end ?? start : start;
-    final date = await showWheelDatePicker(
+    final picked = await showRadialDateTimePicker(
       context: context,
-      initialDate: old,
+      initialDateTime: old,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
-    if (date == null || !mounted) {
-      return;
-    }
-    final t = await showWheelTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(old),
-    );
-    if (t != null && mounted) {
+    if (picked != null && mounted) {
       setState(() {
-        final value = DateTime(
-          date.year,
-          date.month,
-          date.day,
-          t.hour,
-          t.minute,
-        );
         if (ending) {
-          end = value;
+          end = picked;
         } else {
-          start = value;
-          day = date;
+          start = picked;
+          day = DateTime(picked.year, picked.month, picked.day);
         }
       });
     }
@@ -305,6 +291,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
   late String category, method, kind, day, _initialDay;
   late TextEditingController amount, note;
   TimeOfDay? executedTime;
+  int? _pickedSecond;
   int? _initialRecordedAt;
   bool _timeEdited = false;
   bool busy = false;
@@ -384,6 +371,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
           date.day,
           executedTime!.hour,
           executedTime!.minute,
+          _pickedSecond ?? 0,
         ).millisecondsSinceEpoch;
       }
       final entry = Entry(
@@ -427,6 +415,26 @@ class _EntryFormState extends ConsumerState<EntryForm> {
             : 'Unable to save transaction. Try again.',
         error: true,
       );
+    }
+  }
+
+  Future<void> _pickDateTime() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final d = calendarDate(day);
+    final t = executedTime ?? TimeOfDay.now();
+    final picked = await showRadialDateTimePicker(
+      context: context,
+      initialDateTime: DateTime(d.year, d.month, d.day, t.hour, t.minute),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        day = dayKey(picked);
+        executedTime = TimeOfDay.fromDateTime(picked);
+        _pickedSecond = picked.second;
+        _timeEdited = true;
+      });
     }
   }
 
@@ -548,17 +556,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                   icon: LucideIcons.calendar,
                   label: 'Date',
                   text: DateFormat('d MMM yyyy').format(calendarDate(day)),
-                  onTap: () async {
-                    final d = await showWheelDatePicker(
-                      context: c,
-                      initialDate: calendarDate(day),
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100),
-                    );
-                    if (d != null && mounted) {
-                      setState(() => day = dayKey(d));
-                    }
-                  },
+                  onTap: _pickDateTime,
                 ),
               ),
               const SizedBox(width: 8),
@@ -581,18 +579,7 @@ class _EntryFormState extends ConsumerState<EntryForm> {
                             executedTime!.minute,
                           ),
                         ),
-                  onTap: () async {
-                    final t = await showWheelTimePicker(
-                      context: c,
-                      initialTime: executedTime ?? TimeOfDay.now(),
-                    );
-                    if (t != null && mounted) {
-                      setState(() {
-                        executedTime = t;
-                        _timeEdited = true;
-                      });
-                    }
-                  },
+                  onTap: _pickDateTime,
                 ),
               ),
             ],

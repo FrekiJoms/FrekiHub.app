@@ -71,7 +71,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Clock in'));
       await tester.pumpAndSettle();
-      expect(find.text('Select date'), findsOneWidget);
+      expect(find.text('Select date & time'), findsOneWidget);
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
       expect(find.text('Session details'), findsOneWidget);

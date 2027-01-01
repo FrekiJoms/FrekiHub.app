@@ -1,157 +1,194 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freki_hub/design.dart';
 import 'package:freki_hub/screens.dart';
 
+Widget _harness({
+  required bool reduced,
+  required Widget Function(BuildContext context) builder,
+  double textScale = 1.3,
+}) => MaterialApp(
+  theme: Design.theme(reduced),
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      disableAnimations: reduced,
+      textScaler: TextScaler.linear(textScale),
+    ),
+    child: child!,
+  ),
+  home: Scaffold(body: Builder(builder: builder)),
+);
+
 void main() {
   for (final reduced in [false, true]) {
-    testWidgets('Jump to now scrolls date/time wheels; reduced=$reduced', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(320, 720);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      DateTime? chosen;
-      TimeOfDay? chosenTime;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: Design.theme(reduced),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              disableAnimations: reduced,
-              textScaler: const TextScaler.linear(1.3),
+    testWidgets(
+      'Half-radial date, time, and combined pickers fit 320x720@1.3x; reduced=$reduced',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        DateTime? chosenDate;
+        TimeOfDay? chosenTime;
+        DateTime? chosenCombined;
+
+        await tester.pumpWidget(
+          _harness(
+            reduced: reduced,
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () async {
+                    chosenDate = await showWheelDatePicker(
+                      context: context,
+                      initialDate: DateTime(2001, 5, 10),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                  },
+                  child: const Text('Date'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    chosenTime = await showWheelTimePicker(
+                      context: context,
+                      initialTime: const TimeOfDay(hour: 1, minute: 5),
+                    );
+                  },
+                  child: const Text('Time'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    chosenCombined = await showRadialDateTimePicker(
+                      context: context,
+                      initialDateTime: DateTime(2025, 6, 15, 9, 30),
+                      firstDate: DateTime(2000),
+                      lastDate: DateTime(2100),
+                    );
+                  },
+                  child: const Text('Combined'),
+                ),
+              ],
             ),
-            child: child!,
           ),
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: Column(
-                children: [
-                  TextButton(
-                    onPressed: () async {
-                      chosen = await showWheelDatePicker(
-                        context: context,
-                        initialDate: DateTime(2001),
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(2100),
-                      );
-                    },
-                    child: const Text('Date'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      chosenTime = await showWheelTimePicker(
-                        context: context,
-                        initialTime: const TimeOfDay(hour: 1, minute: 1),
-                      );
-                    },
-                    child: const Text('Time'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Date'));
-      await tester.pumpAndSettle();
-      expect(find.byType(CupertinoDatePicker), findsOneWidget);
-      final now = DateTime.now();
-      await tester.tap(find.byTooltip('Jump to today'));
-      await tester.pump();
-      if (!reduced) {
-        final confirm = tester.widget<TextButton>(
-          find.widgetWithText(TextButton, 'Confirm'),
         );
-        expect(confirm.onPressed, isNull);
-      }
-      await tester.pumpAndSettle();
-      final wheels = tester
-          .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
-          .toList();
-      expect(wheels[0].scrollController!.selectedItem, now.month - 1);
-      expect(wheels[1].scrollController!.selectedItem, now.day - 1);
-      expect(wheels[2].scrollController!.selectedItem, now.year);
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
-      expect(chosen, DateUtils.dateOnly(now));
-      await tester.tap(find.text('Time'));
-      await tester.pumpAndSettle();
-      final currentTime = TimeOfDay.now();
-      expect(find.byType(CupertinoDatePicker), findsOneWidget);
-      await tester.tap(find.byTooltip('Jump to current time'));
-      await tester.pumpAndSettle();
-      final timeWheels = tester
-          .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
-          .toList();
-      expect(
-        timeWheels[0].scrollController!.selectedItem % 24,
-        currentTime.hour,
-      );
-      expect(
-        timeWheels[1].scrollController!.selectedItem % 60,
-        currentTime.minute,
-      );
-      expect(
-        timeWheels[2].scrollController!.selectedItem,
-        currentTime.hour >= 12 ? 1 : 0,
-      );
-      await tester.tap(find.text('Confirm'));
-      await tester.pumpAndSettle();
-      expect(chosenTime, currentTime);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-    });
+
+        // Date-only left half-radial
+        await tester.tap(find.text('Date'));
+        await tester.pumpAndSettle();
+        expect(find.text('Select date'), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-year-hub')), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-ampm-hub')), findsNothing);
+        final now = DateTime.now();
+        await tester.tap(find.byTooltip('Jump to today'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+        await tester.pumpAndSettle();
+        expect(chosenDate, DateUtils.dateOnly(now));
+
+        // Time-only right half-radial + soft AM/PM toggle
+        await tester.tap(find.text('Time'));
+        await tester.pumpAndSettle();
+        expect(find.text('Select time'), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-ampm-hub')), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-year-hub')), findsNothing);
+        expect(find.text('AM'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('radial-ampm-hub')));
+        await tester.pumpAndSettle();
+        expect(find.text('PM'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+        await tester.pumpAndSettle();
+        expect(chosenTime, const TimeOfDay(hour: 13, minute: 5));
+
+        // Time-only Jump to current time
+        await tester.tap(find.text('Time'));
+        await tester.pumpAndSettle();
+        final currentTime = TimeOfDay.now();
+        await tester.tap(find.byTooltip('Jump to current time'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+        await tester.pumpAndSettle();
+        expect(chosenTime, currentTime);
+
+        // Combined dual half-radial (Date left + Time right) + live seconds
+        await tester.tap(find.text('Combined'));
+        await tester.pumpAndSettle();
+        expect(find.text('Select date & time'), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-year-hub')), findsOneWidget);
+        expect(find.byKey(const ValueKey('radial-ampm-hub')), findsOneWidget);
+        final beforeSave = DateTime.now();
+        await tester.tap(find.byTooltip('Jump to now'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+        await tester.pumpAndSettle();
+        expect(chosenCombined, isNotNull);
+        expect(chosenCombined!.year, beforeSave.year);
+        expect(chosenCombined!.month, beforeSave.month);
+        expect(chosenCombined!.day, beforeSave.day);
+        expect(chosenCombined!.second, inInclusiveRange(0, 59));
+
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   }
 
   testWidgets(
-    'Jump to today respects bounds; leap-day changes stay valid and cancel stays local',
+    'Year hub clamps leap days, hides Jump to today out of bounds, and Cancel returns null',
     (tester) async {
+      final handle = tester.ensureSemantics();
       DateTime? result;
       await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () async {
-                  result = await showWheelDatePicker(
-                    context: context,
-                    initialDate: DateTime(2024, 2, 29),
-                    firstDate: DateTime(2023),
-                    lastDate: DateTime(2025, 3, 1),
-                  );
-                },
-                child: const Text('Date'),
-              ),
-            ),
+        _harness(
+          reduced: true,
+          textScale: 1.0,
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showWheelDatePicker(
+                context: context,
+                initialDate: DateTime(2024, 2, 29),
+                firstDate: DateTime(2023, 1, 1),
+                lastDate: DateTime(2025, 3, 1),
+              );
+            },
+            child: const Text('Date'),
           ),
         ),
       );
+
       await tester.tap(find.text('Date'));
       await tester.pumpAndSettle();
-      var wheels = tester
-          .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
-          .toList();
-      wheels[2].scrollController!.jumpToItem(2023);
+
+      // Current date (2027) is outside [2023, 2025-03-01], so Jump to today is hidden.
+      expect(find.byTooltip('Jump to today'), findsNothing);
+
+      // Open Year radial from hub and decrease 2024 -> 2023.
+      await tester.tap(find.byKey(const ValueKey('radial-year-hub')));
       await tester.pumpAndSettle();
-      wheels = tester
-          .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
-          .toList();
-      expect(wheels[1].scrollController!.selectedItem, 27);
-      await tester.tap(find.byTooltip('Jump to today'));
+      expect(find.byKey(const ValueKey('radial-year-ring')), findsOneWidget);
+      tester.semantics.performAction(
+        find.semantics.byLabel('Year wheel'),
+        SemanticsAction.decrease,
+      );
       await tester.pumpAndSettle();
-      wheels = tester
-          .widgetList<CupertinoPicker>(find.byType(CupertinoPicker))
-          .toList();
-      expect(wheels[0].scrollController!.selectedItem, 2);
-      expect(wheels[1].scrollController!.selectedItem, 0);
-      expect(wheels[2].scrollController!.selectedItem, 2025);
-      await tester.tap(find.text('Cancel'));
+
+      // Saving from year mode commits centered year and clamps Feb 29 -> Feb 28.
+      await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+      await tester.pumpAndSettle();
+      expect(result, DateTime(2023, 2, 28));
+
+      // Cancel stays local and returns null.
+      result = DateTime(2024, 1, 1);
+      await tester.tap(find.text('Date'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('radial-picker-cancel')));
       await tester.pumpAndSettle();
       expect(result, isNull);
+
       expect(tester.takeException(), isNull);
+      handle.dispose();
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
+import 'package:flutter/semantics.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,13 +144,17 @@ void main() {
     expect(find.text('2h'), findsOneWidget);
     await tester.tap(find.text('Ends'));
     await tester.pumpAndSettle();
-    final minuteWheel = tester.widget<CupertinoPicker>(
-      find.byType(CupertinoPicker).at(1),
-    );
-    final minuteController = minuteWheel.scrollController!;
-    minuteController.jumpToItem(minuteController.selectedItem + 1);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm'));
+    final semantics = tester.ensureSemantics();
+    try {
+      tester.semantics.performAction(
+        find.semantics.byLabel('Minute'),
+        SemanticsAction.increase,
+      );
+      await tester.pumpAndSettle();
+    } finally {
+      semantics.dispose();
+    }
+    await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
     await tester.pumpAndSettle();
     expect(find.text('2h 01m'), findsOneWidget);
     await tester.tap(find.text('Save date'));
@@ -252,14 +256,25 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose date'));
       await tester.pumpAndSettle();
-      final yearWheel = tester.widget<CupertinoPicker>(
-        find.byType(CupertinoPicker).at(2),
-      );
-      final controller = yearWheel.scrollController!;
-      final nextYear = controller.selectedItem + 1;
-      controller.jumpToItem(nextYear);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Confirm'));
+      final int nextYear;
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.tap(find.byKey(const ValueKey('radial-year-hub')));
+        await tester.pumpAndSettle();
+        final yearNode = find.semantics.byLabel('Year wheel');
+        nextYear =
+            int.parse(
+              tester
+                  .getSemantics(find.byKey(const ValueKey('radial-year-ring')))
+                  .value,
+            ) +
+            1;
+        tester.semantics.performAction(yearNode, SemanticsAction.increase);
+        await tester.pumpAndSettle();
+      } finally {
+        semantics.dispose();
+      }
+      await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
       await tester.pumpAndSettle();
       expect(find.text('Preview · 0m OT'), findsOneWidget);
       await tester.tap(find.text('Save date'));
