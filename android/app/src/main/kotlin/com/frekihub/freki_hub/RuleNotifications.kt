@@ -4,13 +4,24 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /** Persistent, single-occurrence alarms. Repeating schedules use the next local day. */
 object RuleNotifications {
     private const val CHANNEL = "frekihub_rule_reminders"
+    private const val GROUP_KEY = "frekihub_reminders_group"
+    private const val NOTIFICATION_ID = 93
+    private const val SUMMARY_ID = 9300
+    internal const val ACTION_SNOOZE = "com.frekihub.freki_hub.ACTION_SNOOZE_REMINDER"
+    internal const val ACTION_DELIVER_SNOOZE = "com.frekihub.freki_hub.ACTION_DELIVER_SNOOZE"
+    private const val SNOOZE_MS = 15L * 60L * 1000L
+
     private fun prefs(c: Context) = c.getSharedPreferences("rule_notifications", Context.MODE_PRIVATE)
     fun exactAllowed(c: Context) = c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     fun count(c: Context) = prefs(c).all.values.count {
@@ -111,11 +122,12 @@ object RuleNotifications {
             arm(c, key, state)
             return
         }
-        val delivered = post(c, definition.getString("title"), definition.getString("body"), "rule:$key:$due")
+        val scheduleName = definition.getString("name")
+        val delivered = post(c, definition.getString("title"), definition.getString("body"), "rule:$key:$due", scheduleName)
         if (delivered) {
             state.put("sent", state.getInt("sent") + 1)
             Automation.emit(c, JSONObject().put("action", "scheduled_notification").put("time", System.currentTimeMillis())
-                .put("title", "Sent reminder: " + definition.getString("title")).put("schedule", definition.getString("name")))
+                .put("title", "Sent reminder: " + definition.getString("title")).put("schedule", scheduleName))
         }
         // Skip missed occurrences instead of sending a burst. Denied permission consumes no repeat count.
         if (repeats(definition) || !delivered) {
@@ -125,27 +137,191 @@ object RuleNotifications {
         if (repeats(definition) || !delivered) arm(c, key, state)
     }
 
-    fun post(c: Context, title: String, body: String, tag: String): Boolean {
+    internal fun scheduleSnooze(c: Context, intent: Intent) {
+        val tag = intent.getStringExtra("tag") ?: return
+        val title = intent.getStringExtra("title") ?: return
+        val body = intent.getStringExtra("body") ?: return
+        val scheduleName = intent.getStringExtra("scheduleName")
+
+        c.getSystemService(NotificationManager::class.java).cancel(tag, NOTIFICATION_ID)
+
+        val due = System.currentTimeMillis() + SNOOZE_MS
+        val deliverIntent = Intent(c, RuleNotificationReceiver::class.java)
+            .setAction(ACTION_DELIVER_SNOOZE)
+            .setData(Uri.Builder().scheme("frekihub").authority("reminder-snooze").appendPath(tag).build())
+            .putExtra("tag", tag)
+            .putExtra("title", title)
+            .putExtra("body", body)
+            .putExtra("scheduleName", scheduleName)
+        val pending = PendingIntent.getBroadcast(
+            c,
+            0,
+            deliverIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val alarm = c.getSystemService(AlarmManager::class.java)
+        if (exactAllowed(c)) {
+            try { alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, pending); return }
+            catch (_: SecurityException) { }
+        }
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, due, pending)
+    }
+
+    fun post(c: Context, title: String, body: String, tag: String, scheduleName: String? = null): Boolean {
         val manager = c.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Rule reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val allowed = (c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             manager.areNotificationsEnabled() && (manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
-        if (allowed) {
-            val open = PendingIntent.getActivity(c, 93, Intent(c, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val builder = Notification.Builder(c, CHANNEL)
-            val notification = builder.setSmallIcon(R.drawable.ic_transaction)
-                .setContentTitle(title).setContentText(body)
-                .setStyle(Notification.BigTextStyle().bigText(body))
-                .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true)
-                .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE).build()
-            try { manager.notify(tag, 93, notification); return true }
-            catch (_: SecurityException) { }
+        if (!allowed) return false
+
+        val palette = NotificationIdentity.palette(c)
+        val open = PendingIntent.getActivity(
+            c,
+            NOTIFICATION_ID,
+            Intent(c, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val snoozeIntent = Intent(c, RuleNotificationReceiver::class.java)
+            .setAction(ACTION_SNOOZE)
+            .setData(Uri.Builder().scheme("frekihub").authority("snooze").appendPath(tag).build())
+            .putExtra("tag", tag)
+            .putExtra("title", title)
+            .putExtra("body", body)
+            .putExtra("scheduleName", scheduleName)
+        val snoozePending = PendingIntent.getBroadcast(
+            c,
+            0,
+            snoozeIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val snoozeAction = Notification.Action.Builder(
+            Icon.createWithResource(c, R.drawable.ic_notif_snooze),
+            "Snooze 15m",
+            snoozePending
+        ).build()
+        val openAction = Notification.Action.Builder(
+            Icon.createWithResource(c, R.drawable.ic_notif_open),
+            "Open",
+            open
+        ).build()
+
+        val subText = if (!scheduleName.isNullOrBlank()) "Rule \u00B7 $scheduleName" else "Automation reminder"
+        val badge = NotificationIdentity.reminderBadge(palette.reminderAccent)
+        val timeLabel = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+
+        val publicVersion = Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_rule_reminder)
+            .setColor(palette.accent)
+            .setLargeIcon(badge)
+            .setContentTitle("FrekiHub reminder")
+            .setContentText("Scheduled automation reminder")
+            .build()
+
+        val builder = Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_rule_reminder)
+            .setColor(palette.accent)
+            .setLargeIcon(badge)
+            .setSubText(subText)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setGroup(GROUP_KEY)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
+            .addAction(snoozeAction)
+            .addAction(openAction)
+
+        if (body.length <= 180 && body.lines().size <= 4) {
+            val card = NotificationIdentity.reminderCard(
+                context = c,
+                title = title,
+                body = body,
+                scheduleName = scheduleName,
+                timeLabel = timeLabel,
+                accent = palette.reminderAccent
+            )
+            builder.setStyle(
+                Notification.BigPictureStyle()
+                    .bigPicture(card)
+                    .bigLargeIcon(null as Icon?)
+                    .showBigPictureWhenCollapsed(false)
+                    .setBigContentTitle(title)
+                    .setSummaryText(body)
+            )
+        } else {
+            builder.setStyle(Notification.BigTextStyle().bigText(body))
         }
-        return false
+
+        return try {
+            manager.notify(tag, NOTIFICATION_ID, builder.build())
+            updateGroupSummary(c, manager, open, palette.accent)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun updateGroupSummary(
+        c: Context,
+        manager: NotificationManager,
+        open: PendingIntent,
+        accent: Int
+    ) {
+        val active = try {
+            manager.activeNotifications
+                .filter { it.notification.channelId == CHANNEL && it.id != SUMMARY_ID }
+                .sortedByDescending { it.postTime }
+        } catch (_: Exception) {
+            return
+        }
+        if (active.size < 2) return
+
+        val inbox = Notification.InboxStyle()
+            .setBigContentTitle("${active.size} automation reminders")
+            .setSummaryText("FrekiHub")
+        for (item in active.take(5)) {
+            val line = item.notification.extras.getCharSequence(Notification.EXTRA_TITLE)
+            if (!line.isNullOrBlank()) inbox.addLine(line)
+        }
+        if (active.size > 5) {
+            inbox.addLine("+${active.size - 5} more reminders")
+        }
+
+        val summary = Notification.Builder(c, CHANNEL)
+            .setSmallIcon(R.drawable.ic_rule_reminder)
+            .setColor(accent)
+            .setLargeIcon(NotificationIdentity.reminderBadge(accent))
+            .setContentTitle("${active.size} reminders")
+            .setContentText("Scheduled automations from FrekiHub")
+            .setStyle(inbox)
+            .setGroup(GROUP_KEY)
+            .setGroupSummary(true)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(open)
+            .build()
+        manager.notify(SUMMARY_ID, summary)
     }
 }
 
 class RuleNotificationReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) { RuleNotifications.deliver(context, intent) }
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            RuleNotifications.ACTION_SNOOZE -> RuleNotifications.scheduleSnooze(context, intent)
+            RuleNotifications.ACTION_DELIVER_SNOOZE -> {
+                val tag = intent.getStringExtra("tag") ?: return
+                val title = intent.getStringExtra("title") ?: return
+                val body = intent.getStringExtra("body") ?: return
+                val scheduleName = intent.getStringExtra("scheduleName")
+                RuleNotifications.post(context, title, body, "$tag:snooze", scheduleName)
+            }
+            else -> RuleNotifications.deliver(context, intent)
+        }
+    }
 }

@@ -1,3 +1,11 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M6,2L8,3L10,2L12,3L14,2L16,3L18,2L18,22L16,21L14,22L12,21L10,22L8,21L6,22Z M8,7L8,9L16,9L16,7Z M8,11L8,13L16,13L16,11Z M8,15L8,17L13,17L13,15Z" android:fillType="evenOdd" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Minimal wallet card silhouette with crisp notch and ledger bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M4.5,5h15A2.5,2.5 0,0 1,22 7.5v9A2.5,2.5 0,0 1,19.5 19h-15A2.5,2.5 0,0 1,2 16.5v-9A2.5,2.5 0,0 1,4.5 5zM4.5,7a0.5,0.5 0,0 0,-0.5 0.5v1.6h16v-1.6a0.5,0.5 0,0 0,-0.5 -0.5zM4,11.2v5.3a0.5,0.5 0,0 0,0.5 0.5h15a0.5,0.5 0,0 0,0.5 -0.5v-5.3zM6,13.6h5.5v1.6H6zM15.8,13.4a1.2,1.2 0,1 1,0 2.4a1.2,1.2 0,1 1,0 -2.4z" />
 </vector>

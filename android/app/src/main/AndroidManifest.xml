@@ -20,6 +20,7 @@
         android:icon="@mipmap/ic_launcher_adaptive">
         <receiver android:name=".ZoneReceiver" android:exported="false" />
         <receiver android:name=".RuleNotificationReceiver" android:exported="false" />
+        <receiver android:name=".SessionActionReceiver" android:exported="false" />
         <receiver android:name=".UpdateInstallReceiver" android:exported="false" />
         <receiver android:name=".AutomationBootReceiver" android:exported="false"><intent-filter>
             <action android:name="android.intent.action.BOOT_COMPLETED" />

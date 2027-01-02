@@ -2925,6 +2925,8 @@ class _AnchoredRadialOverlayState extends State<_AnchoredRadialOverlay>
   }
 }
 
+enum ToastTone { accent, positive, warning, error }
+
 final _toastDismissals = Expando<VoidCallback>();
 
 void toast(
@@ -2932,6 +2934,10 @@ void toast(
   String message, {
   bool error = false,
   IconData? icon,
+  String? subtitle,
+  String? actionLabel,
+  VoidCallback? onAction,
+  ToastTone? tone,
 }) {
   final overlay = Overlay.of(c, rootOverlay: true);
   _toastDismissals[overlay]?.call();
@@ -2946,6 +2952,7 @@ void toast(
   }
 
   final themes = InheritedTheme.capture(from: c, to: overlay.context);
+  final resolvedTone = tone ?? (error ? ToastTone.error : ToastTone.accent);
   entry = OverlayEntry(
     builder: (c) => Positioned(
       top: MediaQuery.paddingOf(c).top + 16,
@@ -2963,6 +2970,10 @@ void toast(
               message: message,
               error: error,
               icon: icon,
+              subtitle: subtitle,
+              actionLabel: actionLabel,
+              onAction: onAction,
+              tone: resolvedTone,
               done: dismiss,
             ),
           ),
@@ -2978,11 +2989,19 @@ class _Toast extends StatefulWidget {
   final String message;
   final bool error;
   final IconData? icon;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final ToastTone tone;
   final VoidCallback done;
   const _Toast({
     required this.message,
     required this.error,
     this.icon,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.tone = ToastTone.accent,
     required this.done,
   });
   @override
@@ -2992,33 +3011,36 @@ class _Toast extends StatefulWidget {
 class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   late final controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 400),
-    reverseDuration: const Duration(milliseconds: 350),
+    duration: const Duration(milliseconds: 350),
+    reverseDuration: const Duration(milliseconds: 260),
   );
   Timer? timer;
+  double _dragY = 0;
+  bool _dismissing = false;
+
   @override
   void initState() {
     super.initState();
-    timer = Timer(Duration(seconds: widget.error ? 8 : 4), () async {
-      if (!mounted) {
-        return;
-      }
-      try {
-        await controller.reverse().orCancel;
-        if (mounted) {
-          widget.done();
-        }
-      } on TickerCanceled {
-        /* Overlay was already dismissed. */
-      }
-    });
+    timer = Timer(Duration(seconds: widget.error ? 8 : 4), _dismissAnimated);
+  }
+
+  Future<void> _dismissAnimated() async {
+    if (_dismissing || !mounted) return;
+    _dismissing = true;
+    timer?.cancel();
+    try {
+      await controller.reverse().orCancel;
+      if (mounted) widget.done();
+    } on TickerCanceled {
+      /* Overlay was already dismissed. */
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    controller.duration = Motion.duration(context, 400);
-    controller.reverseDuration = Motion.duration(context, 350);
+    controller.duration = Motion.duration(context, 350);
+    controller.reverseDuration = Motion.duration(context, 260);
     if (MediaQuery.disableAnimationsOf(context)) {
       controller.stop();
       controller.value = 1;
@@ -3034,61 +3056,200 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  Color _toneColor(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = Design.styleOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return switch (widget.tone) {
+      ToastTone.error => colors.error,
+      ToastTone.positive => tokens.positiveColor,
+      ToastTone.warning =>
+        dark ? const Color(0xfffbbf24) : const Color(0xffd97706),
+      ToastTone.accent => colors.primary,
+    };
+  }
+
   @override
-  Widget build(BuildContext c) => FadeTransition(
-    opacity: controller,
-    child: SlideTransition(
-      position: Tween(
-        begin: const Offset(0, -.3),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: controller, curve: Motion.curve)),
-      child: Material(
-        color: Colors.transparent,
-        child: Surface(
-          key: const ValueKey('top-toast-pill'),
-          floating: true,
-          borderRadius: BorderRadius.circular(
-            Design.styleOf(c).controlRadius + 4,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Semantics(
-            liveRegion: true,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  widget.error
-                      ? LucideIcons.circleAlert
-                      : widget.icon ?? LucideIcons.circleCheck,
-                  size: 20,
-                  color: widget.error
-                      ? Theme.of(c).colorScheme.error
-                      : Theme.of(c).colorScheme.primary,
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: SingleChildScrollView(child: Text(widget.message)),
-                ),
-                const SizedBox(width: 10),
-                IconButton(
-                  tooltip: 'Dismiss message',
-                  onPressed: withFeedback(widget.done),
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(20, 20),
-                    maximumSize: const Size(20, 20),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.standard,
+  Widget build(BuildContext c) {
+    final theme = Theme.of(c);
+    final tokens = Design.styleOf(c);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final toneColor = _toneColor(c);
+    final tintBorder = switch (widget.tone) {
+      ToastTone.error ||
+      ToastTone.positive ||
+      ToastTone.warning => toneColor.withValues(alpha: dark ? 0.34 : 0.28),
+      ToastTone.accent => null,
+    };
+    final curved = CurvedAnimation(
+      parent: controller,
+      curve: Motion.settle,
+      reverseCurve: Motion.curve,
+    );
+    final hasSubtitle =
+        widget.subtitle != null && widget.subtitle!.trim().isNotEmpty;
+    final hasAction =
+        widget.actionLabel != null &&
+        widget.actionLabel!.trim().isNotEmpty &&
+        widget.onAction != null;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: (details) {
+        if (_dismissing) return;
+        final next = _dragY + details.delta.dy;
+        setState(() => _dragY = next < 0 ? next : next * 0.15);
+      },
+      onVerticalDragEnd: (details) {
+        if (_dismissing) return;
+        final velocity = details.primaryVelocity ?? 0;
+        if (_dragY < -24 || velocity < -260) {
+          _dismissAnimated();
+        } else {
+          setState(() => _dragY = 0);
+        }
+      },
+      onVerticalDragCancel: () {
+        if (!_dismissing && _dragY != 0) setState(() => _dragY = 0);
+      },
+      child: Transform.translate(
+        offset: Offset(0, _dragY),
+        child: FadeTransition(
+          opacity: controller,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0, -.25),
+              end: Offset.zero,
+            ).animate(curved),
+            child: ScaleTransition(
+              scale: Tween(begin: 0.95, end: 1.0).animate(curved),
+              child: Material(
+                color: Colors.transparent,
+                child: Surface(
+                  key: const ValueKey('top-toast-pill'),
+                  floating: true,
+                  borderColor: tintBorder,
+                  borderRadius: BorderRadius.circular(tokens.controlRadius + 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                  icon: const Icon(LucideIcons.x, size: 20),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: toneColor.withValues(
+                              alpha: dark ? 0.16 : 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: toneColor.withValues(
+                                alpha: dark ? 0.30 : 0.24,
+                              ),
+                              width: 1,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            widget.error
+                                ? LucideIcons.circleAlert
+                                : widget.icon ?? LucideIcons.circleCheck,
+                            size: 16,
+                            color: toneColor,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.message,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.25,
+                                  ),
+                                ),
+                                if (hasSubtitle) ...[
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    widget.subtitle!,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 12,
+                                      color: colors.onSurfaceVariant,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (hasAction) ...[
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: withFeedback(() {
+                              final action = widget.onAction;
+                              widget.done();
+                              action?.call();
+                            }),
+                            style: TextButton.styleFrom(
+                              foregroundColor: toneColor,
+                              backgroundColor: toneColor.withValues(
+                                alpha: dark ? 0.14 : 0.10,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: Text(
+                              widget.actionLabel!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Dismiss message',
+                          onPressed: withFeedback(widget.done),
+                          style: IconButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(20, 20),
+                            maximumSize: const Size(20, 20),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.standard,
+                            foregroundColor: colors.onSurfaceVariant,
+                          ),
+                          icon: const Icon(LucideIcons.x, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class BounceFilterChip extends StatefulWidget {

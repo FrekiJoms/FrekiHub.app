@@ -171,6 +171,15 @@ abstract final class AutomationSync {
             event['sessionId'] as String,
             at: event['time'] as int,
           );
+        } else if (action == 'session_note') {
+          final sessionId = event['sessionId'];
+          final note = event['note'];
+          if (sessionId is String && note is String) {
+            await (db.update(db.sessions)..where(
+                  (s) => s.id.equals(sessionId) & s.ended.isNull(),
+                ))
+                .write(SessionsCompanion(note: Value(note.trim())));
+          }
         } else if (action == 'rule_setting') {
           final key = event['key'];
           final value = event['value'];
@@ -258,6 +267,7 @@ abstract final class AutomationSync {
                 'kind': kind,
                 'amount': money(amount, event['currency'] as String),
                 'merchant': merchant,
+                'category': event['category'] as String? ?? 'Other',
                 'time': event['time'],
                 'date': DateFormat('d MMM y · h:mm a').format(time),
                 'source': resolvedMethod,

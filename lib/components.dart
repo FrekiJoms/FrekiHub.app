@@ -629,12 +629,14 @@ class Surface extends StatelessWidget {
   final EdgeInsets? padding;
   final BorderRadius? borderRadius;
   final bool floating;
+  final Color? borderColor;
   const Surface({
     super.key,
     required this.child,
     this.padding,
     this.borderRadius,
     this.floating = false,
+    this.borderColor,
   });
   @override
   Widget build(BuildContext context) {
@@ -646,11 +648,13 @@ class Surface extends StatelessWidget {
     final radius = borderRadius ?? BorderRadius.circular(tokens.cardRadius);
     final useGlass =
         tokens.glassSurfaces && !MediaQuery.highContrastOf(context);
-    final borderColor = useGlass
-        ? Colors.white.withValues(alpha: dark ? .16 : .82)
-        : dark && tokens.style == UiStyle.cupertino
-        ? Colors.white.withValues(alpha: 0.09)
-        : colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0);
+    final resolvedBorderColor =
+        borderColor ??
+        (useGlass
+            ? Colors.white.withValues(alpha: dark ? .16 : .82)
+            : dark && tokens.style == UiStyle.cupertino
+            ? Colors.white.withValues(alpha: 0.09)
+            : colors.outlineVariant.withValues(alpha: dark ? .90 : 1.0));
     final fillColor = useGlass
         ? colors.surface.withValues(alpha: dark ? .56 : .72)
         : colors.surface;
@@ -658,7 +662,10 @@ class Surface extends StatelessWidget {
       decoration: BoxDecoration(
         color: fillColor,
         borderRadius: radius,
-        border: Border.all(color: borderColor, width: tokens.borderWidth),
+        border: Border.all(
+          color: resolvedBorderColor,
+          width: tokens.borderWidth,
+        ),
         boxShadow: floating
             ? FloatingDepth.shadows(context)
             : tokens.cardShadows,
@@ -693,7 +700,10 @@ class Surface extends StatelessWidget {
                 ],
               ),
               borderRadius: radius,
-              border: Border.all(color: borderColor, width: tokens.borderWidth),
+              border: Border.all(
+                color: resolvedBorderColor,
+                width: tokens.borderWidth,
+              ),
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -1072,9 +1082,32 @@ enum DataAction {
   const DataAction(this.verb, this.icon);
 }
 
-void dataToast(BuildContext context, String resource, DataAction action) {
+void dataToast(
+  BuildContext context,
+  String resource,
+  DataAction action, {
+  String? subtitle,
+  String? actionLabel,
+  VoidCallback? onAction,
+}) {
   if (context.mounted) {
-    toast(context, '$resource ${action.verb}', icon: action.icon);
+    final tone = switch (action) {
+      DataAction.saved ||
+      DataAction.ended ||
+      DataAction.restored ||
+      DataAction.enabled => ToastTone.positive,
+      DataAction.deleted => ToastTone.warning,
+      _ => ToastTone.accent,
+    };
+    toast(
+      context,
+      '$resource ${action.verb}',
+      icon: action.icon,
+      subtitle: subtitle,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      tone: tone,
+    );
   }
 }
 

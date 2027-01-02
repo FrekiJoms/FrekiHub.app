@@ -9,15 +9,16 @@ The APK requires Android 15 (API 35) or newer because HyperIsland ToolKit 0.4.0 
 | Component | Responsibility |
 | --- | --- |
 | `MainActivity` | Flutter method channel, posting/location access prompts, native settings intents, sound effects, reminder restore on resume |
-| `SessionService` | Sticky foreground session chronometer, confirmed clock-out and optional Xiaomi HyperIsland; both notification and island display `Session In progress` |
+| `SessionService`, `SessionActionReceiver` | Sticky foreground session chronometer, theme-synced artwork-backed `BigPictureStyle` card, inline `RemoteInput` note editing (`session_note` replay event), confirmed clock-out and optional Xiaomi HyperIsland |
 | `Automation` | Config/snapshot separation, geofences, rule transition ownership, location capture, durable events |
 | `ZoneReceiver` | Receives geofence enter/dwell/exit and evaluates the owning rule |
 | `LocationLogJob` | Persisted approximately fifteen-minute location/recheck and rule-refresh job |
 | `AutomationBootReceiver` | Reconfigures after boot/package/time/timezone/exact-alarm access broadcasts |
 | `PurchaseListener` | Reads selected apps' finance notifications and queues structured expense/income entries |
 | `RuleProgram` | Interprets bounded conditions/actions with native context overrides |
-| `RuleNotifications`, `RuleNotificationReceiver` | Alarm state, next occurrence and reminder posting |
-| `TransactionNotifications` | Post-commit Finance receipt and tap destination |
+| `NotificationIdentity` | Theme-synced accent resolver (`settings.uiStyle`), procedural squircle `largeIcon` emblems, and custom artwork-backed `BigPictureStyle` card compositors (`notif_art_*`) |
+| `RuleNotifications`, `RuleNotificationReceiver` | Alarm state, next occurrence, dedicated `ic_rule_reminder` icon, 15-minute snooze action, grouped `InboxStyle` summary and reminder posting |
+| `TransactionNotifications` | Post-commit Finance receipt card (`BigPictureStyle` with `notif_art_expense`/`notif_art_income`), squircle monogram badge, privacy-safe lock-screen version, grouped `InboxStyle` summary and tap destination |
 | `NotificationSoundSettings` | Notification channel settings and sound observations |
 | `AppUpdater`, `UpdateInstallReceiver` | Package version lookup, HTTPS APK download and `PackageInstaller.Session` status handling |
 
@@ -59,6 +60,8 @@ Android restricts background foreground-service starts, with specific exemptions
 Flutter starts the native timer with ID/start/day/kind/note. `SessionService` posts notification ID 73 on channel `frekihub_timer`, using the original start time and a count-up chronometer. It returns `START_STICKY` for an active session. The service does not poll the Dart timer every second.
 
 On supported Xiaomi devices, HyperIsland ToolKit 0.4.0 attaches its resources/extras to the same notification, including count-up display and clock-out. Failure falls back to the standard notification and logs a warning. The vendor/system permission and actual HyperOS rendering remain device-dependent.
+
+Notification cards share `NotificationIdentity`: theme-synced accents read from `settings.uiStyle` (Obsidian emerald, Cupertino blue, Atelier terracotta, Liquid Glass sky), dark-glass squircle `largeIcon` emblems (merchant monogram + polarity chevron for Finance, circular shift-progress ring for Sessions, spark emblem for Reminders), and 960×440 artwork-backed `BigPictureStyle` cards (`drawable-nodpi/notif_art_*.png`) with dark left-weighted scrims for razor-sharp white typography. Running sessions show the session `kind`/note, daily target progress bar (shifting to amber `OVERTIME` past the policy target), an inline `RemoteInput` **Add/Edit note** action (`SessionActionReceiver` emitting a replay-safe `session_note` event), and **Clock out**. Rule reminders use a dedicated `ic_rule_reminder` icon, a **Snooze 15m** alarm action, and `BigTextStyle` fallback for long bodies. Finance receipts and reminders bundle automatically under group keys with `InboxStyle` summaries when 2+ notifications are active.
 
 Notification and Dynamic Island Clock out actions launch the non-exported, translucent `SessionConfirmationActivity` directly through an activity PendingIntent (HyperIsland intent type 1), capturing the session ID. Without overlay access, a themed permission hint explains the purpose and opens Android Display over other apps settings only on Allow overlay. Denial, Back or Keep running leave the timer active. Settings also exposes a shared Flutter permission hint with Allow overlay/Not now or Manage access when already granted.
 
@@ -102,7 +105,7 @@ The parser accepts clear incoming activity (received, credited, deposits, salary
 
 Deduplication uses package plus reference if available, otherwise notification key/post time, with a two-minute recent-update fingerprint guard that includes transaction kind. Counterparty extraction is best effort; neither item identity nor actual merchant coordinates are guaranteed. A recent device sample may be attached; it is the sampled device position, not a merchant lookup.
 
-The native event queues without writing SQLite. Flutter imports a regular expense or income and durable pending receipt in one transaction. Confirmation then shows type, amount, counterparty, date, source app, available location and reference. A tap sends destination `budget`, which opens the Finance bottom tab. Delivery failure retains the receipt for later foreground retry. Replaying the same transaction does not recreate its receipt after it has been successfully posted.
+The native event queues without writing SQLite. Flutter imports a regular expense or income and durable pending receipt (including `category`) in one transaction. Confirmation then renders a Monzo-inspired signed-amount receipt card (`+`/`−` hero figure, merchant, category chip, source app, date, optional location and reference) with a privacy-safe generic lock-screen version and `View Finance` action. A tap sends destination `budget`, which opens the Finance bottom tab. Delivery failure retains the receipt for later foreground retry. Replaying the same transaction does not recreate its receipt after it has been successfully posted.
 
 ## Method-channel reference
 

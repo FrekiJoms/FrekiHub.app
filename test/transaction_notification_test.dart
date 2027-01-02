@@ -119,6 +119,7 @@ void main() {
     expect(receipts.single['title'], 'Transaction saved');
     expect(receipts.single['amount'], '₱1,234.50');
     expect(receipts.single['merchant'], 'Coffee shop');
+    expect(receipts.single['category'], 'Other');
     expect(receipts.single['reference'], 'ref123');
     expect(savedCounts, [1, 1]);
     expect(

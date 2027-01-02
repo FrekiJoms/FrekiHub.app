@@ -136,4 +136,60 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+
+  for (final reducedMotion in [false, true]) {
+    testWidgets(
+      'Top pill supports subtitle, action button, and swipe-up dismiss (reduced motion: $reducedMotion)',
+      (tester) async {
+        late BuildContext context;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: Design.theme(false),
+            builder: (c, child) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(disableAnimations: reducedMotion),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (c) {
+                context = c;
+                return const Scaffold();
+              },
+            ),
+          ),
+        );
+        var tapped = 0;
+        toast(
+          context,
+          'Expense saved',
+          subtitle: '−₱185.00 · GrabFood',
+          actionLabel: 'Undo',
+          onAction: () => tapped++,
+          tone: ToastTone.positive,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Expense saved'), findsOneWidget);
+        expect(find.text('−₱185.00 · GrabFood'), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        expect(tapped, 1);
+        expect(find.byKey(const ValueKey('top-toast-pill')), findsNothing);
+
+        toast(
+          context,
+          'Swipe me away',
+          subtitle: 'Drag upward to dismiss',
+          tone: ToastTone.warning,
+        );
+        await tester.pumpAndSettle();
+        final pill = find.byKey(const ValueKey('top-toast-pill'));
+        expect(pill, findsOneWidget);
+        await tester.drag(pill, const Offset(0, -60));
+        await tester.pumpAndSettle();
+        expect(pill, findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
 }
