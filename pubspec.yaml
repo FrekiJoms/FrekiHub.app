@@ -76,6 +76,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icons/rotate-ccw.svg
+    - assets/icons/app_prism.png
     - assets/icons/LUCIDE_LICENSE
     - assets/sounds/clock-in.wav
     - assets/sounds/clock-out.wav

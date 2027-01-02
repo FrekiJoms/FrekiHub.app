@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show LazyDatabase, QueryExecutor;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:freki_hub/data.dart';
+import 'package:freki_hub/design.dart';
 import 'package:freki_hub/startup.dart';
 
 void main() {
@@ -151,4 +152,36 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Prism assembly startup loader renders under Liquid Glass animated and reduced motion',
+    (tester) async {
+      for (final reduced in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: Design.theme(true, style: UiStyle.liquidGlass),
+            builder: (c, child) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(disableAnimations: reduced),
+              child: child!,
+            ),
+            home: const Scaffold(
+              body: StartupLoading(stage: 'Preparing your space'),
+            ),
+          ),
+        );
+        if (reduced) {
+          await tester.pumpAndSettle();
+        } else {
+          // Sample mid-assembly (450ms) and Glass Breath idle loop (1600ms).
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.pump(const Duration(milliseconds: 1150));
+          await tester.pump(const Duration(milliseconds: 600));
+        }
+        expect(find.text('FrekiHub'), findsOneWidget);
+        expect(find.text('Preparing your space'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }
