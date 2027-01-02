@@ -2,7 +2,7 @@
 
 Reviewed on 2026-10-02. Package/namespace: `com.frekihub.freki_hub`. Native code lives under `android/app/src/main/kotlin/com/frekihub/freki_hub/`. This reference describes implemented behavior, not a guarantee of OEM delivery.
 
-The APK requires Android 15 (API 35) or newer because HyperIsland ToolKit 0.4.0 declares that minimum. Supported Xiaomi integration still needs runtime checks; the OS minimum alone does not establish HyperIsland availability. The adaptive launcher icon (`mipmap-anydpi/ic_launcher_adaptive.xml`) uses the **05 Faceted Freki Wolf** foreground (`drawable-nodpi/ic_launcher_mark.png`) over its matching dark obsidian background (`@color/ic_launcher_background`) with a geometric wolf Material You `<monochrome>` vector (`drawable/ic_launcher_monochrome.xml`) and matching dark launch background (`values-night/styles.xml`).
+The APK requires Android 15 (API 35) or newer because HyperIsland ToolKit 0.4.0 declares that minimum. Supported Xiaomi integration still needs runtime checks; the OS minimum alone does not establish HyperIsland availability. The adaptive launcher icon (`mipmap-anydpi/ic_launcher_adaptive.xml`, referenced by both `android:icon` and `android:roundIcon`) uses the **05 Faceted Freki Wolf** foreground (`drawable-nodpi/ic_launcher_mark.png`, scaled to 62% with radial edge feathering into `#0E1116` to stay clear of the 66dp safe zone and tight HyperOS theme masks) over its matching dark obsidian background (`@color/ic_launcher_background`) with a safe-zone-aligned geometric wolf Material You `<monochrome>` vector (`drawable/ic_launcher_monochrome.xml`) and matching dark launch background (`values-night/styles.xml`).
 
 ## Components and storage owners
 
