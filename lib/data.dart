@@ -535,10 +535,16 @@ class AppDatabase extends _$AppDatabase {
           );
         });
         subscriptions.add(
-          select(sessions).watch().listen((rows) {
-            sessionRows = rows;
-            emit();
-          }, onError: queryError),
+          (select(sessions)..orderBy([
+                (s) => OrderingTerm.desc(s.day),
+                (s) => OrderingTerm.desc(s.started),
+                (s) => OrderingTerm.desc(s.id),
+              ]))
+              .watch()
+              .listen((rows) {
+                sessionRows = rows;
+                emit();
+              }, onError: queryError),
         );
         subscriptions.add(
           select(entries).watch().listen((rows) {
@@ -597,7 +603,12 @@ class AppDatabase extends _$AppDatabase {
 
   Future<AppData> readAll() async {
     final rows = await Future.wait<Object>([
-      select(sessions).get(),
+      (select(sessions)..orderBy([
+            (s) => OrderingTerm.desc(s.day),
+            (s) => OrderingTerm.desc(s.started),
+            (s) => OrderingTerm.desc(s.id),
+          ]))
+          .get(),
       select(entries).get(),
       select(rules).get(),
       readPreferences(),
@@ -1251,9 +1262,37 @@ class AppData {
       hourlyRate: base.hourlyRate,
       hourlyRateCurrency: base.hourlyRateCurrency,
       overtimeDates: {...base.overtimeDates, candidate.day: candidate},
+      overtimeWeekdays: base.overtimeWeekdays,
     );
     final ledger = WorkLedger.calculate(sessions, work.sessions, previewPolicy);
-    return overtimeForDate(candidate.day, currentLedger: ledger);
+    final daily = ledger._sessionOvertimeByDay[candidate.day];
+    if (daily == null) return 0;
+    final previewBatchLedgers = <String, WorkLedger>{};
+    var total = 0;
+    for (final entry in daily.entries) {
+      final batch = batchesById[work.sessions[entry.key]?.batchId];
+      if (batch == null) {
+        total += entry.value;
+      } else if (batch.paymentRecorded) {
+        total +=
+            batchLedger(batch)
+                ._sessionOvertimeByDay[candidate.day]?[entry.key] ??
+            0;
+      } else {
+        final batchPreview = previewBatchLedgers.putIfAbsent(batch.id, () {
+          final frozen = WorkPolicy.decode(batch.policy);
+          final overlaid = WorkPolicy.decode(
+            frozen.encode(
+              dates: {...frozen.overtimeDates, candidate.day: candidate},
+            ),
+          );
+          return WorkLedger.calculate(sessions, work.sessions, overlaid);
+        });
+        total +=
+            batchPreview._sessionOvertimeByDay[candidate.day]?[entry.key] ?? 0;
+      }
+    }
+    return total;
   }
 
   String get currency => prefs['currency'] ?? 'PHP';

@@ -84,6 +84,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
   }
 
+  double _floatingSelectionTop(BuildContext c) =>
+      MediaQuery.paddingOf(c).top + 68.0;
+
   void _updateSelectionFloat() {
     if (!mounted) return;
     if (!selection) {
@@ -94,11 +97,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     final stackObj = _stackKey.currentContext?.findRenderObject();
     final anchorObj = _selectionAnchorKey.currentContext?.findRenderObject();
-    final topSafe = math.max(
-      MediaQuery.paddingOf(context).top,
-      MediaQuery.viewPaddingOf(context).top,
-    );
-    final threshold = topSafe + 6.0;
+    final threshold = _floatingSelectionTop(context);
     if (anchorObj is! RenderBox || !anchorObj.hasSize) {
       if (recordScroll.hasClients &&
           recordScroll.offset > _floatTriggerOffset) {
@@ -608,7 +607,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final chipRadius = (tokens.controlRadius - 4).clamp(4.0, 16.0);
     final months = {
       ...widget.data.sessions.map((s) => s.day.substring(0, 7)),
-    }.toList()..sort();
+    }.toList()..sort((a, b) => b.compareTo(a));
     final types = {
       ...widget.data.sessions.map((s) => s.kind),
       'OJT',
@@ -633,10 +632,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final breakdown = byKind.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final hairline = colors.outlineVariant.withValues(alpha: dark ? .82 : .92);
-    final topSafe = math.max(
-      MediaQuery.paddingOf(c).top,
-      MediaQuery.viewPaddingOf(c).top,
-    );
     final bottomSafe = math.max(
       MediaQuery.paddingOf(c).bottom,
       MediaQuery.viewPaddingOf(c).bottom,
@@ -1435,7 +1430,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             ),
             Positioned(
-              top: topSafe + 6,
+              top: _floatingSelectionTop(c),
               left: horizontal,
               right: horizontal,
               child: AnimatedSwitcher(

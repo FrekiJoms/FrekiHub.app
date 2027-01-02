@@ -193,12 +193,13 @@ These numeric `data.get` fields are available in completion and require numeric 
 | --- | --- |
 | `session.credited_seconds` | Credited time from completed eligible sessions under the current policy |
 | `session.overtime_seconds` | Overtime from completed eligible sessions under the current policy |
-| `session.overtime_date_count` | Number of saved whole-day and timed overtime date rules |
+| `session.overtime_date_count` | Number of saved whole-day, cutoff, and timed overtime date rules |
+| `session.overtime_weekday_count` | Number of saved recurring whole-day overtime weekdays (`1`–`7`, ISO Monday–Sunday) |
 | `session.overtime_hourly_rate` | Configured hourly overtime rate in display currency (0 when unset or in another currency) |
 | `session.overtime_batch_count` | Number of saved overtime batches |
 | `session.overtime_received_count` | Number of batches marked Received, including batches awaiting an income entry |
 
-`data.get("settings.workHoursPolicy")` reads the saved policy JSON string, including any `overtimeDates`, `hourlyRate` (integer minor units) and `hourlyRateCurrency`. Internal batch rename keys (`overtimeBatchName:*`) are excluded from `settings.*`. Dated overtime uses recorded sessions and the saved local window. It is included in `session.overtime_seconds` under the current rules. Existing target, action and schedule limits apply. For example, `target == app { if (data.get("session.overtime_date_count") > 0) { app.toast("Review overtime dates"); } }`.
+`data.get("settings.workHoursPolicy")` reads the saved policy JSON string, including any `overtimeDates`, `overtimeWeekdays` (ISO weekdays `1`–`7`, Monday–Sunday), `hourlyRate` (integer minor units) and `hourlyRateCurrency`. Internal batch rename keys (`overtimeBatchName:*`) are excluded from `settings.*`. Dated overtime and recurring whole-day overtime weekdays use recorded sessions and the saved local rules (per-date rules override recurring weekday rules). Both are included in `session.overtime_seconds` under the current rules. Existing target, action and schedule limits apply. For example, `target == app { if (data.get("session.overtime_date_count") > 0) { app.toast("Review overtime dates"); } }`.
 
 ## Runtime diagnostics — 2026-10-06
 

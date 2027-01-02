@@ -373,8 +373,8 @@ class _PanelSheetState extends State<_PanelSheet> {
       builder: (context, bounds) {
         availableHeight = bounds.maxHeight;
         measureAfterLayout();
-        return Transform.translate(
-          offset: Offset(0, -_lift),
+        return _SheetLiftBox(
+          lift: _lift,
           child: DraggableScrollableSheet(
             controller: controller,
             initialChildSize: expanded,
@@ -560,4 +560,55 @@ class _PanelSheetState extends State<_PanelSheet> {
       },
     ),
   );
+}
+
+/// Translates a modal sheet upward for keyboard clearance while expanding its
+/// hit-test bounds so buttons inside lifted short sheets remain tappable.
+class _SheetLiftBox extends SingleChildRenderObjectWidget {
+  final double lift;
+  const _SheetLiftBox({required this.lift, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderSheetLiftBox(lift);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSheetLiftBox renderObject,
+  ) {
+    renderObject.lift = lift;
+  }
+}
+
+class _RenderSheetLiftBox extends RenderShiftedBox {
+  _RenderSheetLiftBox(this._lift) : super(null);
+
+  double _lift;
+  double get lift => _lift;
+  set lift(double value) {
+    if (_lift == value) return;
+    _lift = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(constraints, parentUsesSize: true);
+    final childSize = c.size;
+    final totalHeight = math.min(
+      constraints.maxHeight,
+      childSize.height + _lift,
+    );
+    size = constraints.constrain(Size(childSize.width, totalHeight));
+    (c.parentData! as BoxParentData).offset = Offset(
+      0,
+      math.max(0.0, totalHeight - childSize.height - _lift),
+    );
+  }
 }

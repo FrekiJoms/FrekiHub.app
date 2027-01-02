@@ -273,4 +273,94 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'Tapping ring numbers scrolls to clicked value without closing picker',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      DateTime? pickedDate;
+      TimeOfDay? pickedTime;
+      await tester.pumpWidget(
+        _harness(
+          reduced: true,
+          textScale: 1.0,
+          builder: (context) => Column(
+            children: [
+              TextButton(
+                onPressed: () async {
+                  pickedTime = await showWheelTimePicker(
+                    context: context,
+                    initialTime: const TimeOfDay(hour: 9, minute: 15),
+                  );
+                },
+                child: const Text('Pick time'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  pickedDate = await showWheelDatePicker(
+                    context: context,
+                    initialDate: DateTime(2026, 5, 10),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2030),
+                  );
+                },
+                child: const Text('Pick date'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Time-only: tap +1 slot on hour arc (9 -> 10) and +1 slot on minute arc (15 -> 16).
+      await tester.tap(find.text('Pick time'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(214, 532));
+      await tester.pumpAndSettle();
+      expect(find.text('Select time'), findsOneWidget);
+      expect(find.text('10:15 AM'), findsOneWidget);
+
+      await tester.tapAt(const Offset(268, 512));
+      await tester.pumpAndSettle();
+      expect(find.text('Select time'), findsOneWidget);
+      expect(find.text('10:16 AM'), findsOneWidget);
+
+      // Tapping open backdrop prompts discard instead of silently dropping changes.
+      await tester.tapAt(const Offset(24, 480));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Are you sure you want to discard changes?'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+      await tester.pumpAndSettle();
+      expect(pickedTime, const TimeOfDay(hour: 10, minute: 16));
+
+      // Date-only: tap +1 slot on month arc (May -> Jun) and +1 slot on day arc (10 -> 11).
+      await tester.tap(find.text('Pick date'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(146, 532));
+      await tester.pumpAndSettle();
+      expect(find.text('Select date'), findsOneWidget);
+      expect(find.textContaining('Jun 2026'), findsOneWidget);
+
+      await tester.tapAt(const Offset(92, 512));
+      await tester.pumpAndSettle();
+      expect(find.text('Select date'), findsOneWidget);
+      expect(find.textContaining('11 Jun 2026'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('radial-picker-save')));
+      await tester.pumpAndSettle();
+      expect(pickedDate, DateTime(2026, 6, 11));
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

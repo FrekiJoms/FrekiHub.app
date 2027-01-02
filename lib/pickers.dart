@@ -84,7 +84,7 @@ Future<T?> _pushRadialPicker<T>({
   return Navigator.of(context).push<T>(
     PageRouteBuilder<T>(
       opaque: false,
-      barrierDismissible: true,
+      barrierDismissible: false,
       barrierColor: Colors.transparent,
       transitionDuration: reduced
           ? Duration.zero
@@ -764,9 +764,9 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
     final dy = pos.dy - g.cy;
     if (target == _ActiveDragTarget.hour ||
         target == _ActiveDragTarget.minute) {
-      return math.atan2(dy, math.max(12.0, g.size.width - pos.dx));
+      return math.atan2(dy, math.max(0.0, g.size.width - pos.dx));
     }
-    return math.atan2(dy, math.max(12.0, pos.dx));
+    return math.atan2(dy, math.max(0.0, pos.dx));
   }
 
   double _stepForTarget(_ActiveDragTarget target) => switch (target) {
@@ -901,7 +901,7 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
           final raw = _monthPos.round() + deltaSlots;
           final next = (_year == widget.first.year || _year == widget.last.year)
               ? raw.clamp(minM, maxM).toDouble()
-              : _monthPos + deltaSlots;
+              : (_monthPos.round() + deltaSlots).toDouble();
           ActionFeedback.tap();
           _animateSnap(_ActiveDragTarget.month, _monthPos, next);
         case _ActiveDragTarget.day:
@@ -1074,7 +1074,7 @@ class _RadialDateTimeOverlayState extends State<_RadialDateTimeOverlay>
                 // Full-screen translucent pointer handler for ring dragging
                 // and open-backdrop tap dismissal.
                 Listener(
-                  behavior: HitTestBehavior.translucent,
+                  behavior: HitTestBehavior.opaque,
                   onPointerDown: (e) => _handlePointerDown(e, g),
                   onPointerMove: (e) => _handlePointerMove(e, g),
                   onPointerUp: (e) => _handlePointerUp(e, g),

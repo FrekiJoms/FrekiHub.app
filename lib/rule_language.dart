@@ -79,6 +79,7 @@ abstract final class RuleCatalog {
     'session.credited_seconds': 'Credited work time across completed sessions',
     'session.overtime_seconds': 'Overtime across completed sessions',
     'session.overtime_date_count': 'Saved overtime date rules',
+    'session.overtime_weekday_count': 'Saved whole-day overtime weekdays',
     'session.overtime_hourly_rate':
         'Configured hourly overtime rate in display currency',
     'session.overtime_batch_count': 'Saved overtime batches',
@@ -216,6 +217,7 @@ abstract final class RuleCatalog {
       'session.credited_seconds': work.credited ~/ 1000,
       'session.overtime_seconds': work.overtime ~/ 1000,
       'session.overtime_date_count': data.workPolicy.overtimeDates.length,
+      'session.overtime_weekday_count': data.workPolicy.overtimeWeekdays.length,
       'session.overtime_hourly_rate':
           data.workPolicy.hourlyRate > 0 &&
               (data.workPolicy.hourlyRateCurrency ?? data.currency) ==

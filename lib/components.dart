@@ -81,24 +81,28 @@ focusedEditableTarget(FocusNode? focus) {
   final ctx = focus?.context;
   if (ctx == null || !ctx.mounted) return null;
   EditableTextState? editable;
-  if (ctx.widget is EditableText) {
-    editable = (ctx as StatefulElement).state as EditableTextState;
-  } else {
-    editable = ctx.findAncestorStateOfType<EditableTextState>();
-  }
-  if (editable == null || !editable.mounted) return null;
-
   RenderBox? box;
-  editable.context.visitAncestorElements((element) {
-    if (element.widget is InputDecorator) {
-      final ro = element.findRenderObject();
-      if (ro is RenderBox && ro.hasSize) box = ro;
-      return false;
+  try {
+    if (ctx.widget is EditableText) {
+      editable = (ctx as StatefulElement).state as EditableTextState;
+    } else {
+      editable = ctx.findAncestorStateOfType<EditableTextState>();
     }
-    if (element.widget is TextField) return false;
-    return true;
-  });
-  box ??= editable.context.findRenderObject() as RenderBox?;
+    if (editable == null || !editable.mounted) return null;
+
+    editable.context.visitAncestorElements((element) {
+      if (element.widget is InputDecorator) {
+        final ro = element.findRenderObject();
+        if (ro is RenderBox && ro.hasSize) box = ro;
+        return false;
+      }
+      if (element.widget is TextField) return false;
+      return true;
+    });
+    box ??= editable.context.findRenderObject() as RenderBox?;
+  } catch (_) {
+    return null;
+  }
   if (box == null || !box!.hasSize) return null;
 
   final boxSize = box!.size;

@@ -429,11 +429,12 @@ void main() {
       scrollable.position.jumpTo(520);
       await tester.pumpAndSettle();
 
-      // Selection bar should now be frozen near the top safe area with zero Surface wrapper.
+      // Selection bar should now be frozen below the top Calendar/Settings row with zero Surface wrapper.
       expect(find.text('1 selected'), findsOneWidget);
       expect(find.byType(Surface), findsNothing);
       final floatingDy = tester.getTopLeft(find.text('1 selected')).dy;
-      expect(floatingDy, lessThan(48));
+      expect(floatingDy, greaterThanOrEqualTo(64));
+      expect(floatingDy, lessThan(120));
 
       // Actions stay interactive while scrolled.
       await tester.tap(find.text('Select visible'));
@@ -445,4 +446,61 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('readAll and watchAll return sessions sorted by date descending, not insertion order', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final newer = DateTime(2026, 12, 20, 9, 0);
+    final older = DateTime(2026, 12, 10, 9, 0);
+    await db
+        .into(db.sessions)
+        .insert(
+          Session(
+            id: 'inserted-first',
+            day: dayKey(newer),
+            kind: 'Work',
+            started: newer.millisecondsSinceEpoch,
+            ended: newer.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+            note: 'Newer date',
+          ),
+        );
+    await db
+        .into(db.sessions)
+        .insert(
+          Session(
+            id: 'inserted-second-older',
+            day: dayKey(older),
+            kind: 'Work',
+            started: older.millisecondsSinceEpoch,
+            ended: older.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+            note: 'Older date backdated',
+          ),
+        );
+    final middle = DateTime(2026, 12, 15, 9, 0);
+    await db
+        .into(db.sessions)
+        .insert(
+          Session(
+            id: 'inserted-third-middle',
+            day: dayKey(middle),
+            kind: 'Work',
+            started: middle.millisecondsSinceEpoch,
+            ended: middle.add(const Duration(hours: 2)).millisecondsSinceEpoch,
+            note: 'Middle date',
+          ),
+        );
+
+    final read = await db.readAll();
+    expect(read.sessions.map((s) => s.id).toList(), [
+      'inserted-first',
+      'inserted-third-middle',
+      'inserted-second-older',
+    ]);
+    final streamed = await db.watchAll().first;
+    expect(streamed.sessions.map((s) => s.id).toList(), [
+      'inserted-first',
+      'inserted-third-middle',
+      'inserted-second-older',
+    ]);
+  });
 }

@@ -83,6 +83,7 @@ class WorkPolicy {
     this.hourlyRate = 0,
     this.hourlyRateCurrency,
     this.overtimeDates = const {},
+    this.overtimeWeekdays = const {},
   });
 
   static const preference = 'workHoursPolicy';
@@ -97,6 +98,7 @@ class WorkPolicy {
   final WorkEligibility eligibility;
   final OvertimeBasis basis;
   final Map<String, OvertimeDate> overtimeDates;
+  final Set<int> overtimeWeekdays;
 
   int estimatedPay(int overtimeMilliseconds) {
     if (hourlyRate <= 0 || overtimeMilliseconds <= 0) return 0;
@@ -114,8 +116,9 @@ class WorkPolicy {
     WorkEligibility.off => false,
   };
 
-  String encode({Map<String, OvertimeDate>? dates}) {
+  String encode({Map<String, OvertimeDate>? dates, Set<int>? weekdays}) {
     final saved = dates ?? overtimeDates;
+    final savedWeekdays = (weekdays ?? overtimeWeekdays).toList()..sort();
     return jsonEncode({
       'standard': standard,
       'cutoff': cutoff,
@@ -134,6 +137,7 @@ class WorkPolicy {
         'overtimeDates': [
           for (final day in saved.keys.toList()..sort()) saved[day]!.toJson(),
         ],
+      if (savedWeekdays.isNotEmpty) 'overtimeWeekdays': savedWeekdays,
     });
   }
 
@@ -164,6 +168,22 @@ class WorkPolicy {
       hourlyRateCurrency = rawRateCurrency.trim();
     }
 
+    final rawWeekdays = raw['overtimeWeekdays'];
+    final overtimeWeekdays = <int>{};
+    if (rawWeekdays != null) {
+      if (rawWeekdays is! List) {
+        throw const FormatException('Invalid overtime weekdays.');
+      }
+      for (final value in rawWeekdays) {
+        if (value is! int ||
+            value < DateTime.monday ||
+            value > DateTime.sunday) {
+          throw const FormatException('Invalid overtime weekdays.');
+        }
+        overtimeWeekdays.add(value);
+      }
+    }
+
     T choice<T extends Enum>(List<T> values, String key) => values.firstWhere(
       (value) => value.name == raw[key],
       orElse: () => throw const FormatException('Invalid overtime rule.'),
@@ -180,6 +200,7 @@ class WorkPolicy {
       eligibility: choice(WorkEligibility.values, 'eligibility'),
       basis: choice(OvertimeBasis.values, 'basis'),
       overtimeDates: OvertimeDate._decode(raw['overtimeDates']),
+      overtimeWeekdays: Set.unmodifiable(overtimeWeekdays),
     );
   }
 }
@@ -190,10 +211,13 @@ class WorkTotals {
     this.net = 0,
     this.regular = 0,
     this.overtime = 0,
+    this.overtimeStart,
+    this.overtimeEnd,
   });
 
   /// Milliseconds. Net includes breaks and adjustments before rounding.
   final int gross, net, regular, overtime;
+  final int? overtimeStart, overtimeEnd;
   int get credited => regular + overtime;
 
   WorkTotals operator +(WorkTotals other) => WorkTotals(
@@ -201,6 +225,16 @@ class WorkTotals {
     net: net + other.net,
     regular: regular + other.regular,
     overtime: overtime + other.overtime,
+    overtimeStart: overtimeStart == null
+        ? other.overtimeStart
+        : other.overtimeStart == null
+        ? overtimeStart
+        : min(overtimeStart!, other.overtimeStart!),
+    overtimeEnd: overtimeEnd == null
+        ? other.overtimeEnd
+        : other.overtimeEnd == null
+        ? overtimeEnd
+        : max(overtimeEnd!, other.overtimeEnd!),
   );
 }
 
@@ -235,6 +269,8 @@ class WorkLedger {
       net: totals.net,
       regular: totals.regular,
       overtime: totals.overtime,
+      overtimeStart: totals.overtimeStart,
+      overtimeEnd: totals.overtimeEnd,
     );
   }
 
@@ -273,22 +309,29 @@ class WorkLedger {
         final midnight = at(1440);
         final cut = policy.cutoff + policy.grace;
         final cutoff = cut >= 1440 ? midnight : at(cut);
-        final before = start < cutoff;
-        var end = min(s.ended!, before ? min(cutoff, midnight) : midnight);
         final rule = policy.overtimeDates[day];
-        var dateOvertime = rule?.allDay ?? false;
+        final weekdayAllDay =
+            rule == null && policy.overtimeWeekdays.contains(local.weekday);
+        var before = start < cutoff;
+        var end = min(s.ended!, before ? min(cutoff, midnight) : midnight);
+        var dateOvertime = (rule?.allDay ?? false) || weekdayAllDay;
         if (rule != null && !rule.allDay) {
           final from = at(rule.startMinute!);
           final until = at(rule.endMinute!);
+          before = start < from;
           if (start < from) {
-            end = min(end, from);
+            end = min(min(s.ended!, midnight), from);
           } else if (start < until) {
             dateOvertime = true;
-            end = min(end, until);
+            end = min(min(s.ended!, midnight), until);
+          } else {
+            end = min(s.ended!, midnight);
           }
         }
         final slice = _WorkSlice(
           s.id,
+          start,
+          end,
           end - start,
           policy.includes(s.kind),
           before,
@@ -345,7 +388,9 @@ class WorkLedger {
       final slices = entry.value;
       final eligible = slices.where((slice) => slice.eligible).toList();
       final limit = min(1440, policy.standard + policy.grace) * _minute;
-      final hasDateRule = policy.overtimeDates.containsKey(entry.key);
+      final hasDateRule =
+          policy.overtimeDates.containsKey(entry.key) ||
+          policy.overtimeWeekdays.contains(calendarDate(entry.key).weekday);
       var passed = 0;
       var overtime = 0;
       for (final slice in eligible) {
@@ -403,11 +448,23 @@ class WorkLedger {
           allocatedRegular = nextRegular;
           allocatedOt = nextOt;
         }
+        int? sliceOtStart, sliceOtEnd;
+        if (ot > 0 && slice.overtime > 0) {
+          if (slice.overtime >= slice.net) {
+            sliceOtStart = slice.startMs;
+            sliceOtEnd = slice.endMs;
+          } else {
+            sliceOtEnd = slice.endMs;
+            sliceOtStart = max(slice.startMs, slice.endMs - slice.overtime);
+          }
+        }
         final value = WorkTotals(
           gross: slice.gross,
           net: slice.net,
           regular: regular,
           overtime: ot,
+          overtimeStart: sliceOtStart,
+          overtimeEnd: sliceOtEnd,
         );
         totals[slice.id] = totals[slice.id]! + value;
         dailySessions.update(
@@ -446,12 +503,15 @@ class WorkLedger {
 class _WorkSlice {
   _WorkSlice(
     this.id,
+    this.startMs,
+    this.endMs,
     this.gross,
     this.eligible,
     this.beforeCutoff,
     this.dateOvertime,
   ) : net = gross;
   final String id;
+  final int startMs, endMs;
   final int gross;
   final bool eligible, beforeCutoff, dateOvertime;
   int net, breakTaken = 0, overtime = 0;

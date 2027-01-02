@@ -357,4 +357,45 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Short lifted autofocus sheet keeps Save button tappable and scrim dismissible',
+    (tester) async {
+      addTearDown(tester.view.resetViewInsets);
+      var saved = false;
+      await openSheet(
+        tester,
+        Builder(
+          builder: (context) => PanelContent(
+            header: const PanelHeading(title: 'Rename batch'),
+            footer: AppButton(
+              label: 'Save name',
+              onPressed: () {
+                saved = true;
+                Navigator.pop(context);
+              },
+            ),
+            child: const TextField(autofocus: true),
+          ),
+        ),
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Save name'));
+      await tester.pumpAndSettle();
+      expect(saved, isTrue);
+      expect(find.text('Rename batch'), findsNothing);
+
+      // Re-open and verify tapping the scrim above the lifted sheet still dismisses it.
+      saved = false;
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      expect(saved, isFalse);
+      expect(find.text('Rename batch'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

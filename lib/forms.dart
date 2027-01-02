@@ -55,6 +55,18 @@ class _SessionFormState extends ConsumerState<SessionForm> {
         if (ending) {
           end = picked;
         } else {
+          if (widget.session == null &&
+              end != null &&
+              dayKey(end!) == dayKey(old) &&
+              dayKey(picked) != dayKey(old)) {
+            end = DateTime(
+              picked.year,
+              picked.month,
+              picked.day,
+              end!.hour,
+              end!.minute,
+            );
+          }
           start = picked;
           day = DateTime(picked.year, picked.month, picked.day);
         }
@@ -88,7 +100,7 @@ class _SessionFormState extends ConsumerState<SessionForm> {
             .insertOnConflictUpdate(
               Session(
                 id: widget.session?.id ?? newId(),
-                day: dayKey(day),
+                day: dayKey(start),
                 kind: kind,
                 started: start.millisecondsSinceEpoch,
                 ended: end?.millisecondsSinceEpoch,
