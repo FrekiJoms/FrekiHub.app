@@ -59,24 +59,24 @@ class StartupLoading extends StatefulWidget {
 
 class _StartupLoadingState extends State<StartupLoading>
     with TickerProviderStateMixin {
-  static const _prismAsset = 'assets/icons/app_prism.png';
+  static const _markAsset = 'assets/icons/app_mark.png';
   static const _settleCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
-  late final assemble = AnimationController(
+  late final entrance = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1150),
+    duration: const Duration(milliseconds: 850),
   );
   late final breath = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2400),
   );
-  late final mergedMotion = Listenable.merge([assemble, breath]);
-  bool _startedAssemble = false;
+  late final mergedMotion = Listenable.merge([entrance, breath]);
+  bool _startedEntrance = false;
 
   @override
   void initState() {
     super.initState();
-    assemble.addStatusListener((status) {
+    entrance.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
         if (!widget.failed && !MediaQuery.disableAnimationsOf(context)) {
           if (!breath.isAnimating) breath.repeat();
@@ -99,34 +99,28 @@ class _StartupLoadingState extends State<StartupLoading>
 
   void syncMotion() {
     if (widget.failed || MediaQuery.disableAnimationsOf(context)) {
-      assemble.stop();
+      entrance.stop();
       breath.stop();
-      assemble.value = 1.0;
+      entrance.value = 1.0;
       breath.value = 0.0;
-      _startedAssemble = true;
+      _startedEntrance = true;
       return;
     }
-    if (!_startedAssemble) {
-      _startedAssemble = true;
-      assemble.forward(from: 0.0);
-    } else if (assemble.isCompleted && !breath.isAnimating) {
+    if (!_startedEntrance) {
+      _startedEntrance = true;
+      entrance.forward(from: 0.0);
+    } else if (entrance.isCompleted && !breath.isAnimating) {
       breath.repeat();
-    } else if (!assemble.isCompleted && !assemble.isAnimating) {
-      assemble.forward();
+    } else if (!entrance.isCompleted && !entrance.isAnimating) {
+      entrance.forward();
     }
   }
 
   @override
   void dispose() {
-    assemble.dispose();
+    entrance.dispose();
     breath.dispose();
     super.dispose();
-  }
-
-  static double _segment(double t, double start, double end) {
-    if (t <= start) return 0.0;
-    if (t >= end) return 1.0;
-    return (t - start) / (end - start);
   }
 
   @override
@@ -141,12 +135,6 @@ class _StartupLoadingState extends State<StartupLoading>
 
     const boxSize = 104.0;
     final squircleRadius = BorderRadius.circular(26);
-    const directions = [
-      (start: 0.00, end: 0.65, offset: Offset(0, -26)),
-      (start: 0.10, end: 0.75, offset: Offset(26, 0)),
-      (start: 0.20, end: 0.85, offset: Offset(0, 26)),
-      (start: 0.30, end: 0.95, offset: Offset(-26, 0)),
-    ];
 
     return SafeArea(
       child: Center(
@@ -161,38 +149,30 @@ class _StartupLoadingState extends State<StartupLoading>
                   child: AnimatedBuilder(
                     animation: mergedMotion,
                     builder: (context, _) {
-                      final t = assemble.value;
+                      final t = entrance.value;
+                      final eased = _settleCurve.transform(t);
                       final b = breath.value;
                       final breathWave = 0.5 - 0.5 * math.cos(b * math.pi * 2);
 
-                      // Subtle settle lock-in beat (1.035 -> 1.00) + calm Glass Breath scale.
-                      final lockPulse = t >= 0.78
-                          ? 1.0 +
-                                0.035 *
-                                    math.sin(_segment(t, 0.78, 1.0) * math.pi)
-                          : 1.0;
+                      // Spring scale-in (0.86 -> 1.00) + calm Glass Breath (0.98 <-> 1.02).
+                      final enterScale = 0.86 + 0.14 * eased;
                       final idleScale = t >= 1.0
-                          ? 0.985 + 0.03 * breathWave
+                          ? 0.98 + 0.04 * breathWave
                           : 1.0;
-                      final fullOpacity = _segment(t, 0.85, 1.0);
-                      final coreFlash = t >= 0.72 && t < 1.0
-                          ? math.sin(_segment(t, 0.72, 1.0) * math.pi)
-                          : 0.0;
+                      final riseY = 6.0 * (1.0 - eased);
                       final sweepActive = t >= 1.0 && b > 0.0 && b < 0.6;
                       final sweepOffset = sweepActive
                           ? -1.6 + 3.2 * (b / 0.6)
                           : -2.0;
 
-                      final haloOpacity = t < 0.7
-                          ? 0.10 * t
-                          : (0.18 + 0.24 * breathWave) *
-                                _segment(t, 0.65, 1.0).clamp(0.3, 1.0);
+                      final haloOpacity = t < 1.0
+                          ? 0.28 * eased
+                          : 0.18 + 0.24 * breathWave;
 
                       return Stack(
                         alignment: Alignment.center,
                         clipBehavior: Clip.none,
                         children: [
-                          // Ambient Glass Breath radial halo.
                           Positioned.fill(
                             child: CustomPaint(
                               painter: _HaloPainter(
@@ -203,170 +183,91 @@ class _StartupLoadingState extends State<StartupLoading>
                               ),
                             ),
                           ),
-                          Transform.scale(
-                            scale: lockPulse * idleScale,
-                            child: SizedBox.square(
-                              dimension: boxSize,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                clipBehavior: Clip.none,
-                                children: [
-                                  // 4-side converging diagonal wedge shards of the exact prism image.
-                                  if (t < 1.0)
-                                    for (var i = 0; i < 4; i++)
-                                      Builder(
-                                        builder: (_) {
-                                          final dir = directions[i];
-                                          final raw = _segment(
-                                            t,
-                                            dir.start,
-                                            dir.end,
-                                          );
-                                          final eased = _settleCurve.transform(
-                                            raw,
-                                          );
-                                          if (eased <= 0.01) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          final inv = 1.0 - eased;
-                                          return Transform.translate(
-                                            offset: dir.offset * inv,
-                                            child: Transform.scale(
-                                              scale: 0.88 + 0.12 * eased,
-                                              child: Opacity(
-                                                opacity: eased.clamp(0.0, 1.0),
-                                                child: ClipRRect(
-                                                  borderRadius: squircleRadius,
-                                                  child: ClipPath(
-                                                    clipper:
-                                                        _PrismQuadrantClipper(
-                                                          i,
-                                                        ),
-                                                    child: Image.asset(
-                                                      _prismAsset,
-                                                      fit: BoxFit.cover,
-                                                      filterQuality:
-                                                          FilterQuality.high,
-                                                      gaplessPlayback: true,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                  // Seamless unclipped full 3D glass prism crossfade on lock-in.
-                                  if (fullOpacity > 0.0)
-                                    Opacity(
-                                      opacity: fullOpacity,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          borderRadius: squircleRadius,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.45,
-                                              ),
-                                              blurRadius: 24,
-                                              offset: const Offset(0, 10),
-                                            ),
-                                          ],
+                          Transform.translate(
+                            offset: Offset(0, riseY),
+                            child: Transform.scale(
+                              scale: enterScale * idleScale,
+                              child: Opacity(
+                                opacity: eased.clamp(0.0, 1.0),
+                                child: SizedBox.square(
+                                  dimension: boxSize,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: squircleRadius,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.45,
+                                          ),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
                                         ),
-                                        child: ClipRRect(
-                                          borderRadius: squircleRadius,
-                                          child: Stack(
-                                            fit: StackFit.expand,
-                                            children: [
-                                              Image.asset(
-                                                _prismAsset,
-                                                fit: BoxFit.cover,
-                                                filterQuality:
-                                                    FilterQuality.high,
-                                                gaplessPlayback: true,
-                                              ),
-                                              if (sweepActive)
-                                                IgnorePointer(
-                                                  child: FractionalTranslation(
-                                                    translation: Offset(
-                                                      sweepOffset,
-                                                      0,
-                                                    ),
-                                                    child: Transform.rotate(
-                                                      angle: -0.42,
-                                                      child: Container(
-                                                        decoration: BoxDecoration(
-                                                          gradient: LinearGradient(
-                                                            colors: [
-                                                              Colors.white
-                                                                  .withValues(
-                                                                    alpha: 0.0,
-                                                                  ),
-                                                              Colors.white
-                                                                  .withValues(
-                                                                    alpha: 0.28,
-                                                                  ),
-                                                              Colors.white
-                                                                  .withValues(
-                                                                    alpha: 0.0,
-                                                                  ),
-                                                            ],
-                                                            stops: const [
-                                                              0.32,
-                                                              0.50,
-                                                              0.68,
-                                                            ],
-                                                          ),
-                                                        ),
+                                      ],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: squircleRadius,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.asset(
+                                            _markAsset,
+                                            fit: BoxFit.cover,
+                                            filterQuality: FilterQuality.high,
+                                            gaplessPlayback: true,
+                                          ),
+                                          if (sweepActive)
+                                            IgnorePointer(
+                                              child: FractionalTranslation(
+                                                translation: Offset(
+                                                  sweepOffset,
+                                                  0,
+                                                ),
+                                                child: Transform.rotate(
+                                                  angle: -0.42,
+                                                  child: Container(
+                                                    decoration: BoxDecoration(
+                                                      gradient: LinearGradient(
+                                                        colors: [
+                                                          Colors.white
+                                                              .withValues(
+                                                                alpha: 0.0,
+                                                              ),
+                                                          Colors.white
+                                                              .withValues(
+                                                                alpha: 0.28,
+                                                              ),
+                                                          Colors.white
+                                                              .withValues(
+                                                                alpha: 0.0,
+                                                              ),
+                                                        ],
+                                                        stops: const [
+                                                          0.32,
+                                                          0.50,
+                                                          0.68,
+                                                        ],
                                                       ),
                                                     ),
                                                   ),
                                                 ),
-                                              // Crisp glass hairline border.
-                                              DecoratedBox(
-                                                decoration: BoxDecoration(
-                                                  borderRadius: squircleRadius,
-                                                  border: Border.all(
-                                                    color: Colors.white
-                                                        .withValues(
-                                                          alpha: 0.14,
-                                                        ),
-                                                    width: 1,
-                                                  ),
+                                              ),
+                                            ),
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              borderRadius: squircleRadius,
+                                              border: Border.all(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.14,
                                                 ),
+                                                width: 1,
                                               ),
-                                            ],
+                                            ),
                                           ),
-                                        ),
+                                        ],
                                       ),
                                     ),
-                                  // Central emerald-cyan nexus flash right as the 4th wedge locks in.
-                                  if (coreFlash > 0.01)
-                                    IgnorePointer(
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          borderRadius: squircleRadius,
-                                          gradient: RadialGradient(
-                                            colors: [
-                                              const Color(
-                                                0xffecfdf5,
-                                              ).withValues(
-                                                alpha: 0.72 * coreFlash,
-                                              ),
-                                              primaryAccent.withValues(
-                                                alpha: 0.42 * coreFlash,
-                                              ),
-                                              secondaryAccent.withValues(
-                                                alpha: 0.18 * coreFlash,
-                                              ),
-                                              Colors.transparent,
-                                            ],
-                                            stops: const [0.0, 0.20, 0.45, 0.8],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -411,49 +312,6 @@ class _StartupLoadingState extends State<StartupLoading>
       ),
     );
   }
-}
-
-/// Slices a square icon box along its two diagonals into 4 triangular wedges:
-/// 0 = North, 1 = East, 2 = South, 3 = West.
-class _PrismQuadrantClipper extends CustomClipper<Path> {
-  final int index;
-  const _PrismQuadrantClipper(this.index);
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w / 2;
-    final cy = h / 2;
-    final path = Path();
-    switch (index) {
-      case 0: // North
-        path
-          ..moveTo(0, 0)
-          ..lineTo(w, 0)
-          ..lineTo(cx, cy);
-      case 1: // East
-        path
-          ..moveTo(w, 0)
-          ..lineTo(w, h)
-          ..lineTo(cx, cy);
-      case 2: // South
-        path
-          ..moveTo(w, h)
-          ..lineTo(0, h)
-          ..lineTo(cx, cy);
-      default: // West
-        path
-          ..moveTo(0, h)
-          ..lineTo(0, 0)
-          ..lineTo(cx, cy);
-    }
-    return path..close();
-  }
-
-  @override
-  bool shouldReclip(_PrismQuadrantClipper oldClipper) =>
-      oldClipper.index != index;
 }
 
 class _HaloPainter extends CustomPainter {

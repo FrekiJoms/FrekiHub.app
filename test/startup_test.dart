@@ -154,7 +154,7 @@ void main() {
   });
 
   testWidgets(
-    'Prism assembly startup loader renders under Liquid Glass animated and reduced motion',
+    'Faceted Freki Wolf Glass Breath startup loader renders under Liquid Glass animated and reduced motion',
     (tester) async {
       for (final reduced in [false, true]) {
         await tester.pumpWidget(
@@ -172,9 +172,9 @@ void main() {
         if (reduced) {
           await tester.pumpAndSettle();
         } else {
-          // Sample mid-assembly (450ms) and Glass Breath idle loop (1600ms).
+          // Sample mid-entrance (450ms) and Glass Breath idle loop (1300ms+).
           await tester.pump(const Duration(milliseconds: 450));
-          await tester.pump(const Duration(milliseconds: 1150));
+          await tester.pump(const Duration(milliseconds: 850));
           await tester.pump(const Duration(milliseconds: 600));
         }
         expect(find.text('FrekiHub'), findsOneWidget);

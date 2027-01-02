@@ -3,17 +3,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 02B Radial Nexus Prism (4 interlocking blades centered inside safe 26..82 zone) -->
+    <!-- 05 Faceted Freki Wolf silhouette centered inside 26..82 safe zone with eye cutouts -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M53.5,27 L63.5,43.5 L51.5,51 L41.5,34.5 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M81,53.5 L64.5,63.5 L57,51.5 L73.5,41.5 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54.5,81 L44.5,64.5 L56.5,57 L66.5,73.5 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M27,54.5 L43.5,44.5 L51,56.5 L34.5,66.5 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M35.5,28 L45.5,39.5 L62.5,39.5 L72.5,28 L77,46 L68.5,64 L54,80 L39.5,64 L31,46 Z M40,51.5 L49,54.5 L45,59 Z M68,51.5 L59,54.5 L63,59 Z" />
 </vector>

@@ -39,7 +39,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final current =
           appVersion ??
           await AppUpdater.currentVersion() ??
-          const AppVersionInfo(versionName: '1.10.7', versionCode: 26);
+          const AppVersionInfo(versionName: '1.10.8', versionCode: 27);
       final AppUpdateInfo? info;
       try {
         info = await AppUpdater.check(url);
