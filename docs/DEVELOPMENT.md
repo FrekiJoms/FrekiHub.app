@@ -202,6 +202,48 @@ Without `UPDATE_URL`, startup stays silent and **Settings → Check for updates*
 
 Per the owner's standing release policy in [AGENTS.md](../AGENTS.md), completed and verified app changes always ship with a new GitHub Release from the project root. Copy `config/release.example.json` to Git-ignored `config/release.local.json` and run `.\publish_release.ps1 -Notes "..."` (pass `-SkipInstall` when no Android device is connected; preview first with `.\publish_release.ps1 -DryRun`). Align the fallback version in `lib/settings.dart` with the next `X.Y.Z` / `+N` before committing. If `git credential fill` fails in a non-interactive shell, read the GitHub token in memory via `C:\Program Files\Git\mingw64\bin\git-credential-manager.exe get` without logging it and pass `-GitHubToken`. The script bumps `pubspec.yaml` while enforcing a strictly increasing `+N` `versionCode` across local tags and `/releases/latest`, builds `app-release.apk` with `config/geoapify.local.json` and `config/update.local.json`, publishes the latest GitHub Release (`vX.Y.Z+N`) after uploading `app-release.apk`, installs the APK via ADB on the configured device (unless `-SkipInstall`), and runs `..\Frekihub - Frxnance.app\sync_from_frekihub.ps1 -Verify`. Documentation-only and agent-instruction-only edits do not require a new APK release unless explicitly requested. For an interactive animated pipeline, failure-path simulator, and searchable command library covering this workflow, open [Automation command dashboard](automation-dashboard.html) in a browser.
 
+### GitHub Actions remote release (`.github/workflows/release.yml`)
+
+For remote or headless sessions without your local keystore, `.github/workflows/release.yml` runs on demand (`workflow_dispatch`) to enforce a monotonic `versionCode`, bump `pubspec.yaml` and `lib/settings.dart` fallbacks, build the signed `app-release.apk`, tag and push, and publish a draft-then-latest GitHub Release with the APK attached (skipping ADB install and Frxnance sync).
+
+Configure these **Repository Secrets** once under **Settings → Secrets and variables → Actions** (nothing secret enters Git):
+
+| Secret | Required | Value |
+| --- | --- | --- |
+| `FREKIHUB_KEYSTORE_BASE64` | Yes | Base64-encoded contents of your `frekihub-release.jks` |
+| `FREKIHUB_KEYSTORE_PASSWORD` | Yes | Release keystore password |
+| `FREKIHUB_KEY_ALIAS` | Yes | Release key alias (e.g. `frekihub`) |
+| `FREKIHUB_KEY_PASSWORD` | Yes | Release key password |
+| `GEOAPIFY_API_KEY` | Yes | Geoapify raster tile API key |
+| `UPDATE_URL` | No | Optional override; defaults to `${{ github.repository }}` |
+
+One-time PowerShell upload from your local Git-ignored config files (without printing secrets):
+
+```powershell
+$rel = Get-Content config/release.local.json -Raw | ConvertFrom-Json
+$geo = Get-Content config/geoapify.local.json -Raw | ConvertFrom-Json
+$ksPath = $rel.keystorePath -replace '^[~]', $HOME
+$ksB64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($ksPath))
+
+$ksB64 | gh secret set FREKIHUB_KEYSTORE_BASE64
+$rel.keystorePassword | gh secret set FREKIHUB_KEYSTORE_PASSWORD
+$rel.keyAlias | gh secret set FREKIHUB_KEY_ALIAS
+$(if ($rel.keyPassword) { $rel.keyPassword } else { $rel.keystorePassword }) | gh secret set FREKIHUB_KEY_PASSWORD
+$geo.GEOAPIFY_API_KEY | gh secret set GEOAPIFY_API_KEY
+```
+
+Validate secrets, keystore decryption, and the resolved version bump without building or publishing:
+
+```powershell
+gh workflow run release.yml -f dry_run=true
+```
+
+Publish a signed release on demand:
+
+```powershell
+gh workflow run release.yml -f bump=patch -f notes="- Summary of changes"
+```
+
 ## Troubleshooting
 
 ### Capture an Android UI error without rebuilding

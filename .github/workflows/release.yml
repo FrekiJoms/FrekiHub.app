@@ -1,0 +1,392 @@
+name: Publish Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump when explicit version is omitted
+        required: false
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - build
+      version:
+        description: Optional explicit version (X.Y.Z or X.Y.Z+N)
+        required: false
+        type: string
+        default: ''
+      notes:
+        description: Optional Markdown release notes (defaults to commits since last tag)
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: Validate secrets, keystore, and version bump without building or publishing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & publish signed APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate required secrets
+        env:
+          FREKIHUB_KEYSTORE_BASE64: ${{ secrets.FREKIHUB_KEYSTORE_BASE64 }}
+          FREKIHUB_KEYSTORE_PASSWORD: ${{ secrets.FREKIHUB_KEYSTORE_PASSWORD }}
+          FREKIHUB_KEY_ALIAS: ${{ secrets.FREKIHUB_KEY_ALIAS }}
+          FREKIHUB_KEY_PASSWORD: ${{ secrets.FREKIHUB_KEY_PASSWORD }}
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+        run: |
+          missing=()
+          for name in \
+            FREKIHUB_KEYSTORE_BASE64 \
+            FREKIHUB_KEYSTORE_PASSWORD \
+            FREKIHUB_KEY_ALIAS \
+            FREKIHUB_KEY_PASSWORD \
+            GEOAPIFY_API_KEY; do
+            if [ -z "${!name}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required repository secrets: ${missing[*]}"
+            exit 1
+          fi
+          echo "All required release secrets are present."
+
+      - name: Resolve next version and release notes
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import re
+          import subprocess
+          import sys
+
+          pubspec_path = pathlib.Path("pubspec.yaml")
+          pubspec_raw = pubspec_path.read_text(encoding="utf-8")
+          match = re.search(
+              r"(?m)^version:\s*(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?\s*$",
+              pubspec_raw,
+          )
+          if not match:
+              raise SystemExit("Could not parse 'version: X.Y.Z+N' in pubspec.yaml.")
+
+          cur_major = int(match.group(1))
+          cur_minor = int(match.group(2))
+          cur_patch = int(match.group(3))
+          cur_code = int(match.group(4)) if match.group(4) else 0
+          cur_full = f"{cur_major}.{cur_minor}.{cur_patch}+{cur_code}"
+
+          tags_raw = subprocess.check_output(
+              ["git", "tag", "--list"], text=True
+          )
+          all_tags = [t.strip() for t in tags_raw.splitlines() if t.strip()]
+          max_tag_code = 0
+          for tag in all_tags:
+              t_match = re.search(r"\+(\d+)$", tag)
+              if t_match:
+                  max_tag_code = max(max_tag_code, int(t_match.group(1)))
+
+          remote_latest_code = 0
+          repo = os.environ["GITHUB_REPOSITORY"]
+          latest_proc = subprocess.run(
+              ["gh", "api", f"repos/{repo}/releases/latest"],
+              text=True,
+              capture_output=True,
+              check=False,
+          )
+          if latest_proc.returncode == 0 and latest_proc.stdout.strip():
+              try:
+                  latest = json.loads(latest_proc.stdout)
+                  tag_name = str(latest.get("tag_name") or "")
+                  body = str(latest.get("body") or "")
+                  plus_match = re.search(r"\+(\d+)$", tag_name)
+                  body_match = re.search(
+                      r"(?i)(?:versionCode|build)\s*[:=]\s*(\d+)", body
+                  )
+                  if plus_match:
+                      remote_latest_code = int(plus_match.group(1))
+                  elif body_match:
+                      remote_latest_code = int(body_match.group(1))
+              except json.JSONDecodeError:
+                  pass
+
+          highest_code = max(cur_code, max_tag_code, remote_latest_code)
+          auto_next_code = highest_code + 1
+
+          raw_version = os.environ.get("INPUT_VERSION", "").strip()
+          bump = os.environ.get("INPUT_BUMP", "patch").strip() or "patch"
+          if raw_version:
+              clean_ver = re.sub(r"^[vV]", "", raw_version)
+              full_match = re.fullmatch(r"(\d+\.\d+\.\d+)\+(\d+)", clean_ver)
+              short_match = re.fullmatch(r"(\d+\.\d+\.\d+)", clean_ver)
+              if full_match:
+                  new_name = full_match.group(1)
+                  new_code = int(full_match.group(2))
+              elif short_match:
+                  new_name = short_match.group(1)
+                  new_code = auto_next_code
+              else:
+                  raise SystemExit(
+                      f"Invalid version '{raw_version}'. Expected X.Y.Z or X.Y.Z+N."
+                  )
+          else:
+              if bump == "major":
+                  new_name = f"{cur_major + 1}.0.0"
+              elif bump == "minor":
+                  new_name = f"{cur_major}.{cur_minor + 1}.0"
+              elif bump == "patch":
+                  new_name = f"{cur_major}.{cur_minor}.{cur_patch + 1}"
+              elif bump == "build":
+                  new_name = f"{cur_major}.{cur_minor}.{cur_patch}"
+              else:
+                  raise SystemExit(f"Unsupported bump '{bump}'.")
+              new_code = auto_next_code
+
+          if new_code <= highest_code:
+              raise SystemExit(
+                  f"New versionCode (+{new_code}) must exceed highest known (+{highest_code}). "
+                  f"Use +{auto_next_code} or omit explicit build number."
+              )
+
+          new_full = f"{new_name}+{new_code}"
+          release_tag = f"v{new_full}"
+          if release_tag in all_tags:
+              raise SystemExit(f"Git tag '{release_tag}' already exists.")
+
+          raw_notes = os.environ.get("INPUT_NOTES", "").strip()
+          if raw_notes:
+              release_notes = raw_notes
+          else:
+              last_tag_proc = subprocess.run(
+                  ["git", "describe", "--tags", "--abbrev=0"],
+                  text=True,
+                  capture_output=True,
+                  check=False,
+              )
+              if last_tag_proc.returncode == 0 and last_tag_proc.stdout.strip():
+                  log_range = f"{last_tag_proc.stdout.strip()}..HEAD"
+                  log_args = ["git", "log", log_range, "--no-merges", "--pretty=format:%s"]
+              else:
+                  log_args = ["git", "log", "-n", "10", "--no-merges", "--pretty=format:%s"]
+              subjects_raw = subprocess.check_output(log_args, text=True)
+              bullets = [
+                  f"- {line.strip()}"
+                  for line in subjects_raw.splitlines()
+                  if line.strip()
+                  and not re.fullmatch(r"v?\d+\.\d+\.\d+(?:\+\d+)?", line.strip())
+              ]
+              release_notes = "\n".join(bullets) if bullets else "- Maintenance and stability improvements."
+
+          notes_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "release_notes.md"
+          notes_path.write_text(release_notes + "\n", encoding="utf-8")
+
+          output_path = pathlib.Path(os.environ["GITHUB_OUTPUT"])
+          with output_path.open("a", encoding="utf-8") as fh:
+              fh.write(f"version_name={new_name}\n")
+              fh.write(f"version_code={new_code}\n")
+              fh.write(f"version_full={new_full}\n")
+              fh.write(f"release_tag={release_tag}\n")
+
+          print(f"Current pubspec : {cur_full} (highest known versionCode: {highest_code})")
+          print(f"Next version    : {new_full} ({release_tag})")
+          print("Release notes   :")
+          print(release_notes)
+          PY
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Decode and verify release keystore
+        env:
+          FREKIHUB_KEYSTORE_BASE64: ${{ secrets.FREKIHUB_KEYSTORE_BASE64 }}
+          FREKIHUB_KEYSTORE_PASSWORD: ${{ secrets.FREKIHUB_KEYSTORE_PASSWORD }}
+          FREKIHUB_KEY_ALIAS: ${{ secrets.FREKIHUB_KEY_ALIAS }}
+        run: |
+          keystore_path="$RUNNER_TEMP/frekihub-release.jks"
+          printf '%s' "$FREKIHUB_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$keystore_path"
+          chmod 600 "$keystore_path"
+          keytool -list \
+            -keystore "$keystore_path" \
+            -storepass "$FREKIHUB_KEYSTORE_PASSWORD" \
+            -alias "$FREKIHUB_KEY_ALIAS" > /dev/null
+          echo "Verified release keystore and alias."
+
+      - name: Write dry-run summary
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION_FULL: ${{ steps.meta.outputs.version_full }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          {
+            echo "### Release Dry Run Succeeded"
+            echo ""
+            echo "- All 5 required secrets are present."
+            echo "- Release keystore decoded and verified with \`keytool\`."
+            echo "- Next resolved tag: \`$RELEASE_TAG\` (\`$VERSION_FULL\`)"
+            echo ""
+            echo "#### Release notes preview"
+            cat "$RUNNER_TEMP/release_notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Flutter (stable)
+        if: ${{ !inputs.dry_run }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Accept Android SDK licenses
+        if: ${{ !inputs.dry_run }}
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Bump pubspec.yaml and settings fallback version
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          VERSION_FULL: ${{ steps.meta.outputs.version_full }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          version_name = os.environ["VERSION_NAME"]
+          version_code = os.environ["VERSION_CODE"]
+          version_full = os.environ["VERSION_FULL"]
+
+          pubspec_path = pathlib.Path("pubspec.yaml")
+          pubspec_raw = pubspec_path.read_text(encoding="utf-8")
+          pubspec_new, count = re.subn(
+              r"(?m)^version:\s*\d+\.\d+\.\d+(?:\+\d+)?(?=\r?$)",
+              f"version: {version_full}",
+              pubspec_raw,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Failed to update version line in pubspec.yaml.")
+          pubspec_path.write_text(pubspec_new, encoding="utf-8")
+
+          settings_path = pathlib.Path("lib/settings.dart")
+          settings_raw = settings_path.read_text(encoding="utf-8")
+          settings_new = re.sub(
+              r"AppVersionInfo\(versionName:\s*'[^']+',\s*versionCode:\s*\d+\)",
+              f"AppVersionInfo(versionName: '{version_name}', versionCode: {version_code})",
+              settings_raw,
+          )
+          settings_new = re.sub(
+              r"appVersion\?\.versionName\s*\?\?\s*'[^']+'",
+              f"appVersion?.versionName ?? '{version_name}'",
+              settings_new,
+          )
+          if settings_new != settings_raw:
+              settings_path.write_text(settings_new, encoding="utf-8")
+          PY
+
+      - name: Build signed release APK
+        if: ${{ !inputs.dry_run }}
+        id: build
+        env:
+          FREKIHUB_KEYSTORE_PATH: ${{ runner.temp }}/frekihub-release.jks
+          FREKIHUB_KEYSTORE_PASSWORD: ${{ secrets.FREKIHUB_KEYSTORE_PASSWORD }}
+          FREKIHUB_KEY_ALIAS: ${{ secrets.FREKIHUB_KEY_ALIAS }}
+          FREKIHUB_KEY_PASSWORD: ${{ secrets.FREKIHUB_KEY_PASSWORD }}
+          GEOAPIFY_API_KEY: ${{ secrets.GEOAPIFY_API_KEY }}
+          UPDATE_URL: ${{ secrets.UPDATE_URL }}
+        run: |
+          flutter pub get
+          resolved_update_url="${UPDATE_URL:-$GITHUB_REPOSITORY}"
+          flutter build apk --release \
+            --dart-define="GEOAPIFY_API_KEY=$GEOAPIFY_API_KEY" \
+            --dart-define="UPDATE_URL=$resolved_update_url"
+          apk_path="build/app/outputs/flutter-apk/app-release.apk"
+          if [ ! -f "$apk_path" ]; then
+            echo "::error::Expected release APK not found at $apk_path"
+            exit 1
+          fi
+          apk_size_mib="$(python3 -c "import os; print(f'{os.path.getsize(\"$apk_path\") / (1024 * 1024):.2f}')")"
+          echo "apk_size_mib=$apk_size_mib" >> "$GITHUB_OUTPUT"
+          echo "Built $apk_path ($apk_size_mib MiB)"
+
+      - name: Commit version bump, tag, and push
+        if: ${{ !inputs.dry_run }}
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          files=(pubspec.yaml)
+          if [ -n "$(git status --porcelain -- lib/settings.dart)" ]; then
+            files+=(lib/settings.dart)
+          fi
+          git add -- "${files[@]}"
+          if ! git diff --cached --quiet; then
+            git commit -m "$RELEASE_TAG"
+          fi
+          git tag "$RELEASE_TAG"
+          git push origin HEAD "$RELEASE_TAG"
+
+      - name: Publish GitHub Release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_FULL: ${{ steps.meta.outputs.version_full }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          APK_SIZE_MIB: ${{ steps.build.outputs.apk_size_mib }}
+        run: |
+          apk_path="build/app/outputs/flutter-apk/app-release.apk"
+          target_sha="$(git rev-parse HEAD)"
+          # Create as draft with asset attached before promoting to latest so /releases/latest never lacks the APK.
+          gh release create "$RELEASE_TAG" "$apk_path" \
+            --draft \
+            --title "FrekiHub $VERSION_NAME" \
+            --notes-file "$RUNNER_TEMP/release_notes.md" \
+            --target "$target_sha"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          release_url="$(gh release view "$RELEASE_TAG" --json url --jq .url)"
+          echo "Published latest release: $release_url"
+          {
+            echo "### Published FrekiHub Release"
+            echo ""
+            echo "- Tag: \`$RELEASE_TAG\` (\`$VERSION_FULL\`)"
+            echo "- APK size: \`$APK_SIZE_MIB MiB\`"
+            echo "- Release: $release_url"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/frekihub-release.jks" "$RUNNER_TEMP/release_notes.md"
